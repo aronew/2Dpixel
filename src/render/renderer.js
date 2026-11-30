@@ -19,7 +19,7 @@ void main(){
   if (kind < 0.5) {               // solid
     if (c.a < 0.5) discard;
     if (uPass < 0.5) { gl_FragColor = vec4(mix(c.rgb * tint, vec3(1.0), flash), 1.0); }
-    else { vec4 e = hasE > 0.5 ? texture2D(emap, vUv) : vec4(0.0); gl_FragColor = vec4(e.rgb * e.a + vec3(flash) * 0.6, 1.0); }
+    else { vec4 e = hasE > 0.5 ? texture2D(emap, vUv) : vec4(0.0); gl_FragColor = vec4(e.rgb * e.a + vec3(flash) * 0.12, 1.0); }
   } else if (kind < 1.5) {        // glow (emissive only, additive)
     if (uPass < 0.5 || c.a < 0.02) discard;
     gl_FragColor = vec4(c.rgb * c.a * alpha * tint, 1.0);

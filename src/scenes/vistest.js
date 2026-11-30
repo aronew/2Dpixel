@@ -22,7 +22,7 @@ export function buildTestMap() {
   return { w, h, cells, seed: 7 };
 }
 
-export function setupTestScene(R) {
+export function setupTestScene(R, opts = {}) {
   const map = buildTestMap();
   const ground = bakeGround(map);
   R.sprite(ground, { x: 0, y: 0, ax: 0, ay: 0, layer: -1, sortY: 0 });
@@ -89,6 +89,7 @@ export function setupTestScene(R) {
     light(fx * T, fy * T - 6, 56, [1.0, 0.5, 0.18], 0.45, 0.03);
   }
 
+  if (opts.dynamic) return { map, anim, lights, camX: 0, camY: 4, hud: drawHud };
   // ---- player (center), weapon, bolt
   const pf = SP.playerFrames();
   const px = 18 * T, py = 14 * T;

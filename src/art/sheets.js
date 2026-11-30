@@ -1,0 +1,80 @@
+// Loads PixelLab character folders (served from /sprites/<name>/...) into Img frames.
+// Layout: <state>/rotations/<dir>.png and <state>/animations/<anim>/<dir>/frame_NNN.png
+import { Img } from './img.js';
+
+const cache = new Map();
+export async function loadImg(url) {
+  if (cache.has(url)) return cache.get(url);
+  const p = (async () => {
+    const res = await fetch(url); if (!res.ok || !(res.headers.get('content-type') || '').startsWith('image')) return null;
+    const bmp = await createImageBitmap(await res.blob());
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const ctx = c.getContext('2d'); ctx.drawImage(bmp, 0, 0);
+    const im = new Img(bmp.width, bmp.height); im.d.set(ctx.getImageData(0, 0, bmp.width, bmp.height).data);
+    // harden alpha: pixel art must be binary
+    for (let i = 3; i < im.d.length; i += 4) im.d[i] = im.d[i] > 127 ? 255 : 0;
+    return im;
+  })();
+  cache.set(url, p); return p;
+}
+
+// Bounding box of opaque pixels; used to find the foot pivot.
+export function opaqueBounds(im) {
+  let x0 = im.w, y0 = im.h, x1 = -1, y1 = -1;
+  for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) if (im.d[(y * im.w + x) * 4 + 3]) {
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return { x0, y0, x1, y1 };
+}
+
+// Emissive mask from pixels that are much brighter/saturated than their neighbours in a hue range.
+export function emissiveFrom(im, test) {
+  const e = new Img(im.w, im.h);
+  for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) {
+    const i = (y * im.w + x) * 4; if (!im.d[i + 3]) continue;
+    const c = [im.d[i], im.d[i + 1], im.d[i + 2]];
+    if (test(c)) e.set(x, y, c, 220);
+  }
+  return e;
+}
+
+const DIRS = ['south', 'east', 'north', 'west'];
+/**
+ * Load a character: returns { anims: {name: {dir: [frames]}}, ax, ay }
+ * spec: { name, state:'Idle', anims: {idle:{folder, n}, walk:{folder, n}}, emissive?: fn }
+ */
+export async function loadCharacter(spec) {
+  const base = `/sprites/${spec.name}/${spec.state || 'Idle'}`;
+  const out = { anims: {}, rot: {} };
+  const emi = (im) => (spec.emissive ? emissiveFrom(im, spec.emissive) : null);
+  for (const d of ['south', 'south-east', 'east', 'north-east', 'north', 'north-west', 'west', 'south-west']) {
+    const im = await loadImg(`${base}/rotations/${d}.png`); if (im) out.rot[d] = { img: im, emi: emi(im) };
+  }
+  for (const [name, a] of Object.entries(spec.anims || {})) {
+    out.anims[name] = {};
+    for (const d of DIRS) {
+      const frames = [];
+      for (let i = 0; i < a.n; i++) {
+        const im = await loadImg(`${base}/animations/${a.folder}/${d}/frame_${String(i).padStart(3, '0')}.png`);
+        if (!im) break; frames.push({ img: im, emi: emi(im) });
+      }
+      if (frames.length) out.anims[name][d] = frames;
+    }
+  }
+  // pivot: bottom-centre of the south rotation's opaque bounds
+  const s = out.rot.south.img; const b = opaqueBounds(s);
+  out.ax = Math.round((b.x0 + b.x1 + 1) / 2); out.ay = b.y1;
+  return out;
+}
+
+// pick frames for a facing angle (radians, 0 = east, y-down). West mirrors east if absent.
+export function framesFor(ch, anim, angle) {
+  const a = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  const idx = Math.round(a / (Math.PI / 2)) % 4; // 0 E, 1 S, 2 W, 3 N
+  const dir = ['east', 'south', 'west', 'north'][idx];
+  const set = ch.anims[anim] || {};
+  if (set[dir]) return { frames: set[dir], flip: false };
+  if (dir === 'west' && set.east) return { frames: set.east, flip: true };
+  const r = ch.rot[dir] || ch.rot.south;
+  return { frames: [r], flip: false };
+}
