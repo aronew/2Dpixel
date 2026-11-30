@@ -1,6 +1,6 @@
-# Ashfall: design research and pillars
+# Vaelora: design research and pillars
 
-Working title. An original 3/4 top-down pixel-art twin-stick action RPG. It aims to match the
+Title: **Vaelora** (story in LORE.md). An original 3/4 top-down pixel-art twin-stick action RPG. It aims to match the
 *quality tier and mood* of games like Emberville: a dark, desaturated dungeon look with warm
 light accents. It does not copy any game's assets, characters or exact look.
 
@@ -25,9 +25,9 @@ light accents. It does not copy any game's assets, characters or exact look.
 - Readable enemy telegraphs: wind-up glow, ground decals for AoE.
 
 ## Structure
-- **Hub camp ("The Ember Hearth")**: buildings unlock and visibly upgrade (smith, alchemist, shrine, stash).
+- **Hub town, Vaelora**: rescued survivors and Kindreds rebuild and upgrade buildings (smith, alchemist, kitchen, shrine, stash).
 - **Runs**: procedurally generated dungeons built from room graphs. Each biome has 3 floors and a boss.
-- **Biomes**: Sunken Crypt (stone, moss, fungus), Rotwood (overgrown forest ruins), Glass Foundry (teal alchemy labs, pipes), Ashen Wastes (embers, lava cracks).
+- **Biomes**: Vat Depths, Blighted Mire, Deep-Glow Caverns, Ironbark Wilds, Tide-Weaver Halls, Ash Dunes, High-Spire.
 - **Build**: 2 weapons (ranged plus melee), 4 skills, rolled gear (6 slots), level-up perks.
 
 ## Tech choice
