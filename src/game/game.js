@@ -9,6 +9,7 @@ import { text, textOutlined, drawStinger } from '../render/hud.js';
 import { rollItem, deriveStats, itemScore, RARITY } from './loot.js';
 import { drawInventory } from '../render/inventory.js';
 import { rollPerks, applyPerks, xpForLevel, PERKS } from './perks.js';
+import { BUILDINGS, COSTS, MAX_LEVEL } from '../world/town.js';
 import { ALCHEMIST, bossUpdate, makeFlask, updateFlasks, clearBossEffects } from './boss.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -31,7 +32,7 @@ export class Game {
     this.boltImg = SP.bolt(); this.orbImg = SP.orb(RGB.ember);
     this.P = new Particles(R, NW, NH);
     const st = scene.map.start;
-    const p = this.player = { x: st ? (st.cx + 0.5) * T : 18 * T, y: st ? (st.cy + 0.5) * T : 14 * T, vx: 0, vy: 0, aim: 0, face: Math.PI / 2, dashT: 0, dashCd: 0, fireCd: 0, moving: false, animT: 0, r: 4, hp: 240, maxHp: 240, iframes: 0, ghostT: 0, dead: 0 };
+    const p = this.player = { x: opts.spawn ? opts.spawn[0] : st ? (st.cx + 0.5) * T : 18 * T, y: opts.spawn ? opts.spawn[1] : st ? (st.cy + 0.5) * T : 14 * T, vx: 0, vy: 0, aim: 0, face: Math.PI / 2, dashT: 0, dashCd: 0, fireCd: 0, moving: false, animT: 0, r: 4, hp: 240, maxHp: 240, iframes: 0, ghostT: 0, dead: 0 };
     p.shadow = R.sprite(SP.shadowBlob(14, 6), { kind: 2, x: p.x, y: p.y, ax: 7, ay: 3 });
     p.ring = R.sprite(SP.footRing(18, 7), { kind: 1, x: p.x, y: p.y, ax: 9, ay: 3, alpha: 0.55 });
     const f0 = chars.hero.rot.south;
@@ -41,7 +42,7 @@ export class Game {
     this.bolts = []; this.enemies = []; this.eshots = []; this.ghosts = []; this.nums = []; this.pulses = []; this.decals = [];
     this.kills = 0; this.wave = 0;
     if (this.mode === 'arena') for (const [ex, ey, k] of [[24.5, 15.2, 'acolyte'], [27, 12.5, 'penitent'], [22, 19.5, 'imp'], [10, 9.5, 'acolyte'], [32, 13, 'imp'], [29, 20, 'imp'], [14, 18, 'penitent']]) this.spawnEnemy(ex * T, ey * T, k, true);
-    this.floor = opts.floor || 1; this.onExit = opts.onExit; this.portal = null;
+    this.floor = opts.floor || 1; this.onExit = opts.onExit; this.onDeath = opts.onDeath; this.onDescend = opts.onDescend; this.onSave = opts.onSave; this.forceBoss = opts.forceBoss; this.portal = null;
     // persistent run profile (survives floor changes)
     this.profile = opts.profile || { gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null };
     this.profile.level ??= 1; this.profile.xp ??= 0; this.profile.perks ??= [];
@@ -58,10 +59,12 @@ export class Game {
   get inv() { return this.profile.inv; } get equip() { return this.profile.equip; }
   applyStats() {
     const s = this.stats = applyPerks(deriveStats(this.profile.equip), this.profile.perks || []), p = this.player;
+    s.potionCap = 3; s.potionPower = 1; s.xpGain = 1;
+    for (const b of BUILDINGS) { const L = (this.profile.town || {})[b.id] || 0; if (L) b.apply(s, L); }
     const was = p.maxHp; p.maxHp = Math.round(240 + s.maxHp); if (was) p.hp = Math.min(p.maxHp, p.hp + Math.max(0, p.maxHp - was));
   }
   gainXp(n) {
-    const pr = this.profile; pr.xp += n;
+    const pr = this.profile; pr.xp += Math.round(n * (this.stats?.xpGain || 1));
     while (pr.xp >= xpForLevel(pr.level)) {
       pr.xp -= xpForLevel(pr.level); pr.level++;
       this.levelUps = (this.levelUps || 0) + 1;
@@ -116,7 +119,7 @@ export class Game {
   updateSkills(dt) {
     const P = this.P, inp = this.input, p = this.player;
     for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt);
-    if (!p.dead) {
+    if (!p.dead && this.mode !== 'town') {
       if ((inp.pressed.has('KeyQ')) && this.cds.nova <= 0) this.castNova();
       if ((inp.pressed.has('KeyE') || (inp.usingPad && inp.pad?.buttons[4]?.pressed)) && this.cds.lance <= 0) this.castLance();
       if (inp.pressed.has('KeyR') && this.cds.orb <= 0) this.castOrb();
@@ -204,7 +207,7 @@ export class Game {
     if (Math.random() < 0.18) this.dropLoot(e.x, e.y, 'shard');
     const gearChance = { imp: 0.04, acolyte: 0.08, penitent: 0.14, carapax: 1 }[e.kind] || 0.05;
     if (Math.random() < gearChance) this.dropLoot(e.x, e.y, 'item', rollItem(this.floor, e.kind === 'carapax' ? 2 : 0, this.floor * 0.1));
-    if (Math.random() < 0.05) { this.profile.potions = Math.min(5, this.profile.potions + 1); this.toast('+ Healing Draught', '#c2664a'); }
+    if (Math.random() < 0.05) { this.profile.potions = Math.min(this.stats.potionCap || 3, this.profile.potions + 1); this.toast('+ Healing Draught', '#c2664a'); }
   }
 
   // ------------------------------------------------------------------ helpers
@@ -371,7 +374,7 @@ export class Game {
     if (inp.usingPad && inp.padAim && Math.hypot(inp.padAim.x, inp.padAim.y) > 0.3) p.aim = Math.atan2(inp.padAim.y, inp.padAim.x);
     else if (!inp.usingPad) p.aim = Math.atan2(inp.mouse.y + this.cam.y - (p.y - 12), inp.mouse.x + this.cam.x - p.x);
     // ---- death / respawn
-    if (p.dead) { p.dead -= dt; if (p.dead <= 0) { p.dead = 0; p.hp = p.maxHp; p.iframes = 1.5; P.ring(p.x, p.y, 2, 24, 0.5, RGB.violet); } }
+    if (p.dead) { p.dead -= dt; if (p.dead <= 0 && this.mode === 'dungeon' && this.onDeath) { this.onDeath(); return; } if (p.dead <= 0) { p.dead = 0; p.hp = p.maxHp; p.iframes = 1.5; P.ring(p.x, p.y, 2, 24, 0.5, RGB.violet); } }
     // ---- move / dash
     const mv = p.dead ? { x: 0, y: 0 } : inp.move();
     p.dashCd -= dt; p.fireCd -= dt; p.iframes -= dt;
@@ -390,7 +393,7 @@ export class Game {
     this.collide(p, p.x + p.vx * dt, p.y + p.vy * dt);
     p.moving = Math.hypot(p.vx, p.vy) > 12; p.face = p.aim;
     // ---- fire
-    if (!p.dead && inp.fire() && p.fireCd <= 0 && p.dashT <= 0) {
+    if (!p.dead && this.mode !== 'town' && inp.fire() && p.fireCd <= 0 && p.dashT <= 0) {
       const ST = this.stats;
       p.fireCd = 0.13 / (1 + ST.fireRate);
       const shots = 1 + Math.round(ST.multishot);
@@ -438,7 +441,7 @@ export class Game {
     this.eshots = this.eshots.filter((s) => s.life > 0);
     // ---- potions
     if (inp.pressed.has('KeyF') && this.profile.potions > 0 && !p.dead && p.hp < p.maxHp) {
-      this.profile.potions--; const h = Math.round(p.maxHp * 0.35); p.hp = Math.min(p.maxHp, p.hp + h);
+      this.profile.potions--; const h = Math.round(p.maxHp * 0.35 * (this.stats.potionPower || 1)); p.hp = Math.min(p.maxHp, p.hp + h);
       this.num(p.x, p.y - 30, '+' + h, false, '#7fe07f'); P.ring(p.x, p.y, 2, 20, 0.4, RGB.rust, 0); this.pulse(p.x, p.y - 10, 90, [1, 0.3, 0.3], 1.0, 4);
     }
     updateFlasks(this, dt); this.updateGates(dt); this.updateSkills(dt); this.updateLoot(dt); this.profile.hp = p.hp;
@@ -450,7 +453,7 @@ export class Game {
     if (this.mode === 'arena') {
       if (this.enemies.length === 0 && !this.waveT) this.waveT = 1.2;
       if (this.waveT) { this.waveT -= dt; if (this.waveT <= 0) { this.waveT = 0; this.nextWave(); } }
-    } else this.updateEncounters(dt);
+    } else if (this.mode === 'town') this.updateTown(dt); else this.updateEncounters(dt);
     // ---- dash ghosts
     for (const g of this.ghosts) { g.t -= dt; g.m.material.uniforms.alpha.value = Math.max(0, g.t / 0.22) * 0.32; }
     for (const g of this.ghosts) if (g.t <= 0) this.remove(g.m);
@@ -496,6 +499,89 @@ export class Game {
     inp.endFrame();
   }
 
+  // ------------------------------------------------------------------ town
+  updateTown(dt) {
+    const p = this.player, inp = this.input, S = this.S;
+    let best = null, bd = 1e9;
+    for (const it of S.interact) { const d = Math.hypot(p.x - it.x, (p.y - it.y) * 1.3); if (d < it.r && d < bd) { bd = d; best = it; } }
+    this.prompt = best;
+    if (this.panel) {
+      if (inp.pressed.has('Escape') || (this.panel.it !== best && !this.panel.sticky)) this.panel = null;
+      else if (inp.pressed.has('KeyE') && this.panel.t > 0.15) this.panelAction();
+      if (this.panel) this.panel.t += dt;
+    } else if (best && (inp.pressed.has('KeyE') || (inp.usingPad && inp.pad?.buttons[0]?.pressed))) {
+      if (best.kind === 'portal') { this.P.ring(p.x, p.y, 2, 50, 0.8, RGB.violet); this.addTrauma(0.4); this.leaving = 0.9; this.leaveTo = 'spire'; }
+      else this.panel = { it: best, t: 0 };
+    }
+    if (this.leaving) { this.leaving -= dt; if (this.leaving <= 0) { this.leaving = 0; this.onDescend && this.onDescend(); } }
+    // wandering Rootlings
+    for (const n of S.npcs || []) {
+      n.t -= dt;
+      if (n.wander) {
+        if (n.t <= 0) { n.t = 1 + Math.random() * 3; const a = Math.random() * Math.PI * 2; n.tx = Math.max(25 * T, Math.min(39 * T, n.x + Math.cos(a) * 50)); n.ty = Math.max(19 * T, Math.min(27 * T, n.y + Math.sin(a) * 30)); n.walk = Math.random() < 0.7; }
+        const dx = n.tx - n.x, dy = n.ty - n.y, d = Math.hypot(dx, dy);
+        if (n.walk && d > 2) { n.x += dx / d * 18 * dt; n.y += dy / d * 18 * dt; n.face = Math.atan2(dy, dx); } else n.walk = false;
+      }
+      n.animT = (n.animT || 0) + dt;
+      const { frames, flip } = framesFor(n.ch, n.walk ? 'walk' : 'idle', n.face ?? Math.PI / 2);
+      const f = frames[Math.floor(n.animT * (n.walk ? 7 : 5)) % frames.length];
+      this.R.setImage(n.mesh, f.img, f.emi); this.R.setPivot(n.mesh, f);
+      this.R.place(n.mesh, n.x, n.y, n.y, flip); this.R.place(n.shadow, n.x, n.y - 1, n.y);
+    }
+  }
+  panelAction() {
+    const it = this.panel.it; if (it.kind !== 'building') return;
+    const b = BUILDINGS.find((q) => q.id === it.id), pr = this.profile, L = pr.town[b.id] || 0;
+    if (L >= MAX_LEVEL) return;
+    const c = COSTS[L];
+    if (pr.gold < c.gold || pr.shards < c.shards) { this.panel.err = 0.8; return; }
+    pr.gold -= c.gold; pr.shards -= c.shards; pr.town[b.id] = L + 1;
+    const B = this.S.buildings[b.id], A = this.S.assets;
+    if (L === 0) { const s2 = A.built[b.sprite]; this.R.setImage(B.mesh, s2.img, s2.emi); this.R.setPivot(B.mesh, s2); B.L.i = B.L.base = 0.9; it.label = b.name; }
+    this.P.ring(B.x, B.y, 4, 80, 0.8, RGB.ember, 0); this.P.ring(B.x, B.y, 2, 50, 0.6, RGB.violet, 0); this.P.smoke(B.x, B.y, 24, [90, 80, 70], 70); this.P.embers(B.x, B.y - 20, 30);
+    this.P.gibs(B.x, B.y, 20, [RGB.wood[3], RGB.wood[4], RGB.stone[3]], 120);
+    this.pulse(B.x, B.y - 40, 260, [1, 0.8, 0.5], 2.2, 1.5); this.stop(0.08); this.addTrauma(0.5);
+    this.banner = { text: L === 0 ? b.name + ' Restored' : b.name + ' ' + ['', 'II', 'III'][L], sub: b.bonus(L + 1), t: 0, col: '#e0b56c' };
+    this.applyStats(); this.onSave && this.onSave(); this.townChanged = true; this.panel = null;
+  }
+  drawTown(ctx) {
+    const cx = Math.round(this.cam.x + this.shake.x), cy = Math.round(this.cam.y + this.shake.y);
+    if (this.prompt && !this.panel) {
+      const it = this.prompt, s = it.label.toUpperCase(), x = Math.round(it.x - cx), y = Math.round(it.y - cy) - (it.kind === 'portal' ? 100 : 96);
+      const w = s.length * 4 + 18;
+      ctx.fillStyle = 'rgba(11,8,13,0.8)'; ctx.fillRect(x - w / 2, y - 3, w, 11);
+      ctx.fillStyle = '#8a5e34'; ctx.fillRect(x - w / 2, y - 3, w, 1); ctx.fillRect(x - w / 2, y + 7, w, 1);
+      ctx.fillStyle = '#e0b56c'; ctx.fillRect(x - w / 2 + 2, y - 1, 7, 7); text(ctx, 'E', x - w / 2 + 4, y, '#0b080d', null);
+      text(ctx, s, x - w / 2 + 12, y, '#f2e8dc');
+    }
+    if (!this.panel || this.panel.it.kind !== 'building') return;
+    const it = this.panel.it, b = BUILDINGS.find((q) => q.id === it.id), pr = this.profile, L = pr.town[b.id] || 0;
+    const W = 230, H = 112, x = Math.round(this.NW / 2 - W / 2), y = Math.round(this.NH / 2 - H / 2) - 30;
+    const R2 = (c, a, b2, w, h) => { ctx.fillStyle = c; ctx.fillRect(a, b2, w, h); };
+    R2('#0b080d', x - 2, y - 2, W + 4, H + 4); R2('#8a5e34', x - 1, y - 1, W + 2, H + 2);
+    for (let j = 0; j < H; j++) R2(`rgb(${40 - j / 8 | 0},${30 - j / 10 | 0},${50 - j / 6 | 0})`, x, y + j, W, 1);
+    textOutlined(ctx, (L ? b.name : 'Ruins of the ' + b.name.split(' ').slice(-1)[0]).toUpperCase(), x + 8, y + 7, '#f6dc9c');
+    text(ctx, L ? `LEVEL ${L} / ${MAX_LEVEL}` : 'ABANDONED', x + 8, y + 16, '#8f8b98', null);
+    const line = L ? b.lines[Math.floor(this.t / 6) % b.lines.length] : 'Rubble, ivy and silence. It could live again.';
+    const words = ('"' + line + '"').toUpperCase().split(' '); let ln = '', ly = y + 28;
+    for (const w of words) { if ((ln + ' ' + w).length * 4 > W - 16) { text(ctx, ln.trim(), x + 8, ly, '#c4c0bf', null); ly += 8; ln = ''; } ln += ' ' + w; }
+    text(ctx, ln.trim(), x + 8, ly, '#c4c0bf', null);
+    R2('#5e3c22', x + 8, y + 58, W - 16, 1);
+    if (L) text(ctx, 'NOW: ' + b.bonus(L).toUpperCase(), x + 8, y + 64, '#7fe07f', null);
+    if (L < MAX_LEVEL) {
+      const c = COSTS[L], ok = pr.gold >= c.gold && pr.shards >= c.shards;
+      text(ctx, (L ? 'NEXT: ' : 'REBUILD: ') + b.bonus(L + 1).toUpperCase(), x + 8, y + 74, '#e6c6ff', null);
+      const ic = this.iconCanvases;
+      if (ic[29]) ctx.drawImage(ic[29], 8, 8, 16, 16, x + 8, y + 84, 10, 10); text(ctx, `${c.gold}`, x + 20, y + 87, pr.gold >= c.gold ? '#f6dc9c' : '#e0603a', null);
+      if (ic[30]) ctx.drawImage(ic[30], 8, 8, 16, 16, x + 52, y + 84, 10, 10); text(ctx, `${c.shards}`, x + 64, y + 87, pr.shards >= c.shards ? '#e6c6ff' : '#e0603a', null);
+      const bx = x + W - 86, by = y + 82, flashErr = this.panel.err > 0 && Math.floor(this.t * 20) % 2;
+      if (this.panel.err) this.panel.err -= 1 / 60;
+      R2('#0b080d', bx - 1, by - 1, 80, 14); R2(ok ? (flashErr ? '#e0603a' : '#8a5e34') : '#332c3a', bx, by, 78, 12);
+      textOutlined(ctx, (L ? 'E  UPGRADE' : 'E  REBUILD'), bx + 10, by + 4, ok ? '#f6dc9c' : '#6a6074');
+    } else text(ctx, 'FULLY RESTORED', x + 8, y + 74, '#e0b56c', null);
+    text(ctx, 'ESC CLOSE', x + W - 44, y + H - 9, '#6a6074', null);
+  }
+
   roomAt(x, y) {
     const tx = x / T, ty = y / T;
     return (this.map.rooms || []).find((r) => tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h);
@@ -515,7 +601,7 @@ export class Game {
         this.enemies[this.enemies.length - 1].room = room;
         this.enemies[this.enemies.length - 1].spawnT = 0.45 + i * 0.06;
       }
-      if (room.isExit && this.chars.alchemist && (this.floor === 1 || this.floor % 3 === 0)) {
+      if (room.isExit && this.chars.alchemist && (this.forceBoss || this.floor % 3 === 0)) {
         const bx = (room.cx + 0.5) * T, by = (room.y + 3.5) * T;
         this.spawnEnemy(bx, by, 'alchemist', true); const b = this.enemies[this.enemies.length - 1];
         b.room = room; b.spawnT = 2.2; b.maxHp = b.hp = Math.round(ALCHEMIST.hp * (1 + (this.floor - 1) * 0.35)); this.boss = b;
@@ -668,6 +754,7 @@ export class Game {
 
   // ------------------------------------------------------------------ overlay (HUD layer)
   drawOverlay(ctx) {
+    if (this.mode === 'town') this.drawTown(ctx);
     const cx = Math.round(this.cam.x + this.shake.x), cy = Math.round(this.cam.y + this.shake.y);
     for (const e of this.enemies) {
       if (e.hp >= e.maxHp || e.kind === 'alchemist') continue;

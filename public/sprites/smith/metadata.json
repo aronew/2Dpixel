@@ -1,0 +1,45 @@
+{
+  "group_id": "0cf2267a-b3ea-411d-8047-380348f69d66",
+  "states": [
+    {
+      "character": {
+        "id": "fdeec32f-5213-4b9f-8d10-847a21f50cd3",
+        "name": "Idle",
+        "prompt": "chibi character with a very large head (one third of total height), short body, stubby arms and legs, Ironbark Kindred blacksmith, a sturdy Lirien with bark-textured brown skin and moss in the hair, wearing a thick leather apron over a rust-red tunic, holding a heavy smithing hammer, folded small grey wings on the back, friendly gruff face, cozy fantasy",
+        "size": {
+          "width": 32,
+          "height": 32
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-30T23:39:44.591630+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "idle": {
+            "south": [
+              "Idle/animations/idle/south/frame_000.png",
+              "Idle/animations/idle/south/frame_001.png",
+              "Idle/animations/idle/south/frame_002.png",
+              "Idle/animations/idle/south/frame_003.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-11-30T23:45:13.078174"
+}

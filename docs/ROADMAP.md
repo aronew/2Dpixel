@@ -11,7 +11,7 @@ issues, commit.
 - [x] 6. Loot: rarity tiers, drop beams, pickups, affix-rolled gear, inventory/equipment UI
 - [x] 7. Progression: XP, levels, perks; 4 skills with cooldowns
 - [x] 8. Boss: the Alchemist (multi-phase, arena, intro)
-- [ ] 9. Hub town Vaelora: buildings, rescued Rootlings, vendors, upgrades, return portal
+- [x] 9. Hub town Vaelora: buildings, rescued Rootlings, vendors, upgrades, return portal
 - [ ] 10. Biomes 2-3: Blighted Mire, Deep-Glow Caverns (plus enemy variants, tethered Vexari/Orun boss)
 - [ ] 11. Audio: SFX and music
 - [ ] 12. Title screen, pause/settings, save/load, run summary

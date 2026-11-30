@@ -1,0 +1,45 @@
+{
+  "group_id": "899e92a1-295d-4380-bbd1-d3a545993242",
+  "states": [
+    {
+      "character": {
+        "id": "6727d7e8-a761-448c-9580-c80c1e45c160",
+        "name": "Idle",
+        "prompt": "chibi character with a very large head (one third of total height), short body, stubby arms and legs, Deep-Glow Kindred alchemist, a Lirien with pale blue skin and softly glowing teal freckles, wearing a big floppy mushroom-cap hat with glowing teal spots, layered violet robe with pouches and potion vials, holding a glowing teal flask, small folded wings, kind face, cozy fantasy",
+        "size": {
+          "width": 32,
+          "height": 32
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-30T23:39:45.730748+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "idle": {
+            "south": [
+              "Idle/animations/idle/south/frame_000.png",
+              "Idle/animations/idle/south/frame_001.png",
+              "Idle/animations/idle/south/frame_002.png",
+              "Idle/animations/idle/south/frame_003.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-11-30T23:45:14.281179"
+}
