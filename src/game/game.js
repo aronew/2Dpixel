@@ -618,24 +618,46 @@ export class Game {
 
   drawPerks(ctx) {
     const pc = this.perkChoice, W = this.NW, H = this.NH, k = Math.min(1, pc.t / 0.25);
-    ctx.fillStyle = `rgba(8,5,10,${0.7 * k})`; ctx.fillRect(0, 0, W, H);
-    const title = 'A MEMORY RETURNS'; ctx.save(); ctx.translate(Math.round(W / 2 - title.length * 4), 70); ctx.scale(2, 2); text(ctx, title, 0, 0, '#e6c6ff'); ctx.restore();
-    text(ctx, 'CHOOSE AN ECHO   1  2  3', Math.round(W / 2 - 48), 90, '#8f8b98', null);
-    const CW = 120, CH = 150, gap = 16, x0 = Math.round(W / 2 - (CW * 3 + gap * 2) / 2), y0 = 110 + Math.round((1 - k) * 30);
+    const R = (col, a, b, w, h) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
+    // heavy vignette dim so the cards own the screen
+    R(`rgba(6,3,9,${0.78 * k})`, 0, 0, W, H);
+    for (let i = 0; i < 40; i++) { ctx.fillStyle = `rgba(6,3,9,${0.02 * k})`; ctx.fillRect(i * 4, 0, W - i * 8, H); }
+    const title = 'A MEMORY RETURNS';
+    ctx.save(); ctx.translate(Math.round(W / 2 - title.length * 4), 46); ctx.scale(2, 2);
+    for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) text(ctx, title, ox / 2, oy / 2, '#0b080d', null);
+    text(ctx, title, 0, 0, '#e6c6ff', null); ctx.restore();
+    const sub = `LEVEL ${this.profile.level}  -  CHOOSE AN ECHO`;
+    text(ctx, sub, Math.round(W / 2 - sub.length * 2), 64, '#b9874a', null);
+    const CW = 118, CH = 176, gap = 14, x0 = Math.round(W / 2 - (CW * 3 + gap * 2) / 2);
     const mx = this.input.mouse.x, my = this.input.mouse.y; pc.hover = -1;
     pc.options.forEach((o, i) => {
-      const x = x0 + i * (CW + gap), y = y0, hov = mx >= x && mx < x + CW && my >= y && my < y + CH; if (hov) pc.hover = i;
-      const c = (col, a, b, w, h) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
-      c('#0b080d', x - 1, y - 1, CW + 2, CH + 2); c(hov ? '#4a3560' : '#2a2032', x, y, CW, CH); c('#16121b', x + 3, y + 3, CW - 6, CH - 6);
-      c(hov ? '#e0b56c' : '#8a5e34', x + 1, y + 1, CW - 2, 1); c(hov ? '#e0b56c' : '#5e3c22', x + 1, y + CH - 2, CW - 2, 1);
-      // icon on a glowing plinth
-      c('#221d28', x + CW / 2 - 22, y + 18, 44, 44); c(hov ? '#5e3285' : '#3a1f55', x + CW / 2 - 20, y + 20, 40, 40);
-      const ic = this.iconCanvases[o.icon]; if (ic) ctx.drawImage(ic, Math.round(x + CW / 2 - ic.width / 2), y + 24);
-      const nm = o.name.toUpperCase(); textOutlined(ctx, nm, Math.round(x + CW / 2 - nm.length * 2), y + 74, hov ? '#f6dc9c' : '#e6c6ff');
-      const words = o.desc.toUpperCase().split(' '); let line = '', ly = y + 90;
-      for (const w of words) { if ((line + ' ' + w).length * 4 > CW - 16) { text(ctx, line.trim(), Math.round(x + CW / 2 - line.trim().length * 2), ly, '#c4c0bf', null); ly += 9; line = ''; } line += ' ' + w; }
-      text(ctx, line.trim(), Math.round(x + CW / 2 - line.trim().length * 2), ly, '#c4c0bf', null);
-      text(ctx, String(i + 1), x + CW / 2 - 2, y + CH - 14, '#8a5e34', null);
+      const delay = Math.max(0, Math.min(1, (pc.t - i * 0.07) / 0.2));
+      const x = x0 + i * (CW + gap), hov = mx >= x && mx < x + CW && my >= 80 && my < 80 + CH;
+      const y = 80 + Math.round((1 - delay) * 40) - (hov ? 3 : 0);
+      if (delay <= 0) return; if (hov) pc.hover = i;
+      // card body: bronze frame, gradient fill, corner studs
+      R('#0b080d', x - 2, y - 2, CW + 4, CH + 4);
+      R(hov ? '#e0b56c' : '#8a5e34', x - 1, y - 1, CW + 2, CH + 2);
+      for (let j = 0; j < CH; j++) { const t = j / CH; R(`rgb(${Math.round(42 - 20 * t)},${Math.round(30 - 16 * t)},${Math.round(58 - 26 * t)})`, x, y + j, CW, 1); }
+      R('#0b080d', x + 4, y + 4, CW - 8, 1); R('#0b080d', x + 4, y + CH - 5, CW - 8, 1);
+      for (const [cx, cy] of [[x + 3, y + 3], [x + CW - 4, y + 3], [x + 3, y + CH - 4], [x + CW - 4, y + CH - 4]]) { R('#0b080d', cx - 1, cy - 1, 3, 3); R('#f6dc9c', cx, cy, 1, 1); }
+      // icon medallion with glow halo
+      const cx = x + CW / 2, cy = y + 46;
+      for (let r = 26; r > 0; r -= 2) { ctx.fillStyle = `rgba(185,127,224,${(hov ? 0.05 : 0.03) * (26 - r) / 4})`; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); }
+      R('#0b080d', cx - 21, cy - 21, 42, 42); R(hov ? '#b9874a' : '#5e3c22', cx - 20, cy - 20, 40, 40); R('#1a1222', cx - 18, cy - 18, 36, 36); R(hov ? '#4a2a6a' : '#2e1c42', cx - 16, cy - 16, 32, 32);
+      const ic = this.iconCanvases[o.icon]; if (ic) ctx.drawImage(ic, Math.round(cx - ic.width / 2), Math.round(cy - ic.height / 2));
+      // divider + name + description
+      R('#5e3c22', x + 14, y + 78, CW - 28, 1); R('#b9874a', x + CW / 2 - 2, y + 77, 4, 3);
+      const nm = o.name.toUpperCase(); textOutlined(ctx, nm, Math.round(cx - nm.length * 2), y + 86, hov ? '#f6dc9c' : '#e6c6ff');
+      const words = o.desc.toUpperCase().split(' '); const lines = []; let line = '';
+      for (const w of words) { if ((line + ' ' + w).trim().length * 4 > CW - 16) { lines.push(line.trim()); line = ''; } line += ' ' + w; }
+      lines.push(line.trim());
+      lines.forEach((l, li) => text(ctx, l, Math.round(cx - l.length * 2), y + 102 + li * 9, '#c4c0bf', null));
+      // owned count + key hint plate
+      const owned = this.profile.perks.filter((p) => p === o.id).length;
+      if (owned) text(ctx, `OWNED ${owned}`, Math.round(cx - 16), y + CH - 32, '#8f8b98', null);
+      R('#0b080d', cx - 8, y + CH - 20, 16, 11); R(hov ? '#b9874a' : '#5e3c22', cx - 7, y + CH - 19, 14, 9);
+      textOutlined(ctx, String(i + 1), cx - 1, y + CH - 17, '#f6dc9c');
     });
   }
 
