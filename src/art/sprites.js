@@ -441,3 +441,9 @@ export function footRing(w = 16, h = 6) {
   for (let a = 0; a < 64; a++) { const t = a / 64 * Math.PI * 2; img.set(Math.round(w / 2 - 0.5 + Math.cos(t) * (w / 2 - 1)), Math.round(h / 2 - 0.5 + Math.sin(t) * (h / 2 - 1)), [110, 60, 170]); }
   return img;
 }
+
+// tiny gold coin (ground pickup)
+export function coin() {
+  const rows = ['.ooo.', 'oYyYo', 'oyYyo', 'oYyyo', '.ooo.'];
+  return fromGrid(rows, { o: hex('#3a2416'), Y: RGB.ember[4], y: RGB.ember[3] });
+}

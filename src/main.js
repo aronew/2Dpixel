@@ -41,14 +41,21 @@ async function start() {
   const input = new Input(hudc, (cx, cy) => { const r = hudc.getBoundingClientRect(); return { x: (cx - r.left) / scale, y: (cy - r.top) / scale }; });
   const chars = { hero, acolyte, penitent, imp, carapax };
   const PR = await loadProps();
+  // item icons (PixelLab pack) as Img for world drops and canvases for the HUD
+  const { loadImg } = await import('./art/sheets.js');
+  const icons = await Promise.all(Array.from({ length: 64 }, (_, i) => loadImg(`/icons/i${i}.png`)));
+  const iconCanvases = icons.map((im) => { if (!im) return null; const c = document.createElement('canvas'); c.width = im.w; c.height = im.h; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(im.d), im.w, im.h), 0, 0); return c; });
+  const profile = { gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null };
+  if (params.has('loot')) { const { rollItem } = await import('./game/loot.js'); for (let i = 0; i < 14; i++) profile.inv.push(rollItem(3, i % 5)); profile.gold = 412; profile.shards = 23; }
   let S, game, floorN = 1;
   const seed0 = Number(params.get('seed')) || ((Math.random() * 1e6) | 0);
   const build = () => {
     if (sceneName === 'arena') { S = setupTestScene(R, { dynamic: true }); }
     else { const map = generateFloor(seed0 + floorN * 977); S = setupDungeonScene(R, map, PR); }
     R.lights = S.lights;
-    game = new Game(R, S, chars, input, NW, NH, { mode: sceneName === 'arena' ? 'arena' : 'dungeon', floor: floorN, onExit: nextFloor });
+    game = new Game(R, S, chars, input, NW, NH, { mode: sceneName === 'arena' ? 'arena' : 'dungeon', floor: floorN, onExit: nextFloor, profile, icons, iconCanvases });
     window.__game = game;
+    if (params.has('inv')) setTimeout(() => { game.paused = true; game.input.mouse.x = 300; game.input.mouse.y = 158; }, Number(params.get('inv')) || 1500);
     HUD_STATE.area = 'Vat Depths';
   };
   const nextFloor = () => {
@@ -106,7 +113,7 @@ async function start() {
     game.P.draw(cx, cy);
     R.render(cx, cy, game.t);
     HUD_STATE.hp = game.player.hp / game.player.maxHp; HUD_STATE.ghost = Math.max(HUD_STATE.hp, (HUD_STATE.ghost ?? 1) - dt * 0.4); HUD_STATE.hpText = `${Math.ceil(game.player.hp)}/${game.player.maxHp}`;
-    HUD_STATE.portrait = chars.hero.rot.south.img; HUD_STATE.map = game.map.rooms ? game.map : null; HUD_STATE.px = game.player.x; HUD_STATE.py = game.player.y; HUD_STATE.enemies = game.enemies;
+    HUD_STATE.portrait = chars.hero.rot.south.img; HUD_STATE.map = game.map.rooms ? game.map : null; HUD_STATE.px = game.player.x; HUD_STATE.py = game.player.y; HUD_STATE.enemies = game.enemies; HUD_STATE.potions = profile.potions; HUD_STATE.gold = profile.gold; HUD_STATE.shards = profile.shards; HUD_STATE.iconCanvases = iconCanvases;
     HUD_STATE.en = 1 - Math.max(0, game.player.dashCd) / 0.6; HUD_STATE.enText = 'ANIMA'; HUD_STATE.cds = [Math.max(0, game.player.dashCd) / 0.6, 0, 0, 0];
     HUD_STATE.sub = game.mode === 'arena' ? `Wave ${game.wave + 1}  Kills ${game.kills}` : `Spire Floor ${game.floor}  Kills ${game.kills}`;
     S.hud(hctx, NW, NH, HUD_STATE); game.drawOverlay(hctx);

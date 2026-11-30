@@ -12,7 +12,7 @@ const F = {
   Y: '101101010010010', Z: '111001010100111', 0: '111101101101111', 1: '010110010010111', 2: '110001010100111', 3: '110001010001110',
   4: '101101111001001', 5: '111100110001110', 6: '011100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001110',
   ' ': '000000000000000', '/': '001001010100100', ':': '000010000010000', '-': '000000111000000', '.': '000000000000010', "'": '010010000000000',
-  '!': '010010010000010', '+': '000010111010000',
+  '!': '010010010000010', '+': '000010111010000', '%': '101001010100101', ',': '000000000010100', '(': '010100100100010', ')': '010001001001010',
 };
 export function text(ctx, s, x, y, col, shadow = '#0b080d') {
   s = String(s).toUpperCase();
@@ -146,7 +146,11 @@ export function drawHud(ctx, W, H, st = {}) {
   bar(ctx, lx + 34, ly + 1, 132, 13, hp, RAMPS.rust, st.ghost ?? hp, st.hpText);
   horn(ctx, lx + 167, ly - 1, 1);
   const pots = st.potions ?? 3;
-  for (let i = 0; i < 4; i++) slot(ctx, lx + 34 + i * 20, ly + 17, 16, null, i === 0 && pots > 0 ? icons.flask(RAMPS.rust) : null, 0, i === 0 ? pots : null);
+  // quick slots: potion (F), gold, anima shards, keys
+  const IC = st.iconCanvases || [];
+  const iconDraw = (k) => (IC[k] ? (c, x, y, s) => c.drawImage(IC[k], 8, 8, 16, 16, x - 3, y - 3, s + 6, s + 6) : null);
+  const qs = [[iconDraw(24) || icons.flask(RAMPS.rust), pots, 'F'], [iconDraw(29), st.gold ?? 0, null], [iconDraw(30), st.shards ?? 0, null], [iconDraw(35), st.keys ?? 0, null]];
+  qs.forEach(([ic, n, key], i) => slot(ctx, lx + 34 + i * 20, ly + 17, 16, null, ic, 0, n > 99 ? '99+' : n));
   const xx = lx + 118, xw = 48, xpT = st.xp ?? 0.43;
   frame(ctx, xx, ly + 19, xw, 7, false);
   px(ctx, RAMPS.violet[3], xx + 2, ly + 21, Math.round((xw - 4) * xpT), 2); px(ctx, RAMPS.violet[5], xx + 2, ly + 21, Math.round((xw - 4) * xpT), 1);
