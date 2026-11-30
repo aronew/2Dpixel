@@ -13,6 +13,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 export const ENEMIES = {
   acolyte: { hp: 34, r: 5, speed: 34, range: 95, fps: 7, glow: [1.0, 0.5, 0.2], rim: [1.0, 0.72, 0.45], gib: [RGB.metal[2], RGB.metal[3], RGB.ember[3], RGB.cloth[1]], splat: [[30, 22, 30], [52, 40, 46]], xp: 6 },
   penitent: { hp: 90, r: 7, speed: 40, range: 14, fps: 6, glow: [0.5, 1.0, 0.3], rim: [1.0, 0.6, 0.45], gib: [RGB.rust[2], RGB.rust[3], RGB.metal[3], RGB.skin[2]], splat: [[60, 16, 22], [96, 28, 30]], xp: 14 },
+  carapax: { hp: 280, r: 11, speed: 24, range: 18, fps: 5, glow: [1.0, 0.5, 0.15], rim: [1.0, 0.7, 0.4], gib: [RGB.metal[2], RGB.metal[3], RGB.rust[3], RGB.ember[3]], splat: [[34, 26, 24], [70, 44, 30]], xp: 40, big: true },
   imp: { hp: 16, r: 4, speed: 82, range: 8, fps: 12, glow: [1.0, 0.7, 0.2], rim: [1.0, 0.85, 0.5], gib: [RGB.violet[1], RGB.violet[2], RGB.fungus[4], RGB.fungus[3]], splat: [[40, 22, 56], [120, 70, 20]], xp: 4 },
 };
 
@@ -42,7 +43,8 @@ export class Game {
   spawnEnemy(x, y, kind = 'acolyte', quiet = false) {
     const D = ENEMIES[kind]; const ch = this.chars[kind];
     const e = { kind, D, ch, x, y, hp: D.hp, maxHp: D.hp, r: D.r, flash: 0, animT: Math.random() * 3, face: Math.PI / 2, vx: 0, vy: 0, think: Math.random(), strafe: 0, state: 'move', st: 0, cd: rnd(1, 2.5), spawnT: quiet ? 0 : 0.45 };
-    e.shadow = this.R.sprite(kind === 'penitent' ? this.shadowL : this.shadow, { kind: 2, x, y, ax: kind === 'penitent' ? 8 : 6, ay: 3 });
+    const shImg = kind === 'carapax' ? (this.shadowXL || (this.shadowXL = SP.shadowBlob(30, 9))) : kind === 'penitent' ? this.shadowL : this.shadow;
+    e.shadow = this.R.sprite(shImg, { kind: 2, x, y, ax: shImg.w >> 1, ay: Math.round(shImg.h * 0.6) });
     const f = ch.rot.south;
     e.mesh = this.R.sprite(f.img, { emi: f.emi, x, y, ax: f.ax ?? ch.ax, ay: f.ay ?? ch.ay, rim: kind === 'imp' ? 0.55 : 0.35, rimCol: D.rim });
     e.light = { x, y: y - 10, r: 34, c: D.glow, i: 0.35, base: 0.35 };
@@ -84,7 +86,7 @@ export class Game {
 
   // ------------------------------------------------------------------ combat events
   hurtEnemy(e, dmg, dirX, dirY, crit) {
-    const heavy = e.kind === 'penitent' ? 2.5 : 1;
+    const heavy = e.kind === 'carapax' ? 8 : e.kind === 'penitent' ? 2.5 : 1;
     e.hp -= dmg; e.flash = 0.06; e.squash = 0.08; e.vx += dirX * (crit ? 110 : 60) / heavy; e.vy += dirY * (crit ? 110 : 60) / heavy;
     this.num(e.x, e.y - 30, dmg, crit, null, e);
     if (crit) { this.stop(0.035); this.addTrauma(0.12); }
@@ -92,7 +94,8 @@ export class Game {
   }
   killEnemy(e, dx, dy) {
     e.dead = true; this.kills++;
-    const big = e.kind === 'penitent';
+    const big = e.kind === 'penitent' || e.kind === 'carapax';
+    if (e.kind === 'carapax') { this.stop(0.14); this.addTrauma(0.7); this.P.gibs(e.x, e.y, 30, e.D.gib, 140); this.P.ring(e.x, e.y, 4, 48, 0.5, RGB.ember); }
     this.stop(big ? 0.09 : 0.05); this.addTrauma(big ? 0.45 : 0.25);
     const cx = e.x, cy = e.y;
     this.P.gibs(cx, cy, big ? 28 : 16, e.D.gib, big ? 110 : 90);
@@ -167,7 +170,7 @@ export class Game {
       for (let s = 0; s < 3 && !hit; s++) {
         b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
         if (this.solidAt(b.x, b.y + 12)) { hit = true; P.sparks(b.x, b.y + 12, b.a + Math.PI, 6, RGB.violet, 110, 1.0); P.star(b.x, b.y + 12, b.a + Math.PI, 5, RGB.violet); this.pulse(b.x, b.y, 50, [0.75, 0.45, 1.0], 0.6, 16); P.smoke(b.x, b.y + 12, 2, [50, 44, 60], 12); }
-        for (const e of this.enemies) if (!e.dead && Math.abs(b.x - e.x) < e.r + 3 && b.y + 12 > e.y - (e.kind === 'penitent' ? 30 : 22) && b.y + 12 < e.y + 3) {
+        for (const e of this.enemies) if (!e.dead && Math.abs(b.x - e.x) < e.r + 3 && b.y + 12 > e.y - (e.kind === 'carapax' ? 46 : e.kind === 'penitent' ? 30 : 22) && b.y + 12 < e.y + 3) {
           const crit = Math.random() < 0.15; const dmg = Math.round(rnd(6, 9) * (crit ? 2.2 : 1));
           const l = Math.hypot(b.vx, b.vy); this.hurtEnemy(e, dmg, b.vx / l, b.vy / l, crit);
           P.sparks(b.x, b.y + 12, b.a, crit ? 12 : 7, crit ? RGB.ember : RGB.violet, 160, 0.7); P.star(b.x, b.y + 12, b.a, crit ? 9 : 6, crit ? RGB.ember : RGB.violet); P.scorch(b.x, b.y + 13, 2); this.pulse(b.x, b.y, crit ? 90 : 60, crit ? [1, 0.6, 0.3] : [0.75, 0.45, 1.0], crit ? 1.2 : 0.7, 16);
@@ -221,7 +224,16 @@ export class Game {
     this.nums = this.nums.filter((n) => n.t < 0.8);
     // ---- camera: lead toward aim + trauma shake
     const lead = 30;
-    const tx = p.x + Math.cos(p.aim) * lead - this.NW / 2, ty = p.y - 12 + Math.sin(p.aim) * lead * 0.7 - this.NH / 2;
+    let tx = p.x + Math.cos(p.aim) * lead - this.NW / 2, ty = p.y - 12 + Math.sin(p.aim) * lead * 0.7 - this.NH / 2;
+    // room framing: bias toward the current room's centre and keep its bounds on screen (less dead black)
+    const room = this.roomAt ? this.roomAt(p.x, p.y) : null;
+    if (room) {
+      const rcx = (room.cx + 0.5) * T - this.NW / 2, rcy = (room.cy + 0.5) * T - 10 - this.NH / 2;
+      tx += (rcx - tx) * 0.35; ty += (rcy - ty) * 0.35;
+      const minX = (room.x - 2) * T, maxX = (room.x + room.w + 2) * T - this.NW, minY = (room.y - 3) * T, maxY = (room.y + room.h + 2) * T - this.NH;
+      if (maxX > minX) tx = clamp(tx, minX, maxX); else tx = (minX + maxX) / 2;
+      if (maxY > minY) ty = clamp(ty, minY, maxY); else ty = (minY + maxY) / 2;
+    }
     const k = 1 - Math.exp(-rawDt * 6);
     this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
     this.cam.x = clamp(this.cam.x, 0, this.map.w * T - this.NW); this.cam.y = clamp(this.cam.y, -24, this.map.h * T - this.NH);
@@ -251,6 +263,10 @@ export class Game {
         this.spawnEnemy(x, y, r < 0.42 ? 'imp' : r < 0.74 ? 'acolyte' : 'penitent');
         this.enemies[this.enemies.length - 1].room = room;
         this.enemies[this.enemies.length - 1].spawnT = 0.45 + i * 0.06;
+      }
+      if (this.chars.carapax && (room.big || room.depth > 0.3 || room.isExit)) {
+        const [cx, cy] = [(room.cx + 0.5) * T, (room.y + 2.5) * T];
+        if (!this.solidAt(cx, cy)) { this.spawnEnemy(cx, cy, 'carapax'); const el = this.enemies[this.enemies.length - 1]; el.room = room; el.spawnT = 0.9; }
       }
       this.addTrauma(0.15);
     }
@@ -332,6 +348,22 @@ export class Game {
         if (d < 13) this.hurtPlayer(26, ux, uy);
         if (e.st <= 0) { e.state = 'move'; e.cd = rnd(1.6, 2.6); }
       }
+    } else if (e.kind === 'carapax') {
+      if (e.state === 'move') {
+        tx = ux; ty = uy;
+        if (e.cd <= 0 && d < 70 && !p.dead) { e.state = 'wind'; e.st = 0.85; e.tele = P.tele(e.x, e.y, 0, 0, 34, 0.85); }
+      } else if (e.state === 'wind') {
+        speed = 0; tint = Math.floor(e.st * 10) % 2;
+        if (Math.random() < dt * 30) P.add({ t: 'spark', x: e.x + rnd(-14, 14), y: e.y + rnd(-6, 6), z: rnd(20, 34), vx: 0, vy: 0, vz: rnd(-30, -10), g: 0, life: 0.3, ramp: RGB.ember, drag: 1 });
+        if (e.st <= 0) {
+          e.state = 'recover'; e.st = 0.6; e.cd = rnd(2.4, 3.2);
+          this.stop(0.08); this.addTrauma(0.6);
+          P.ring(e.x, e.y, 4, 40, 0.4, RGB.ember, 0); P.ring(e.x, e.y, 2, 28, 0.3, RGB.rust, 0);
+          P.smoke(e.x, e.y, 14, [46, 38, 36], 60); P.gibs(e.x, e.y, 14, [RGB.stone[2], RGB.stone[3], RGB.dirt[2]], 120);
+          this.pulse(e.x, e.y - 10, 160, [1, 0.5, 0.2], 1.8, 6);
+          if (Math.hypot(dx, dy * 1.4) < 36) this.hurtPlayer(34, ux, uy);
+        }
+      } else if (e.state === 'recover') { speed = 0; if (e.st <= 0) e.state = 'move'; }
     } else if (e.kind === 'imp') {
       if (e.state === 'move') {
         e.think -= dt; if (e.think <= 0) { e.think = rnd(0.3, 0.7); e.strafe = rnd(-1, 1); }
@@ -371,7 +403,7 @@ export class Game {
     const cx = Math.round(this.cam.x + this.shake.x), cy = Math.round(this.cam.y + this.shake.y);
     for (const e of this.enemies) {
       if (e.hp >= e.maxHp) continue;
-      const w = e.kind === 'penitent' ? 22 : 16;
+      const w = e.kind === 'carapax' ? 34 : e.kind === 'penitent' ? 22 : 16;
       const x = Math.round(e.x - cx) - (w >> 1), y = Math.round(e.y - cy) + 4;
       ctx.fillStyle = '#0b080d'; ctx.fillRect(x - 1, y - 1, w + 2, 4);
       ctx.fillStyle = '#45191f'; ctx.fillRect(x, y, w, 2);
@@ -389,7 +421,7 @@ export class Game {
       for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) text(ctx, s, ox, oy, '#0b080d', null);
       text(ctx, s, 0, 0, col, '#0b080d'); ctx.restore();
     }
-    if (this.banner) { this.banner.t += 1 / 60; if (this.banner.t > 2.2) this.banner = null; else drawStinger(ctx, this.NW, this.banner); }
+    if (this.banner) { this.banner.t += 1 / 60; if (this.banner.t > 1.75) this.banner = null; else drawStinger(ctx, this.NW, this.banner); }
     this.drawCursor(ctx);
   }
 

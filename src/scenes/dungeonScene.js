@@ -65,7 +65,8 @@ export function setupDungeonScene(R, map, PR = null) {
     // themed clutter from the PixelLab prop pack: clusters hugging the north wall and corners
     if (PR) {
       const theme = r.isExit ? 'crypt' : ['lab', 'lab', 'crypt', 'store'][Math.floor(rand() * 4)];
-      const pool = Object.values(PR).filter((d) => d.themes.includes(theme));
+      const pool = Object.values(PR).filter((d) => d.themes.includes(theme)).sort(() => rand() - 0.5);
+      const used = new Set();
       const wallPool = pool.filter((d) => d.wall), freePool = pool.filter((d) => !d.wall);
       const placed = [];
       const tryPlace = (d, x, y) => {
@@ -84,7 +85,12 @@ export function setupDungeonScene(R, map, PR = null) {
       for (let k = 0; k < runs; k++) {
         let x = (r.x + 1.5 + rand() * (r.w - 4)) * T; const y = r.y * T + 20;
         const n = 2 + Math.floor(rand() * 3);
-        for (let i = 0; i < n; i++) { const pick = rand() < 0.65 && wallPool.length ? wallPool : pool; const d = pick[Math.floor(rand() * pick.length)]; if (tryPlace(d, x, y)) x += d.w + 2; else x += 10; }
+        for (let i = 0; i < n; i++) {
+          const pick = (rand() < 0.65 && wallPool.length ? wallPool : pool).filter((q) => !used.has(q.name));
+          if (!pick.length) break;
+          const d = pick[Math.floor(rand() * pick.length)];
+          if (tryPlace(d, x, y)) { x += d.w + 2; if (d.name !== 'candles' && d.name !== 'rubble') used.add(d.name); } else x += 10;
+        }
       }
       // corner clusters of 3
       for (const [cx, cy] of corners.sort(() => rand() - 0.5).slice(0, 3)) {

@@ -181,7 +181,7 @@ export function drawHud(ctx, W, H, st = {}) {
 
 // Animated stinger banner: ribbon slashes open from the centre, title + subtitle, then closes.
 export function drawStinger(ctx, W, b) {
-  const t = b.t, open = Math.min(1, t / 0.18), close = t > 1.9 ? Math.max(0, 1 - (t - 1.9) / 0.25) : 1;
+  const t = b.t, open = Math.min(1, t / 0.15), close = t > 1.5 ? Math.max(0, 1 - (t - 1.5) / 0.22) : 1;
   const k = open * close; if (k <= 0) return;
   const s = b.text.toUpperCase(), sub = (b.sub || '').toUpperCase();
   const tw = s.length * 8, bw = Math.round((tw + 60) * k), x = Math.round(W / 2 - bw / 2), y = 52;

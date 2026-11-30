@@ -92,15 +92,15 @@ export class Particles {
             const px = Math.round(sx + a * c - b * s2), py = Math.round(sy + (a * s2 + b * c) * 0.8);
             const edge = Math.abs(b) === p.wid || a === p.len;
             if (edge) G.set(px, py, rim);
-            else if (a <= p.len * fill) G.set(px, py, bayer(px, py) < 0.5 ? core : inner);
-            else if (bayer(px, py) < 0.18) G.set(px, py, inner);
+            else if (a <= p.len * fill) G.set(px, py, core.map((v) => v * 0.55));
+            else G.set(px, py, inner.map((v) => v * 0.45));
           }
         } else {
           const R = p.wid; for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
             const d = Math.hypot(x, y * 1.4); if (d > R) continue;
             if (d > R - 1) G.set(sx + x, sy + y, rim);
-            else if (d < R * fill) G.set(sx + x, sy + y, bayer(sx + x, sy + y) < 0.5 ? core : inner);
-            else if (bayer(sx + x, sy + y) < 0.18) G.set(sx + x, sy + y, inner);
+            else if (d < R * fill) G.set(sx + x, sy + y, core.map((v) => v * 0.55));
+            else G.set(sx + x, sy + y, inner.map((v) => v * 0.45));
           }
         }
       } else if (p.t === 'scorch') {

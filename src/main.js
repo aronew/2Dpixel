@@ -31,14 +31,15 @@ async function start() {
   }
   const glowGreen = ([r, g, b]) => g > 170 && r < 170 && b < 120;
   const glowAmber = ([r, g, b]) => r > 210 && g > 140 && b < 110;
-  const [hero, acolyte, penitent, imp] = await Promise.all([
+  const [hero, acolyte, penitent, imp, carapax] = await Promise.all([
     loadCharacter({ name: 'wanderer', anims: { idle: { folder: 'idlev3', n: 8 }, run: { folder: 'runv3', n: 8 } }, emissive: glowViolet }),
     loadCharacter({ name: 'acolyte', anims: { idle: { folder: 'idle', n: 8 }, walk: { folder: 'walk', n: 8 } }, emissive: glowEmber }),
     loadCharacter({ name: 'penitent', anims: { walk: { folder: 'walk', n: 8 } }, emissive: glowGreen }),
     loadCharacter({ name: 'imp', anims: { walk: { folder: 'walk', n: 8 } }, emissive: glowAmber }),
+    loadCharacter({ name: 'carapax', anims: { walk: { folder: 'walk', n: 8 } }, emissive: glowAmber }).catch(() => null),
   ]);
   const input = new Input(hudc, (cx, cy) => { const r = hudc.getBoundingClientRect(); return { x: (cx - r.left) / scale, y: (cy - r.top) / scale }; });
-  const chars = { hero, acolyte, penitent, imp };
+  const chars = { hero, acolyte, penitent, imp, carapax };
   const PR = await loadProps();
   let S, game, floorN = 1;
   const seed0 = Number(params.get('seed')) || ((Math.random() * 1e6) | 0);

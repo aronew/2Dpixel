@@ -292,6 +292,12 @@ export function bakeWalls(map) {
           col = S[k];
           if (!seam && d === 3) col = S[2];
         } else if (d === 4) col = V[0];
+        else if (d <= 9 && fbm(wx / 7, wy / 7, seed + 95, 2) > 0.58) {
+          // rubble and roots spilling along the inside of the trim
+          const h = hash2(wx >> 1, wy >> 1, seed + 96);
+          col = h < 0.35 ? S[1] : h < 0.55 ? S[2] : h < 0.7 ? RGB.moss[1] : V[1];
+          if (hash2(wx, wy, seed + 97) < 0.08) col = S[3];
+        }
         else {
           // faint root veins and cracks so big raised masses read as solid ground, not missing art
           const v = fbm(wx / 14, wy / 14, seed + 90, 3), band = Math.abs(v - 0.5);
