@@ -1,0 +1,88 @@
+// CPU-rasterised pixel particles. Two screen-sized layers are redrawn every frame:
+// a glow layer (emissive, additive, blooms) and a matter layer (smoke, gibs, feathers; lit albedo).
+// Everything snaps to the native pixel grid so effects stay crisp pixel art.
+import { Img } from '../art/img.js';
+import { RGB } from '../art/palette.js';
+import { bayer } from '../art/rng.js';
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+export class Particles {
+  constructor(R, NW, NH) {
+    this.R = R; this.NW = NW; this.NH = NH; this.list = [];
+    this.glow = R.dynamicLayer(NW, NH, 1);
+    this.matter = R.dynamicLayer(NW, NH, 2);
+  }
+  add(p) { p.age = 0; p.z = p.z || 0; p.vz = p.vz || 0; this.list.push(p); return p; }
+
+  // ---- emitters
+  sparks(x, y, ang, n, ramp = RGB.violet, spd = 140, spread = 0.9) {
+    for (let i = 0; i < n; i++) { const a = ang + rnd(-spread, spread), s = rnd(0.35, 1) * spd;
+      this.add({ t: 'spark', x, y, z: rnd(6, 14), vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.8, vz: rnd(10, 60), g: 260, life: rnd(0.15, 0.4), ramp, drag: 4 }); }
+  }
+  ring(x, y, r0, r1, life, ramp, z = 8) { this.add({ t: 'ring', x, y, z, r0, r1, life, ramp }); }
+  flash(x, y, r, life, ramp, z = 10) { this.add({ t: 'flash', x, y, z, r, life, ramp }); }
+  embers(x, y, n, ramp = RGB.ember) {
+    for (let i = 0; i < n; i++) this.add({ t: 'spark', x: x + rnd(-6, 6), y: y + rnd(-3, 3), z: rnd(2, 16), vx: rnd(-20, 20), vy: rnd(-10, 10), vz: rnd(20, 70), g: -10, life: rnd(0.5, 1.2), ramp, drag: 1.5 });
+  }
+  smoke(x, y, n, col = [40, 36, 48], spd = 30) {
+    for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2), s = rnd(0.3, 1) * spd;
+      this.add({ t: 'smoke', x, y, z: rnd(4, 14), vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, vz: rnd(4, 20), g: -6, life: rnd(0.4, 0.9), r: rnd(2, 4), col, drag: 3 }); }
+  }
+  gibs(x, y, n, cols, spd = 90) {
+    for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2), s = rnd(0.3, 1) * spd;
+      this.add({ t: 'gib', x, y, z: rnd(6, 16), vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, vz: rnd(40, 110), g: 320, life: rnd(1.2, 2.4), col: cols[(Math.random() * cols.length) | 0], size: Math.random() < 0.3 ? 2 : 1, drag: 1.2 }); }
+  }
+  feathers(x, y, n, ang) {
+    const cols = [RGB.metal[2], RGB.metal[3], RGB.violet[3]];
+    for (let i = 0; i < n; i++) { const a = ang + Math.PI + rnd(-1, 1), s = rnd(20, 60);
+      this.add({ t: 'gib', x, y, z: rnd(8, 18), vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rnd(5, 30), g: 40, life: rnd(0.5, 1.0), col: cols[(Math.random() * 3) | 0], size: 1, drag: 3, flutter: true }); }
+  }
+
+  update(dt) {
+    for (const p of this.list) {
+      p.age += dt;
+      if (p.drag) { const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; }
+      p.x += (p.vx || 0) * dt; p.y += (p.vy || 0) * dt;
+      if (p.g !== undefined) { p.vz -= p.g * dt; p.z += p.vz * dt; if (p.z < 0) { p.z = 0; p.vz = -p.vz * 0.35; p.vx *= 0.6; p.vy *= 0.6; } }
+      if (p.flutter) p.x += Math.sin(p.age * 14 + p.y) * 0.4;
+    }
+    this.list = this.list.filter((p) => p.age < p.life);
+  }
+
+  draw(camX, camY) {
+    const G = this.glow.img, M = this.matter.img;
+    G.d.fill(0); M.d.fill(0);
+    const cx = Math.round(camX), cy = Math.round(camY);
+    for (const p of this.list) {
+      const t = p.age / p.life;
+      const sx = Math.round(p.x - cx), sy = Math.round(p.y - p.z - cy);
+      if (p.t === 'spark') {
+        const k = Math.max(0, Math.min(p.ramp.length - 1, Math.round((1 - t) * (p.ramp.length - 1))));
+        G.set(sx, sy, p.ramp[k]);
+        const sp = Math.hypot(p.vx, p.vy);
+        if (sp > 60) G.set(Math.round(sx - p.vx / sp), Math.round(sy - p.vy / sp), p.ramp[Math.max(0, k - 2)]);
+      } else if (p.t === 'ring') {
+        const r = p.r0 + (p.r1 - p.r0) * Math.sqrt(t), k = Math.round((1 - t) * (p.ramp.length - 1));
+        const n = Math.ceil(r * 7);
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; G.set(Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.sin(a) * r * 0.7), p.ramp[k]); }
+      } else if (p.t === 'flash') {
+        const r = p.r * (1 - t * 0.5), k = Math.round((1 - t) * (p.ramp.length - 1));
+        for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+          const d = (x * x + y * y) / (r * r); if (d > 1) continue;
+          G.set(sx + x, sy + y, p.ramp[Math.max(0, k - (d > 0.5 ? 1 : 0))]);
+        }
+      } else if (p.t === 'smoke') {
+        const r = p.r * (1 + t), a = (1 - t) * 0.8;
+        for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+          if (x * x + y * y > r * r) continue;
+          if (bayer(sx + x, sy + y) < a) M.set(sx + x, sy + y, p.col, 220);
+        }
+      } else if (p.t === 'gib') {
+        const fade = t > 0.8 ? bayer(sx, sy) < (1 - t) * 5 : true; if (!fade) continue;
+        M.set(sx, sy, p.col); if (p.size > 1) { M.set(sx + 1, sy, p.col); M.set(sx, sy + 1, p.col.map((v) => v * 0.7)); }
+      }
+    }
+    this.glow.upload(cx, cy); this.matter.upload(cx, cy);
+  }
+}

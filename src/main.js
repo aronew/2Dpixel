@@ -37,13 +37,28 @@ async function start() {
   window.__game = game;
   // scripted input for automated screenshots: ?sim=1
   if (params.has('sim')) { input.mouse.x = 470; input.mouse.y = 215; input.mouse.down = true; }
+  // auto-pilot for screenshots/critic captures: aim at nearest enemy, strafe, dash now and then
+  const autopilot = () => {
+    const p = game.player; let best = null, bd = 1e9;
+    for (const e of game.enemies) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } }
+    if (best) { input.mouse.x = best.x - game.cam.x; input.mouse.y = best.y - 12 - game.cam.y; }
+    const a = game.t * 0.9; input.keys.clear();
+    const mx = Math.cos(a), my = Math.sin(a);
+    if (mx > 0.4) input.keys.add('KeyD'); if (mx < -0.4) input.keys.add('KeyA'); if (my > 0.4) input.keys.add('KeyS'); if (my < -0.4) input.keys.add('KeyW');
+    if (Math.floor(game.t * 0.7) !== Math.floor((game.t - 0.02) * 0.7)) input.pressed.add('Space');
+  };
   let last = performance.now();
   function frame(now) {
     const dt = Math.max(0, Math.min(0.033, (now - last) / 1000)); last = now;
+    if (params.get('sim') === '2') autopilot();
     game.update(dt);
     for (const a of S.anim) { const i = Math.floor(game.t * a.rate + a.off) % a.frames.length; R.setImage(a.m, a.frames[i], a.emis ? a.emis[i] : null); }
     for (const L of S.lights) if (L.flicker) L.i = L.base * (1 + (Math.sin(game.t * 13 + L.x) * 0.5 + Math.sin(game.t * 7.3 + L.y) * 0.5) * L.flicker);
-    R.render(game.cam.x, game.cam.y, game.t);
+    const cx = game.cam.x + game.shake.x, cy = game.cam.y + game.shake.y;
+    game.P.draw(cx, cy);
+    R.render(cx, cy, game.t);
+    HUD_STATE.hp = game.player.hp / game.player.maxHp; HUD_STATE.ghost = Math.max(HUD_STATE.hp, (HUD_STATE.ghost ?? 1) - dt * 0.4); HUD_STATE.hpText = `${Math.ceil(game.player.hp)}/${game.player.maxHp}`;
+    HUD_STATE.sub = `Wave ${game.wave + 1}  Kills ${game.kills}`;
     S.hud(hctx, NW, NH, HUD_STATE); game.drawOverlay(hctx);
     window.__frames = (window.__frames || 0) + 1;
     requestAnimationFrame(frame);

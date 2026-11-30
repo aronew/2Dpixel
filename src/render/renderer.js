@@ -3,6 +3,7 @@
 // targets. A composite pass applies banded, Bayer-dithered point lighting, bloom from the
 // emissive buffer, fog, grading and vignette, then upscales with integer nearest scaling.
 import * as THREE from 'three';
+import { Img as Img2 } from '../art/img.js';
 
 const MAX_LIGHTS = 48;
 
@@ -187,6 +188,23 @@ export class PixelRenderer {
   setImage(m, img, emi = null) {
     const u = m.material.uniforms; u.map.value = this.texture(img);
     u.emap.value = this.texture(emi); u.hasE.value = emi ? 1 : 0; u.texel.value.set(1 / img.w, 1 / img.h);
+  }
+
+  // A screen-sized layer whose pixels are rewritten every frame (particles).
+  dynamicLayer(w, h, kind) {
+    const tex = new THREE.DataTexture(new Uint8ClampedArray(w * h * 4), w, h, THREE.RGBAFormat);
+    tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
+    const blank = { w, h, d: new Uint8ClampedArray(4) };
+    this.texCache.set(blank, tex);
+    const m = this.sprite(blank, { kind, x: 0, y: 0, ax: 0, ay: 0, sortY: 99999 });
+    m.geometry.dispose(); const g = new THREE.PlaneGeometry(w, h); g.translate(w / 2, -h / 2, 0); m.geometry = g;
+    m.renderOrder = 10; m.material.depthTest = false;
+    const R = this, data = tex.image.data, row = w * 4;
+    return { img: new Img2(w, h), mesh: m, upload(cx, cy) {
+      const d = this.img.d;
+      for (let y = 0; y < h; y++) data.set(d.subarray((h - 1 - y) * row, (h - y) * row), y * row);
+      tex.needsUpdate = true; R.place(m, cx, cy, 99999); m.position.z = 900;
+    } };
   }
 
   // re-pivot a sprite when its frame canvas size/pivot changes

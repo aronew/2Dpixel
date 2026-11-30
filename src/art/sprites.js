@@ -379,3 +379,28 @@ export function bolt() {
   }
   return img;
 }
+
+// enemy orb projectile (emissive): hot core, ember body
+export function orb(ramp = RGB.ember, r = 3.5) {
+  const n = Math.ceil(r * 2) + 1, img = new Img(n, n), c = (n - 1) / 2;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const d = Math.hypot(x - c, y - c) / r; if (d > 1) continue;
+    img.set(x, y, ramp[d < 0.35 ? 5 : d < 0.7 ? 4 : 3]);
+  }
+  return img;
+}
+
+// ground splat decal left by dead enemies
+export function splat(cols, seed = 1, w = 18, h = 9) {
+  const img = new Img(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const nx = (x + 0.5 - w / 2) / (w / 2), ny = (y + 0.5 - h / 2) / (h / 2);
+    const wob = hash2(Math.floor(x / 2), Math.floor(y / 2), seed) * 0.5;
+    const d = nx * nx + ny * ny + wob * 0.6; if (d > 1) continue;
+    img.set(x, y, cols[d < 0.4 ? 0 : 1], d < 0.7 ? 220 : 170);
+  }
+  // droplets
+  for (let i = 0; i < 5; i++) { const a = hash2(i, seed, 3) * Math.PI * 2; const rr = 0.9 + hash2(i, seed, 4) * 0.3;
+    img.set(Math.round(w / 2 + Math.cos(a) * w / 2 * rr), Math.round(h / 2 + Math.sin(a) * h / 2 * rr), cols[1], 200); }
+  return img;
+}

@@ -80,8 +80,8 @@ export function drawHud(ctx, W, H, st = {}) {
   const lx = 8, ly = H - 34;
   frame(ctx, lx, ly, 26, 26);
   icons.orb(RAMPS.rust)(ctx, lx + 3, ly + 3, 20);
-  bar(ctx, lx + 28, ly + 2, 120, 10, hp, RAMPS.rust, hp + 0.08);
-  text(ctx, `${Math.round(hp * 240)}/240`, lx + 31, ly - 5, '#c4c0bf');
+  bar(ctx, lx + 28, ly + 2, 120, 10, hp, RAMPS.rust, st.ghost ?? hp);
+  text(ctx, st.hpText || `${Math.round(hp * 240)}/240`, lx + 31, ly - 5, '#c4c0bf');
   for (let i = 0; i < 4; i++) slot(ctx, lx + 28 + i * 19, ly + 15, 15, null, i < 3 ? icons.flask(RAMPS.rust) : null);
   rivet(ctx, lx + 1, ly + 1); rivet(ctx, lx + 24, ly + 1);
   // ---- right cluster: energy + skills
