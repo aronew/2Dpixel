@@ -47,7 +47,7 @@ export function setupTestScene(R, opts = {}) {
     R.sprite(torch.img, { x, y, ax: torch.ax, ay: torch.ay, sortY: 3 * T + 1 });
     const fm = R.sprite(flames[0], { kind: 1, x, y: y - 6, ax: 3, ay: 10, sortY: 3 * T + 2 });
     anim.push({ m: fm, frames: flames, rate: 9, off: tx });
-    light(x, y - 8, 125, [1.0, 0.48, 0.18], 0.95, 0.12);
+    light(x, y - 8, 150, [1.0, 0.48, 0.18], 1.35, 0.12);
   }
   // banners
   const ban = SP.banner();
@@ -63,7 +63,7 @@ export function setupTestScene(R, opts = {}) {
     prop(br, x, y, { big: true });
     const fm = R.sprite(bigFlames[0], { kind: 1, x, y: y - 12, ax: 5, ay: 14, sortY: y + 1 });
     anim.push({ m: fm, frames: bigFlames, rate: 10, off: bx });
-    light(x, y - 14, 175, [1.0, 0.48, 0.16], 1.45, 0.1);
+    light(x, y - 14, 200, [1.0, 0.48, 0.16], 1.9, 0.1);
   }
 
   // ---- props
@@ -86,7 +86,7 @@ export function setupTestScene(R, opts = {}) {
   // glowing fungus clusters
   for (const [fx, fy, s] of [[3, 12, 1], [12, 17, 2], [22, 22, 3], [35, 10, 4], [27, 19, 5]]) {
     prop(SP.fungus(s), fx * T, fy * T, { noShadow: true });
-    light(fx * T, fy * T - 6, 56, [1.0, 0.5, 0.18], 0.45, 0.03);
+    light(fx * T, fy * T - 6, 70, [1.0, 0.5, 0.18], 0.75, 0.03);
   }
 
   if (opts.dynamic) return { map, anim, lights, camX: 0, camY: 4, hud: drawHud };

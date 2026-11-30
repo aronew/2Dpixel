@@ -39,6 +39,14 @@ export class Particles {
       this.add({ t: 'gib', x, y, z: rnd(8, 18), vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rnd(5, 30), g: 40, life: rnd(0.5, 1.0), col: cols[(Math.random() * 3) | 0], size: 1, drag: 3, flutter: true }); }
   }
 
+  // directional impact star: a 3-beat burst (pip -> star -> scattered pixels) oriented along `ang`
+  star(x, y, ang, size, ramp, z = 12) { this.add({ t: 'star', x, y, z, ang, size, life: 0.16, ramp }); }
+  // ambient dust motes kept alive around the camera
+  motes(camX, camY, n = 45) {
+    let c = 0; for (const p of this.list) if (p.t === 'mote') c++;
+    for (; c < n; c++) this.add({ t: 'mote', x: camX + rnd(0, this.NW), y: camY + rnd(0, this.NH + 20), z: rnd(4, 30), vx: rnd(-4, 4), vy: rnd(-3, 1), life: rnd(3, 7), ph: rnd(0, 6) });
+  }
+
   update(dt) {
     for (const p of this.list) {
       p.age += dt;
@@ -62,6 +70,21 @@ export class Particles {
         G.set(sx, sy, p.ramp[k]);
         const sp = Math.hypot(p.vx, p.vy);
         if (sp > 60) G.set(Math.round(sx - p.vx / sp), Math.round(sy - p.vy / sp), p.ramp[Math.max(0, k - 2)]);
+      } else if (p.t === 'star') {
+        const c = Math.cos(p.ang), s2 = Math.sin(p.ang), L = p.size;
+        const beat = t < 0.3 ? 0 : t < 0.7 ? 1 : 2;
+        const put = (a, b, col) => G.set(Math.round(sx + a * c - b * s2), Math.round(sy + a * s2 + b * c), col);
+        if (beat === 0) { put(0, 0, p.ramp[5]); put(1, 0, p.ramp[4]); put(-1, 0, p.ramp[4]); put(0, 1, p.ramp[4]); put(0, -1, p.ramp[4]); }
+        else if (beat === 1) {
+          put(0, 0, p.ramp[5]);
+          for (let i = 1; i <= L; i++) { const k = i < L * 0.5 ? 5 : 3; put(i, 0, p.ramp[k]); put(-i * 0.6, 0, p.ramp[3]); put(0, i * 0.6, p.ramp[i < 2 ? 5 : 3]); put(0, -i * 0.6, p.ramp[i < 2 ? 5 : 3]); }
+          for (let i = 1; i <= L * 0.5; i++) { put(i * 0.7, i * 0.7, p.ramp[2]); put(i * 0.7, -i * 0.7, p.ramp[2]); }
+        } else { for (const [a, b] of [[L, 0], [L * 0.6, L * 0.6], [L * 0.6, -L * 0.6], [-L * 0.5, 0], [0, L * 0.7], [0, -L * 0.7]]) put(a, b, p.ramp[2]); }
+      } else if (p.t === 'mote') {
+        const fade = Math.sin(Math.min(1, t) * Math.PI);
+        const tw = 0.6 + 0.4 * Math.sin(p.age * 3 + p.ph);
+        const v = Math.round(70 * fade * tw);
+        if (v > 8) G.set(sx, sy, [v * 0.8, v * 0.75, v]);
       } else if (p.t === 'ring') {
         const r = p.r0 + (p.r1 - p.r0) * Math.sqrt(t), k = Math.round((1 - t) * (p.ramp.length - 1));
         const n = Math.ceil(r * 7);

@@ -27,9 +27,9 @@ void main(){
         float n = texture2D(map, vUv + vec2(-texel.x, texel.y)).a * texture2D(map, vUv + vec2(0.0, texel.y)).a;
         if (n < 0.5) col = mix(col, rimCol, rim);
       }
-      gl_FragColor = vec4(mix(col * tint, vec3(1.0, 0.95, 0.9), flash * 0.6), 1.0);
+      gl_FragColor = vec4(mix(col * tint, vec3(1.0), step(0.5, flash)), 1.0);
     }
-    else { vec4 e = hasE > 0.5 ? texture2D(emap, vUv) : vec4(0.0); gl_FragColor = vec4(e.rgb * e.a + vec3(flash) * 0.04, 1.0); }
+    else { vec4 e = hasE > 0.5 ? texture2D(emap, vUv) : vec4(0.0); gl_FragColor = vec4(e.rgb * e.a + vec3(step(0.5, flash)) * 0.45, 1.0); }
   } else if (kind < 1.5) {        // glow (emissive only, additive)
     if (uPass < 0.5 || c.a < 0.02) discard;
     gl_FragColor = vec4(c.rgb * c.a * alpha * tint, 1.0);
@@ -135,7 +135,7 @@ export class PixelRenderer {
     this.rtC1 = rt(nw / 8, nh / 8, THREE.LinearFilter); this.rtC2 = rt(nw / 8, nh / 8, THREE.LinearFilter);
     this.uPass = { value: 0 };
     this.lights = [];
-    this.ambient = new THREE.Color(0.58, 0.61, 0.78);
+    this.ambient = new THREE.Color(0.47, 0.5, 0.67);
     this.fullScene = new THREE.Scene(); this.fullCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.fullScene.add(this.quad);
     this.blurMat = new THREE.ShaderMaterial({ vertexShader: fullVS, fragmentShader: blurFS, uniforms: { src: { value: null }, dir: { value: new THREE.Vector2() }, res: { value: new THREE.Vector2() } } });

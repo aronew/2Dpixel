@@ -59,7 +59,7 @@ export class Game {
   }
   remove(mesh) { this.R.scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }
   dropLight(L) { const i = this.S.lights.indexOf(L); if (i >= 0) this.S.lights.splice(i, 1); }
-  num(x, y, v, crit, col) { this.nums.push({ x: x + rnd(-4, 4), y, v, crit, col, t: 0 }); }
+  num(x, y, v, crit, col) { this.nums.push({ x: x + rnd(-3, 3), y, v, crit, col, t: 0, vx: rnd(-22, 22) }); }
   randomFloor(minD) {
     for (let k = 0; k < 200; k++) {
       const x = rnd(3, this.map.w - 3) * T, y = rnd(4, this.map.h - 2) * T;
@@ -73,7 +73,7 @@ export class Game {
   // ------------------------------------------------------------------ combat events
   hurtEnemy(e, dmg, dirX, dirY, crit) {
     const heavy = e.kind === 'penitent' ? 2.5 : 1;
-    e.hp -= dmg; e.flash = 0.07; e.vx += dirX * (crit ? 110 : 60) / heavy; e.vy += dirY * (crit ? 110 : 60) / heavy;
+    e.hp -= dmg; e.flash = 0.05; e.vx += dirX * (crit ? 110 : 60) / heavy; e.vy += dirY * (crit ? 110 : 60) / heavy;
     this.num(e.x, e.y - 30, dmg, crit);
     if (crit) { this.stop(0.035); this.addTrauma(0.12); }
     if (e.hp <= 0) this.killEnemy(e, dirX, dirY);
@@ -154,14 +154,15 @@ export class Game {
       let hit = false;
       for (let s = 0; s < 3 && !hit; s++) {
         b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
-        if (this.solidAt(b.x, b.y + 12)) { hit = true; P.sparks(b.x, b.y + 12, b.a + Math.PI, 6, RGB.violet, 110, 1.0); P.flash(b.x, b.y + 12, 3, 0.07, RGB.violet, 12); P.smoke(b.x, b.y + 12, 2, [50, 44, 60], 12); }
+        if (this.solidAt(b.x, b.y + 12)) { hit = true; P.sparks(b.x, b.y + 12, b.a + Math.PI, 6, RGB.violet, 110, 1.0); P.star(b.x, b.y + 12, b.a + Math.PI, 5, RGB.violet); this.pulse(b.x, b.y, 50, [0.75, 0.45, 1.0], 0.6, 16); P.smoke(b.x, b.y + 12, 2, [50, 44, 60], 12); }
         for (const e of this.enemies) if (!e.dead && Math.abs(b.x - e.x) < e.r + 3 && b.y + 12 > e.y - (e.kind === 'penitent' ? 30 : 22) && b.y + 12 < e.y + 3) {
           const crit = Math.random() < 0.15; const dmg = Math.round(rnd(6, 9) * (crit ? 2.2 : 1));
           const l = Math.hypot(b.vx, b.vy); this.hurtEnemy(e, dmg, b.vx / l, b.vy / l, crit);
-          P.sparks(b.x, b.y + 12, b.a, crit ? 10 : 6, crit ? RGB.ember : RGB.violet, 150, 0.8); P.flash(b.x, b.y + 12, crit ? 5 : 3, 0.07, RGB.violet, 12);
+          P.sparks(b.x, b.y + 12, b.a, crit ? 12 : 7, crit ? RGB.ember : RGB.violet, 160, 0.7); P.star(b.x, b.y + 12, b.a, crit ? 9 : 6, crit ? RGB.ember : RGB.violet); this.pulse(b.x, b.y, crit ? 90 : 60, crit ? [1, 0.6, 0.3] : [0.75, 0.45, 1.0], crit ? 1.2 : 0.7, 16);
           hit = true; break;
         }
       }
+      P.add({ t: 'spark', x: b.x - b.vx * 0.012, y: b.y + 12 - b.vy * 0.012, z: 12, vx: b.vx * 0.05 + rnd(-8, 8), vy: b.vy * 0.05 + rnd(-8, 8), life: rnd(0.1, 0.2), ramp: RGB.violet, drag: 6 });
       b.life -= dt; if (hit) b.life = 0;
       b.L.x = b.x; b.L.y = b.y; this.R.place(b.m, b.x, b.y, b.y + 12, false, b.a);
     }
@@ -201,7 +202,7 @@ export class Game {
     this.R.place(p.mesh, p.x, p.y, p.y, flip); this.R.place(p.shadow, p.x, p.y - 1, p.y);
     p.light.x = p.x; p.light.y = p.y - 12;
     // ---- particles, numbers
-    P.update(dt);
+    P.motes(this.cam.x, this.cam.y); P.update(dt);
     for (const n of this.nums) n.t += rawDt;
     this.nums = this.nums.filter((n) => n.t < 0.8);
     // ---- camera: lead toward aim + trauma shake
@@ -313,19 +314,22 @@ export class Game {
     for (const e of this.enemies) {
       if (e.hp >= e.maxHp) continue;
       const w = e.kind === 'penitent' ? 22 : 16;
-      const x = Math.round(e.x - cx) - (w >> 1), y = Math.round(e.y - cy) - (e.kind === 'penitent' ? 42 : 34);
+      const x = Math.round(e.x - cx) - (w >> 1), y = Math.round(e.y - cy) + 4;
       ctx.fillStyle = '#0b080d'; ctx.fillRect(x - 1, y - 1, w + 2, 4);
       ctx.fillStyle = '#45191f'; ctx.fillRect(x, y, w, 2);
       const fw = Math.max(1, Math.round(w * e.hp / e.maxHp));
       ctx.fillStyle = '#c2664a'; ctx.fillRect(x, y, fw, 2); ctx.fillStyle = '#f0a040'; ctx.fillRect(x, y, fw, 1);
     }
     for (const n of this.nums) {
-      const k = n.t / 0.8, rise = 14 * Math.sqrt(k) + (n.crit ? 4 : 0);
-      const x = Math.round(n.x - cx), y = Math.round(n.y - cy - rise);
+      const k = n.t / 0.8, rise = 16 * Math.sqrt(k) + (n.crit ? 6 : 0) - 10 * k * k;
+      const x = Math.round(n.x + n.vx * n.t - cx), y = Math.round(n.y - cy - rise);
       const col = n.col || (n.crit ? '#f7d27a' : '#e6e2da');
-      if (k > 0.75 && Math.floor(n.t * 30) % 2) continue;
-      if (n.crit) { ctx.save(); ctx.translate(x - String(n.v).length * 4, y - 4); ctx.scale(2, 2); text(ctx, n.v, 0, 0, col); ctx.restore(); }
-      else text(ctx, n.v, x - String(n.v).length * 2, y, col);
+      if (k > 0.8 && Math.floor(n.t * 30) % 2) continue;
+      const sc = n.crit && n.t < 0.09 ? 2 : 1;
+      const s = String(n.v), w = s.length * 4 * sc;
+      ctx.save(); ctx.translate(x - (w >> 1), y - 2 * sc); ctx.scale(sc, sc);
+      for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) text(ctx, s, ox, oy, '#0b080d', null);
+      text(ctx, s, 0, 0, col, '#0b080d'); ctx.restore();
     }
     this.drawCursor(ctx);
   }
@@ -333,9 +337,12 @@ export class Game {
   drawCursor(ctx) {
     const inp = this.input; if (inp.usingPad) return;
     const x = Math.round(inp.mouse.x), y = Math.round(inp.mouse.y);
-    const sp = this.player.fireCd > 0.06 ? 5 : 4;
-    ctx.fillStyle = '#0b080d'; for (const [dx, dy] of [[-sp, 0], [sp, 0], [0, -sp], [0, sp]]) ctx.fillRect(x + dx - 1, y + dy - 1, 3, 3);
-    ctx.fillStyle = '#e6c6ff'; for (const [dx, dy] of [[-sp, 0], [sp, 0], [0, -sp], [0, sp]]) ctx.fillRect(x + dx, y + dy, 1, 1);
+    const sp = this.player.fireCd > 0.07 ? 6 : 4;
+    // four corner brackets + centre pip, dark-outlined so it reads on any floor
+    const br = (sx, sy) => [[x + sx * sp, y + sy * sp], [x + sx * sp - sx, y + sy * sp], [x + sx * sp, y + sy * sp - sy], [x + sx * sp - 2 * sx, y + sy * sp], [x + sx * sp, y + sy * sp - 2 * sy]];
+    const pts = [...br(-1, -1), ...br(1, -1), ...br(-1, 1), ...br(1, 1)];
+    ctx.fillStyle = '#0b080d'; for (const [px, py] of pts) ctx.fillRect(px - 1, py - 1, 3, 3); ctx.fillRect(x - 1, y - 1, 3, 3);
+    ctx.fillStyle = '#b97fe0'; for (const [px, py] of pts) ctx.fillRect(px, py, 1, 1);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, 1, 1);
   }
 }
