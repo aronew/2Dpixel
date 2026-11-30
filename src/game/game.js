@@ -490,7 +490,7 @@ export class Game {
     }
     const k = 1 - Math.exp(-rawDt * 6);
     this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
-    this.cam.x = clamp(this.cam.x, 0, this.map.w * T - this.NW); this.cam.y = clamp(this.cam.y, -24, this.map.h * T - this.NH);
+    this.cam.x = clamp(this.cam.x, 0, this.map.w * T - this.NW); this.cam.y = clamp(this.cam.y, this.mode === 'town' ? 0 : -24, this.map.h * T - this.NH);
     this.trauma = Math.max(0, this.trauma - rawDt * 1.6);
     const sh = this.trauma * this.trauma * 7, tt = performance.now() / 1000;
     this.shake.x = (Math.sin(tt * 91.3) + Math.sin(tt * 57.1)) * 0.5 * sh; this.shake.y = (Math.sin(tt * 77.7 + 1) + Math.sin(tt * 43.9)) * 0.5 * sh;

@@ -5,7 +5,7 @@ import { Img } from './img.js';
 import { hex } from './palette.js';
 import { hash2, fbm, bayer } from './rng.js';
 
-export const MAT = { GRASS: 0, BRICK: 1, DIRT: 2, PLANK: 3, PLAZA: 4, WATER: 5, SOIL: 6 };
+export const MAT = { GRASS: 0, BRICK: 1, DIRT: 2, PLANK: 3, PLAZA: 4, WATER: 5, SOIL: 6, FOREST: 7 };
 const T = 16;
 const C = (a) => a.map(hex);
 const G = C(['#1c3a26', '#24492d', '#2f5c35', '#3c723d', '#4c8845', '#62a052', '#82bb62', '#a6d27a']);
@@ -15,6 +15,7 @@ const P = C(['#3a1c18', '#58281f', '#72362a', '#8a4434', '#a05442']);
 const S = C(['#3c3f48', '#555a64', '#6b717b', '#828994', '#9aa1ab', '#b4bac2']);
 const W = C(['#1c3a6e', '#25509a', '#2f68c0', '#3f80d6', '#62a0e6', '#a8d2f6']);
 const SO = C(['#3a2418', '#4e3020', '#64402a', '#7a5034']);
+const F = C(['#020a0c', '#021b22', '#022b2c', '#043c3a', '#064b44', '#0d5d54', '#147363', '#1f8b76', '#3fa58a']);
 const clampi = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export function bakeTownGround(map) {
@@ -70,7 +71,7 @@ export function bakeTownGround(map) {
       const row = y % 6; let k = row < 2 ? 3 : row < 4 ? 2 : 1; if (hash2(x, y, 18) < 0.06) k -= 1;
       col = SO[clampi(k, 0, 3)];
     }
-    img.set(x, y, col);
+    img.set(x, y, col || G[3]);
   }
   // ---- edges: dark lip where water/soil/paths meet grass, sandy shore and lit grass rim
   const raw = (x, y) => mat(x, y);
@@ -98,6 +99,51 @@ export function bakeTownGround(map) {
       img.set(gx, gy - 1, G[6]); img.set(gx + 2, gy - 1, G[6]);
     } else if (r < 0.6) { const fc = [[240, 236, 220], [236, 150, 170], [240, 214, 96]][Math.floor(hash2(gx, gy, 24) * 3)]; img.set(gx, gy, fc); img.set(gx + 1, gy + 1, fc); img.set(gx - 1, gy + 1, fc); img.set(gx, gy + 1, [250, 230, 120]); }
     else if (r < 0.63) { img.set(gx, gy, S[3]); img.set(gx + 1, gy, S[4]); img.set(gx, gy + 1, S[1]); img.set(gx + 1, gy + 1, S[2]); }
+  }
+  // ---- forest plateau rim: a dense canopy mass with a bumpy edge, lit clump tops and a dark
+  // foliage drop on its south face (the town sits in a clearing below it)
+  const isF = (x, y) => {
+    // bumpy boundary: jitter the tile lookup with a clumpy noise (radius ~5px bumps)
+    const j = (fbm(x / 7, y / 7, seed + 40, 2) - 0.5) * 12, k = (fbm(x / 7 + 50, y / 7, seed + 41, 2) - 0.5) * 12;
+    return matAt(x + j, y + k) === MAT.FOREST;
+  };
+  const fm = new Uint8Array(Wd * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < Wd; x++) fm[y * Wd + x] = isF(x, y) ? 1 : 0;
+  const FM = (x, y) => (x < 0 || y < 0 || x >= Wd || y >= H) ? 1 : fm[y * Wd + x];
+  const CS = 13; // canopy clump grid (big round tree crowns)
+  for (let y = 0; y < H; y++) for (let x = 0; x < Wd; x++) {
+    if (!FM(x, y)) continue;
+    // crowns are drawn back-to-front: the lowest crown covering this pixel wins (overlapping canopy)
+    const gx = Math.floor(x / CS), gy = Math.floor(y / CS); let win = null;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const X = gx + i, Y = gy + j, px = (X + 0.15 + hash2(X, Y, 61) * 0.7) * CS, py = (Y + 0.15 + hash2(X, Y, 62) * 0.7) * CS, r = 8 + hash2(X, Y, 63) * 4;
+      const d = Math.hypot(x + 0.5 - px, (y + 0.5 - py) * 1.15) / r;
+      // lumpy crown outline
+      const ang = Math.atan2(y - py, x - px), lump = 1 + 0.12 * Math.sin(ang * 5 + X * 3.1 + Y * 1.7);
+      if (d < lump && (!win || py > win.py)) win = { px, py, r, d: d / lump };
+    }
+    let col;
+    if (!win) col = F[0]; // deep gaps between crowns
+    else {
+      const nx = (x + 0.5 - win.px) / win.r, ny = (y + 0.5 - win.py) / win.r, lit = -(nx * 0.55 + ny * 0.85);
+      // sub-clumps of leaves inside each crown
+      const sub = fbm(x / 3.2, y / 3.2, seed + 66, 2);
+      let kk = 4 + (lit > 0.2 ? 1 : 0) + (lit > 0.55 ? 1 : 0) + (lit > 0.85 ? 1 : 0) - (lit < -0.35 ? 1 : 0) - (lit < -0.7 ? 1 : 0);
+      if (sub > 0.6 && lit > -0.2) kk += 1; if (sub < 0.38) kk -= 1;
+      if (win.d > 0.9) kk = Math.min(kk, 2); // crown rim darkens into the gap
+      if (win.d > 0.97) kk = 1;
+      col = F[clampi(kk, 1, 8)];
+    }
+    // south face: where grass is just below, a darker foliage drop + contact line
+    let below = 0; for (let t = 1; t <= 6; t++) if (!FM(x, y + t)) { below = t; break; }
+    if (below && below <= 3) col = F[below <= 1 ? 0 : 1];
+    img.set(x, y, col);
+  }
+  // shadow cast onto the grass just south of the forest
+  for (let y = 1; y < H; y++) for (let x = 0; x < Wd; x++) {
+    if (FM(x, y)) continue;
+    let d = 0; for (let t = 1; t <= 4; t++) if (FM(x, y - t)) { d = t; break; }
+    if (d) { const f = d <= 2 ? 0.55 : (bayer(x, y) < 0.5 ? 0.7 : 0.85); img.mul(x, y, [f, f, f * 1.05]); }
   }
   return img;
 }

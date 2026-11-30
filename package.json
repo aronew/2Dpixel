@@ -8,6 +8,8 @@
     "shot": "node tools/shot.mjs"
   },
   "dependencies": {
+    "@fontsource/pixelify-sans": "^5.3.0",
+    "@fontsource/silkscreen": "^5.3.0",
     "three": "^0.170.0"
   },
   "devDependencies": {

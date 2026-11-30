@@ -26,8 +26,20 @@ export function buildTownMap() {
   const w = TOWN_W, h = TOWN_H;
   const cells = new Uint8Array(w * h).fill(FLOOR), mat = new Uint8Array(w * h).fill(MAT.GRASS);
   const rect = (arr, x, y, rw, rh, v) => { for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) { const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < w && Y < h) arr[Y * w + X] = v; } };
-  // world rim (forest edge) is solid
-  rect(cells, 0, 0, w, 4, WALL); rect(cells, 0, h - 2, w, 2, WALL); rect(cells, 0, 0, 3, h, WALL); rect(cells, w - 3, 0, 3, h, WALL);
+  // world rim: a raised forest plateau with a stepped, irregular edge (solid)
+  const n1 = (i, s) => { const a = Math.sin(i * 0.37 + s) + Math.sin(i * 0.13 + s * 2.1) * 1.3 + Math.sin(i * 0.71 + s * 0.7) * 0.5; return a; };
+  for (let x = 0; x < w; x++) {
+    const nearGate = x > 22 && x < 42;
+    const top = nearGate ? 3 : Math.round(4.5 + n1(Math.floor(x / 2), 1.7) * 1.4);
+    const bot = Math.round(2.5 + n1(Math.floor(x / 2), 4.1) * 1.0);
+    rect(cells, x, 0, 1, top, WALL); rect(mat, x, 0, 1, top, MAT.FOREST);
+    rect(cells, x, h - bot, 1, bot, WALL); rect(mat, x, h - bot, 1, bot, MAT.FOREST);
+  }
+  for (let y = 0; y < h; y++) {
+    const l = Math.round(3 + n1(Math.floor(y / 2), 2.9) * 1.1), r = Math.round(3 + n1(Math.floor(y / 2), 6.3) * 1.1);
+    rect(cells, 0, y, l, 1, WALL); rect(mat, 0, y, l, 1, MAT.FOREST);
+    rect(cells, w - r, y, r, 1, WALL); rect(mat, w - r, y, r, 1, MAT.FOREST);
+  }
   // dirt clearing around the Spire gate, plank approach, brick roads, plaza
   rect(mat, 27, 7, 10, 6, MAT.DIRT);
   rect(mat, 30, 11, 4, 5, MAT.PLANK);

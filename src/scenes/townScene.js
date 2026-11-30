@@ -82,9 +82,10 @@ export function setupTownScene(R, map, A, profile) {
   for (const [tx, ty] of [[3, 39], [12, 40], [12, 43], [5, 44], [9, 44]]) put(A.decor.tallgrass, tx * T + 8, ty * T + 8, { noShadow: true });
   // ---- trees: a dense forest rim, plus scattered trees; dead ones while the town is still ruined
   const tree = (x, y, salt) => { const dead = hash2(x, y, salt) < ruinRatio * 0.7; put(dead ? A.dead : A.oak, x, y, { collide: 9, shadowScale: 0.55, flip: hash2(x, y, salt + 1) < 0.5 }); };
-  for (let x = 0; x < map.w * T; x += 34) { tree(x + hash2(x, 0, 1) * 10, 3 * T + hash2(x, 1, 2) * 12, 3); tree(x + 17, map.h * T - 4, 4); }
-  for (let y = 4 * T; y < map.h * T - 16; y += 38) { tree(14 + hash2(0, y, 5) * 10, y, 6); tree(map.w * T - 14 - hash2(1, y, 7) * 10, y, 8); }
-  for (const [tx, ty] of [[22, 13], [42, 13], [6, 28], [24, 31], [41, 30], [58, 28], [17, 44], [47, 44], [4, 14], [59, 14]]) tree(tx * T, ty * T, 9);
+  // a few big trees standing at the foot of the forest plateau, breaking up its edge
+  const footOf = (tx) => { let ty = 0; while (ty < map.h && map.mat[ty * map.w + tx] === 7) ty++; return ty; };
+  for (let tx = 6; tx < map.w - 6; tx += 7 + Math.floor(hash2(tx, 0, 1) * 5)) { if (tx > 23 && tx < 41) continue; tree((tx + 0.5) * T, (footOf(tx) + 1.3) * T, 3); }
+  for (const [tx, ty] of [[22, 13], [42, 13], [24, 31], [41, 30], [8, 27], [56, 27]]) tree(tx * T, ty * T, 9);
   // scattered grass details
   for (let i = 0; i < 70; i++) {
     const tx = 4 + Math.floor(hash2(i, 0, 31) * (map.w - 8)), ty = 5 + Math.floor(hash2(i, 1, 32) * (map.h - 8));
