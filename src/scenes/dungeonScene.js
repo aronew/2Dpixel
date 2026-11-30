@@ -10,7 +10,7 @@ export function setupDungeonScene(R, map, PR = null) {
   const rand = mulberry32(map.seed * 7 + 3);
   const ground = bakeGround(map);
   const meshes = [];
-  meshes.push(R.sprite(ground, { x: 0, y: 0, ax: 0, ay: 0, layer: -1, sortY: 0, ctr: 0.8 }));
+  meshes.push(R.sprite(ground, { x: 0, y: 0, ax: 0, ay: 0, layer: -1, sortY: 0, ctr: 0.72 }));
   for (const row of bakeWalls(map)) meshes.push(R.sprite(row.img, { x: 0, y: row.y0, ax: 0, ay: 0, sortY: row.sortY }));
 
   const anim = [], lights = [];
@@ -18,8 +18,14 @@ export function setupDungeonScene(R, map, PR = null) {
   const flames = SP.flameFrames(6, 7, 11), bigFlames = SP.flameFrames(6, 11, 15, true);
   const shadow = SP.shadowBlob(12, 5), shadowL = SP.shadowBlob(18, 6);
   const solid = []; // prop colliders [x, y, r]
+  const shadowCache = {};
   const prop = (s, x, y, o = {}) => {
-    if (!o.noShadow) meshes.push(R.sprite(o.big ? shadowL : shadow, { kind: 2, x, y: y - 1, ax: o.big ? 9 : 6, ay: 3 }));
+    if (!o.noShadow) {
+      // contact shadow sized to the prop's footprint so tall props stay grounded
+      const sw = Math.max(10, Math.min(40, Math.round((s.w || (o.big ? 18 : 12)) * 0.95))), key = sw;
+      const img = shadowCache[key] || (shadowCache[key] = SP.shadowBlob(sw, Math.max(5, Math.round(sw / 3.2))));
+      meshes.push(R.sprite(img, { kind: 2, x, y: y - 1, ax: sw >> 1, ay: Math.round(img.h * 0.6) }));
+    }
     const m = R.sprite(s.img, { emi: s.emi, x, y, ax: s.ax, ay: s.ay, flip: !!o.flip }); meshes.push(m);
     if (o.collide) solid.push([x, y - 2, o.collide]);
     return m;
@@ -69,7 +75,7 @@ export function setupDungeonScene(R, map, PR = null) {
         if (Math.abs(x / T - r.cx) < 2.5 && Math.abs(y / T - r.cy) < 2.5) return false; // keep centre lane clear
         placed.push([x, y]);
         const big = d.r > 9;
-        prop(d, x, y, { big, collide: d.r || 0, noShadow: d.r === 0 });
+        prop(d, x, y, { big, collide: d.r || 0, noShadow: d.name === 'candles' });
         if (d.light) light(x, y - 12, d.light[3], d.light.slice(0, 3), d.light[4], d.flicker || 0.02);
         return true;
       };

@@ -86,6 +86,7 @@ void main(){
     acc += lcol[i] * t * t;
   }
   vec3 L = ambient + acc;
+  L = L / (1.0 + max(vec3(0.0), L - 1.2) * 0.6);  // soft-clip stacked lights so hits never blow out
   // banded light with ordered dither between bands
   float lum = max(max(L.r, L.g), L.b) + 1e-4;
   float q = floor(lum * steps + 0.25 + bayer4(np) * 0.5) / steps;
@@ -100,7 +101,8 @@ void main(){
   col = mix(col, fogCol * (0.7 + 0.6 * min(lum, 1.4)), fog);
 
   // bloom (emissive)
-  vec3 bl = texture2D(tBloom, vUv).rgb * 0.9 + texture2D(tBloom2, vUv).rgb * 0.7;
+  vec3 bl = texture2D(tBloom, vUv).rgb * 0.75 + texture2D(tBloom2, vUv).rgb * 0.6;
+  bl = bl / (1.0 + bl * 0.8);
   col += emi * 1.0 + bl;
 
   // grading: lift blacks toward violet, gentle filmic shoulder, saturation trim

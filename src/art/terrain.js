@@ -68,10 +68,10 @@ function distField(mask, W, H, maxD) {
 
 // ---------------------------------------------------------------- cobble voronoi
 // Big chunky stones (≈10px) with clean 1px bevels, like hand-placed cobbles.
-const SX = 10, SY = 8;
+const SX = 8, SY = 7;
 function cobblePoint(gx, gy, seed) {
   const off = (gy & 1) ? SX * 0.5 : 0;
-  return [gx * SX + off + 2 + hash2(gx, gy, seed) * (SX - 4), gy * SY + 2 + hash2(gx, gy, seed + 1) * (SY - 4)];
+  return [gx * SX + off + 1.5 + hash2(gx, gy, seed) * (SX - 3), gy * SY + 1.5 + hash2(gx, gy, seed + 1) * (SY - 3)];
 }
 function cobbleId(x, y, seed) {
   const gx = Math.floor(x / SX), gy = Math.floor(y / SY);

@@ -5,7 +5,7 @@ import * as SP from '../art/sprites.js';
 import { RGB } from '../art/palette.js';
 import { framesFor } from '../art/sheets.js';
 import { Particles } from '../render/particles.js';
-import { text } from '../render/hud.js';
+import { text, drawStinger } from '../render/hud.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -241,7 +241,7 @@ export class Game {
     const p = this.player, room = this.roomAt(p.x, p.y);
     // engage when the player is well inside an uncleared room
     if (room && !room.cleared && !room.active && p.x / T > room.x + 1 && p.x / T < room.x + room.w - 1 && p.y / T > room.y + 1 && p.y / T < room.y + room.h - 1) {
-      room.active = true; this.activeRoom = room; this.banner = { text: room.isExit ? 'Guardians of the Stair' : 'Ambush', t: 0 };
+      room.active = true; this.activeRoom = room; this.banner = room.isExit ? { text: 'Guardians of the Stair', sub: 'The way down is sealed', t: 0, col: '#c2664a' } : { text: 'Ambush', sub: 'The Choir stirs', t: 0, col: '#c2664a' };
       const n = Math.round((room.big ? 7 : 4) + room.depth * 10 + (this.floor - 1) * 2);
       for (let i = 0; i < n; i++) {
         let x, y, k = 0;
@@ -256,7 +256,7 @@ export class Game {
     }
     if (this.activeRoom && !this.enemies.some((e) => e.room === this.activeRoom)) {
       const r = this.activeRoom; r.cleared = true; r.active = false; this.activeRoom = null;
-      this.banner = { text: 'Room Cleared', t: 0 };
+      this.banner = { text: 'Room Cleared', sub: 'The Anima settles', t: 0 };
       this.pulse((r.cx + 0.5) * T, (r.cy + 0.5) * T, 260, [0.75, 0.5, 1.0], 1.2, 1.5);
       if (r.isExit) this.openPortal(r);
     }
@@ -272,7 +272,7 @@ export class Game {
     const x = (r.cx + 0.5) * T, y = (r.cy + 0.5) * T;
     const L = { x, y: y - 10, r: 160, c: [0.75, 0.45, 1.0], i: 1.4, base: 1.4 }; this.S.lights.push(L);
     this.portal = { x, y, t: 0, L };
-    this.banner = { text: 'The Stair Opens', t: 0 };
+    this.banner = { text: 'The Stair Opens', sub: 'Descend deeper into the Spire', t: 0 };
   }
 
   spawnGhost() {
@@ -359,7 +359,7 @@ export class Game {
     const u = e.mesh.material.uniforms;
     u.flash.value = e.flash > 0 ? 1 : 0;
     u.tint.value.setRGB(1, tint ? 0.55 : 1, tint ? 0.5 : 1);
-    if (e.spawnT > 0) u.tint.value.setRGB(0.6, 0.4, 1.0);
+    if (e.spawnT > 0) u.tint.value.setRGB(0.35, 0.2, 0.6);
     this.R.place(e.mesh, e.x, e.y, e.y, flip); this.R.place(e.shadow, e.x, e.y - 1, e.y);
     e.squash = Math.max(0, (e.squash || 0) - dt);
     if (e.squash > 0) { e.mesh.scale.x *= 1.18; e.mesh.scale.y = 0.84; } else e.mesh.scale.y = 1;
@@ -389,17 +389,7 @@ export class Game {
       for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) text(ctx, s, ox, oy, '#0b080d', null);
       text(ctx, s, 0, 0, col, '#0b080d'); ctx.restore();
     }
-    if (this.banner) {
-      const b = this.banner; b.t += 1 / 60; if (b.t > 2.2) this.banner = null;
-      else if (Math.floor(b.t * 20) % 2 || b.t > 0.3) {
-        const s = b.text.toUpperCase(), w = s.length * 8, x = Math.round(this.NW / 2 - w / 2), y = 64;
-        ctx.fillStyle = 'rgba(11,8,13,0.6)'; ctx.fillRect(x - 10, y - 4, w + 20, 18);
-        ctx.fillStyle = '#5e3285'; ctx.fillRect(x - 10, y - 4, w + 20, 1); ctx.fillRect(x - 10, y + 13, w + 20, 1);
-        ctx.save(); ctx.translate(x, y); ctx.scale(2, 2);
-        for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) text(ctx, s, ox / 2, oy / 2, '#0b080d', null);
-        text(ctx, s, 0, 0, '#e6c6ff', '#0b080d'); ctx.restore();
-      }
-    }
+    if (this.banner) { this.banner.t += 1 / 60; if (this.banner.t > 2.2) this.banner = null; else drawStinger(ctx, this.NW, this.banner); }
     this.drawCursor(ctx);
   }
 
