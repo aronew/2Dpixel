@@ -189,6 +189,16 @@ export class PixelRenderer {
     u.emap.value = this.texture(emi); u.hasE.value = emi ? 1 : 0; u.texel.value.set(1 / img.w, 1 / img.h);
   }
 
+  // re-pivot a sprite when its frame canvas size/pivot changes
+  setPivot(m, f) {
+    const key = f.img.w + 'x' + f.img.h + ':' + f.ax + ',' + f.ay;
+    if (m.userData.pivotKey === key) return;
+    m.userData.pivotKey = key;
+    m.geometry.dispose();
+    const g = new THREE.PlaneGeometry(f.img.w, f.img.h); g.translate(f.img.w / 2 - f.ax, -f.img.h / 2 + f.ay, 0);
+    m.geometry = g;
+  }
+
   place(m, x, y, sortY = null, flip = false, rot = 0) {
     m.position.set(Math.round(x), -Math.round(y), 0);
     const sy = sortY == null ? y : sortY;

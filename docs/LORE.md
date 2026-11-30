@@ -9,11 +9,13 @@ both the world and its people. Rebuild it, shelter the survivors, bring back the
 piece together who you are.
 
 ## The Wanderer (player)
-- A **Dusk-Drifter (Ash-Walker) Lirien**, deliberately ambiguous: face mostly shadowed by a cowl,
-  with a pale jaw and two soft teal eyes.
+- A **Dusk-Drifter (Ash-Walker) Lirien**, deliberately ambiguous: the face is hidden behind a
+  dark **horned war-helm** (pale curved horns) with a black visor and two glowing violet eyes. The
+  helm is Dusk-Drifter battle regalia, recovered from the vats. Its silhouette must never resemble
+  the hooded Choir enemies.
 - **Feather mantle**: the folded Dusk-Drifter wings are worn as a short ash-grey feather collar and cape. Nothing rises above the hood. The dash briefly flares them open as a VFX burst.
   dash is a wing-burst that sheds feathers.
-- **Anima glow**: a teal sigil on the chest where the vat tap was. Ranged attacks are Anima bolts.
+- **Anima glow**: violet trim and a violet chest sigil where the vat tap was. Ranged attacks are violet Anima bolts.
 - Memories return as fragments. Late reveal: the Wanderer was taken from a Dusk-Drifter caravan
   the Vexari erased, and the High Voice signed the order.
 

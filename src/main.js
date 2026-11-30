@@ -17,7 +17,7 @@ const R = new PixelRenderer(glc, NW, NH, scale);
 const hctx = hudc.getContext('2d');
 const HUD_STATE = { hp: 0.68, en: 0.8, area: 'Vat Depths', sub: 'Spire Floor 1' };
 
-const glowTeal = ([r, g, b]) => g > 150 && b > 130 && r < 140;            // teal eyes / rune
+const glowViolet = ([r, g, b]) => b > 200 && r > 150 && g < 100;          // hero's violet eyes / trim
 const glowEmber = ([r, g, b]) => r > 200 && g > 90 && g < 200 && b < 90;   // ember eyes / censer
 
 async function start() {
@@ -27,7 +27,7 @@ async function start() {
   const glowGreen = ([r, g, b]) => g > 170 && r < 170 && b < 120;
   const glowAmber = ([r, g, b]) => r > 210 && g > 140 && b < 110;
   const [hero, acolyte, penitent, imp] = await Promise.all([
-    loadCharacter({ name: 'wanderer', anims: { idle: { folder: 'idle', n: 8 }, run: { folder: 'run', n: 8 } }, emissive: glowTeal }),
+    loadCharacter({ name: 'wanderer', anims: { idle: { folder: 'idlev3', n: 8 }, run: { folder: 'runv3', n: 8 } }, emissive: glowViolet }),
     loadCharacter({ name: 'acolyte', anims: { idle: { folder: 'idle', n: 8 }, walk: { folder: 'walk', n: 8 } }, emissive: glowEmber }),
     loadCharacter({ name: 'penitent', anims: { walk: { folder: 'walk', n: 8 } }, emissive: glowGreen }),
     loadCharacter({ name: 'imp', anims: { walk: { folder: 'walk', n: 8 } }, emissive: glowAmber }),

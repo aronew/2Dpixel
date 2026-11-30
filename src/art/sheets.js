@@ -61,9 +61,13 @@ export async function loadCharacter(spec) {
       if (frames.length) out.anims[name][d] = frames;
     }
   }
-  // pivot: bottom-centre of the south rotation's opaque bounds
+  // pivot: bottom-centre of the south rotation's opaque bounds. Animation frames may sit on a
+  // larger, centred canvas (v3 animations), so each frame gets its own offset pivot.
   const s = out.rot.south.img; const b = opaqueBounds(s);
   out.ax = Math.round((b.x0 + b.x1 + 1) / 2); out.ay = b.y1;
+  const fix = (f) => { f.ax = out.ax + Math.round((f.img.w - s.w) / 2); f.ay = out.ay + Math.round((f.img.h - s.h) / 2); };
+  for (const r of Object.values(out.rot)) fix(r);
+  for (const set of Object.values(out.anims)) for (const frames of Object.values(set)) frames.forEach(fix);
   return out;
 }
 

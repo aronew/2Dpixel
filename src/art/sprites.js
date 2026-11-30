@@ -375,7 +375,7 @@ export function bolt() {
     const r = Math.pow(nx, 0.6);
     if (ny > r) continue;
     const k = ny < r * 0.35 && nx > 0.5 ? 5 : ny < r * 0.7 ? 4 : 3;
-    img.set(x, y, RGB.teal[k]);
+    img.set(x, y, RGB.violet[k]);
   }
   return img;
 }

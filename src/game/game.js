@@ -19,8 +19,8 @@ export class Game {
     const p = this.player = { x: 18 * T, y: 14 * T, vx: 0, vy: 0, aim: 0, face: Math.PI / 2, dashT: 0, dashCd: 0, fireCd: 0, moving: false, animT: 0, r: 4 };
     p.shadow = R.sprite(this.shadow, { kind: 2, x: p.x, y: p.y, ax: 6, ay: 3 });
     const f0 = chars.hero.rot.south;
-    p.mesh = R.sprite(f0.img, { emi: f0.emi, x: p.x, y: p.y, ax: chars.hero.ax, ay: chars.hero.ay, rim: 0.45, rimCol: [0.62, 0.95, 0.92] });
-    p.light = { x: p.x, y: p.y, r: 72, c: [0.45, 0.8, 0.85], i: 0.45, base: 0.45 };
+    p.mesh = R.sprite(f0.img, { emi: f0.emi, x: p.x, y: p.y, ax: chars.hero.ax, ay: chars.hero.ay, rim: 0.45, rimCol: [0.85, 0.7, 1.0] });
+    p.light = { x: p.x, y: p.y, r: 60, c: [0.8, 0.7, 1.0], i: 0.3, base: 0.3 };
     scene.lights.push(p.light);
     this.bolts = []; this.enemies = [];
     for (const [ex, ey, k] of [[24.5, 15.2, 'acolyte'], [27, 12.5, 'penitent'], [22, 19.5, 'imp'], [10, 9.5, 'acolyte'], [32, 13, 'imp'], [29, 20, 'imp'], [14, 18, 'penitent']]) this.spawnEnemy(ex * T, ey * T, k);
@@ -76,7 +76,7 @@ export class Game {
       const sp = 330, spread = (Math.random() - 0.5) * 0.06, a = p.aim + spread;
       const mx = p.x + Math.cos(a) * 9, my = p.y - 12 + Math.sin(a) * 6;
       const m = this.R.sprite(this.boltImg, { kind: 1, x: mx, y: my, ax: 6, ay: 2, rot: a });
-      const L = { x: mx, y: my, r: 64, c: [0.2, 1.0, 0.85], i: 0.7, base: 0.7 };
+      const L = { x: mx, y: my, r: 64, c: [0.75, 0.35, 1.0], i: 0.8, base: 0.8 };
       this.S.lights.push(L);
       this.bolts.push({ x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.9, m, L, a });
     }
@@ -105,7 +105,7 @@ export class Game {
       const moving = Math.hypot(e.vx, e.vy) > 8;
       const { frames, flip } = framesFor(e.ch, moving ? 'walk' : 'idle', e.face);
       const f = frames[Math.floor(e.animT * (moving ? e.D.fps : 5)) % frames.length];
-      this.R.setImage(e.mesh, f.img, f.emi); e.mesh.material.uniforms.flash.value = e.flash > 0 ? 1 : 0;
+      this.R.setImage(e.mesh, f.img, f.emi); this.R.setPivot(e.mesh, f); e.mesh.material.uniforms.flash.value = e.flash > 0 ? 1 : 0;
       this.R.place(e.mesh, e.x, e.y, e.y, flip); this.R.place(e.shadow, e.x, e.y - 1, e.y);
       e.light.x = e.x; e.light.y = e.y - 12;
       if (e.hp <= 0) { this.remove(e.mesh); this.remove(e.shadow); this.S.lights.splice(this.S.lights.indexOf(e.light), 1); }
@@ -115,7 +115,7 @@ export class Game {
     p.animT += dt;
     const { frames, flip } = framesFor(this.chars.hero, p.moving ? 'run' : 'idle', p.face);
     const f = frames[Math.floor(p.animT * (p.moving ? 12 : 6)) % frames.length];
-    this.R.setImage(p.mesh, f.img, f.emi);
+    this.R.setImage(p.mesh, f.img, f.emi); this.R.setPivot(p.mesh, f);
     p.mesh.material.uniforms.alpha.value = 1;
     this.R.place(p.mesh, p.x, p.y, p.y, flip); this.R.place(p.shadow, p.x, p.y - 1, p.y);
     p.light.x = p.x; p.light.y = p.y - 12;
