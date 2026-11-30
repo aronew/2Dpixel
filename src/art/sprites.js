@@ -367,14 +367,14 @@ export function shadowBlob(w = 12, h = 5) {
   return img;
 }
 
-// projectile bolt (emissive): elongated teal core with hot white center
+// projectile bolt (emissive): long violet streak with a white-hot head and a fading tail
 export function bolt() {
-  const w = 12, h = 5, img = new Img(w, h);
+  const w = 18, h = 7, img = new Img(w, h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const nx = (x + 0.5) / w, ny = Math.abs(y + 0.5 - h / 2) / (h / 2);
-    const r = Math.pow(nx, 0.6);
+    const head = nx > 0.72, r = head ? Math.sqrt(Math.max(0, 1 - Math.pow((nx - 0.72) / 0.28, 2))) : Math.pow(nx / 0.72, 1.4) * 0.75;
     if (ny > r) continue;
-    const k = ny < r * 0.35 && nx > 0.5 ? 5 : ny < r * 0.7 ? 4 : 3;
+    const k = head && ny < r * 0.55 ? 5 : head ? 4 : ny < r * 0.4 && nx > 0.35 ? 4 : nx > 0.3 ? 3 : 2;
     img.set(x, y, RGB.violet[k]);
   }
   return img;

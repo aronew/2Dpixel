@@ -13,17 +13,19 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 export const ENEMIES = {
   acolyte: { hp: 34, r: 5, speed: 34, range: 95, fps: 7, glow: [1.0, 0.5, 0.2], rim: [1.0, 0.72, 0.45], gib: [RGB.metal[2], RGB.metal[3], RGB.ember[3], RGB.cloth[1]], splat: [[30, 22, 30], [52, 40, 46]], xp: 6 },
   penitent: { hp: 90, r: 7, speed: 40, range: 14, fps: 6, glow: [0.5, 1.0, 0.3], rim: [1.0, 0.6, 0.45], gib: [RGB.rust[2], RGB.rust[3], RGB.metal[3], RGB.skin[2]], splat: [[60, 16, 22], [96, 28, 30]], xp: 14 },
-  imp: { hp: 16, r: 4, speed: 82, range: 8, fps: 12, glow: [1.0, 0.7, 0.2], rim: [0.9, 0.7, 1.0], gib: [RGB.violet[1], RGB.violet[2], RGB.fungus[4], RGB.fungus[3]], splat: [[40, 22, 56], [120, 70, 20]], xp: 4 },
+  imp: { hp: 16, r: 4, speed: 82, range: 8, fps: 12, glow: [1.0, 0.7, 0.2], rim: [1.0, 0.85, 0.5], gib: [RGB.violet[1], RGB.violet[2], RGB.fungus[4], RGB.fungus[3]], splat: [[40, 22, 56], [120, 70, 20]], xp: 4 },
 };
 
 export class Game {
-  constructor(R, scene, chars, input, NW, NH) {
+  constructor(R, scene, chars, input, NW, NH, opts = {}) {
+    this.mode = opts.mode || 'arena';
     this.R = R; this.S = scene; this.map = scene.map; this.input = input; this.NW = NW; this.NH = NH;
     this.chars = chars; this.t = 0; this.hitstop = 0; this.trauma = 0; this.flashRed = 0;
     this.shadow = SP.shadowBlob(12, 5); this.shadowL = SP.shadowBlob(16, 6);
     this.boltImg = SP.bolt(); this.orbImg = SP.orb(RGB.ember);
     this.P = new Particles(R, NW, NH);
-    const p = this.player = { x: 18 * T, y: 14 * T, vx: 0, vy: 0, aim: 0, face: Math.PI / 2, dashT: 0, dashCd: 0, fireCd: 0, moving: false, animT: 0, r: 4, hp: 240, maxHp: 240, iframes: 0, ghostT: 0, dead: 0 };
+    const st = scene.map.start;
+    const p = this.player = { x: st ? (st.cx + 0.5) * T : 18 * T, y: st ? (st.cy + 0.5) * T : 14 * T, vx: 0, vy: 0, aim: 0, face: Math.PI / 2, dashT: 0, dashCd: 0, fireCd: 0, moving: false, animT: 0, r: 4, hp: 240, maxHp: 240, iframes: 0, ghostT: 0, dead: 0 };
     p.shadow = R.sprite(this.shadow, { kind: 2, x: p.x, y: p.y, ax: 6, ay: 3 });
     const f0 = chars.hero.rot.south;
     p.mesh = R.sprite(f0.img, { emi: f0.emi, x: p.x, y: p.y, ax: f0.ax ?? chars.hero.ax, ay: f0.ay ?? chars.hero.ay, rim: 0.45, rimCol: [0.85, 0.7, 1.0] });
@@ -31,7 +33,8 @@ export class Game {
     scene.lights.push(p.light);
     this.bolts = []; this.enemies = []; this.eshots = []; this.ghosts = []; this.nums = []; this.pulses = []; this.decals = [];
     this.kills = 0; this.wave = 0;
-    for (const [ex, ey, k] of [[24.5, 15.2, 'acolyte'], [27, 12.5, 'penitent'], [22, 19.5, 'imp'], [10, 9.5, 'acolyte'], [32, 13, 'imp'], [29, 20, 'imp'], [14, 18, 'penitent']]) this.spawnEnemy(ex * T, ey * T, k, true);
+    if (this.mode === 'arena') for (const [ex, ey, k] of [[24.5, 15.2, 'acolyte'], [27, 12.5, 'penitent'], [22, 19.5, 'imp'], [10, 9.5, 'acolyte'], [32, 13, 'imp'], [29, 20, 'imp'], [14, 18, 'penitent']]) this.spawnEnemy(ex * T, ey * T, k, true);
+    this.floor = opts.floor || 1; this.onExit = opts.onExit; this.portal = null;
     this.cam = { x: p.x - NW / 2, y: p.y - NH / 2 }; this.shake = { x: 0, y: 0 };
   }
 
@@ -41,7 +44,7 @@ export class Game {
     const e = { kind, D, ch, x, y, hp: D.hp, maxHp: D.hp, r: D.r, flash: 0, animT: Math.random() * 3, face: Math.PI / 2, vx: 0, vy: 0, think: Math.random(), strafe: 0, state: 'move', st: 0, cd: rnd(1, 2.5), spawnT: quiet ? 0 : 0.45 };
     e.shadow = this.R.sprite(kind === 'penitent' ? this.shadowL : this.shadow, { kind: 2, x, y, ax: kind === 'penitent' ? 8 : 6, ay: 3 });
     const f = ch.rot.south;
-    e.mesh = this.R.sprite(f.img, { emi: f.emi, x, y, ax: f.ax ?? ch.ax, ay: f.ay ?? ch.ay, rim: 0.35, rimCol: D.rim });
+    e.mesh = this.R.sprite(f.img, { emi: f.emi, x, y, ax: f.ax ?? ch.ax, ay: f.ay ?? ch.ay, rim: kind === 'imp' ? 0.55 : 0.35, rimCol: D.rim });
     e.light = { x, y: y - 10, r: 34, c: D.glow, i: 0.35, base: 0.35 };
     this.S.lights.push(e.light);
     this.enemies.push(e);
@@ -56,6 +59,10 @@ export class Game {
     const hit = (x, y) => this.solidAt(x - r, y - r * 0.6) || this.solidAt(x + r, y - r * 0.6) || this.solidAt(x - r, y + 1) || this.solidAt(x + r, y + 1);
     if (!hit(nx, o.y)) o.x = nx; else o.vx = 0;
     if (!hit(o.x, ny)) o.y = ny; else o.vy = 0;
+    for (const [px, py, pr] of this.S.solid || []) {
+      const dx = o.x - px, dy = (o.y - py) * 1.4, d = Math.hypot(dx, dy), m = pr + r;
+      if (d < m && d > 0.01) { o.x = px + dx / d * m; o.y = py + dy / d * m / 1.4; }
+    }
   }
   remove(mesh) { this.R.scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }
   dropLight(L) { const i = this.S.lights.indexOf(L); if (i >= 0) this.S.lights.splice(i, 1); }
@@ -73,7 +80,7 @@ export class Game {
   // ------------------------------------------------------------------ combat events
   hurtEnemy(e, dmg, dirX, dirY, crit) {
     const heavy = e.kind === 'penitent' ? 2.5 : 1;
-    e.hp -= dmg; e.flash = 0.05; e.vx += dirX * (crit ? 110 : 60) / heavy; e.vy += dirY * (crit ? 110 : 60) / heavy;
+    e.hp -= dmg; e.flash = 0.06; e.squash = 0.08; e.vx += dirX * (crit ? 110 : 60) / heavy; e.vy += dirY * (crit ? 110 : 60) / heavy;
     this.num(e.x, e.y - 30, dmg, crit);
     if (crit) { this.stop(0.035); this.addTrauma(0.12); }
     if (e.hp <= 0) this.killEnemy(e, dirX, dirY);
@@ -142,7 +149,7 @@ export class Game {
       p.fireCd = 0.13;
       const a = p.aim + rnd(-0.035, 0.035), sp = 360;
       const mx = p.x + Math.cos(a) * 10, my = p.y - 12 + Math.sin(a) * 7;
-      const m = this.R.sprite(this.boltImg, { kind: 1, x: mx, y: my, ax: 6, ay: 2, rot: a });
+      const m = this.R.sprite(this.boltImg, { kind: 1, x: mx, y: my, ax: 9, ay: 3, rot: a });
       const L = { x: mx, y: my, r: 54, c: [0.7, 0.35, 1.0], i: 0.55, base: 0.55 }; this.S.lights.push(L);
       this.bolts.push({ x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.85, m, L, a });
       P.flash(mx, my + 12, 3, 0.06, RGB.violet, 12); P.sparks(mx, my + 12, a, 3, RGB.violet, 90, 0.5);
@@ -158,7 +165,7 @@ export class Game {
         for (const e of this.enemies) if (!e.dead && Math.abs(b.x - e.x) < e.r + 3 && b.y + 12 > e.y - (e.kind === 'penitent' ? 30 : 22) && b.y + 12 < e.y + 3) {
           const crit = Math.random() < 0.15; const dmg = Math.round(rnd(6, 9) * (crit ? 2.2 : 1));
           const l = Math.hypot(b.vx, b.vy); this.hurtEnemy(e, dmg, b.vx / l, b.vy / l, crit);
-          P.sparks(b.x, b.y + 12, b.a, crit ? 12 : 7, crit ? RGB.ember : RGB.violet, 160, 0.7); P.star(b.x, b.y + 12, b.a, crit ? 9 : 6, crit ? RGB.ember : RGB.violet); this.pulse(b.x, b.y, crit ? 90 : 60, crit ? [1, 0.6, 0.3] : [0.75, 0.45, 1.0], crit ? 1.2 : 0.7, 16);
+          P.sparks(b.x, b.y + 12, b.a, crit ? 12 : 7, crit ? RGB.ember : RGB.violet, 160, 0.7); P.star(b.x, b.y + 12, b.a, crit ? 9 : 6, crit ? RGB.ember : RGB.violet); P.scorch(b.x, b.y + 13, 2); this.pulse(b.x, b.y, crit ? 90 : 60, crit ? [1, 0.6, 0.3] : [0.75, 0.45, 1.0], crit ? 1.2 : 0.7, 16);
           hit = true; break;
         }
       }
@@ -182,8 +189,10 @@ export class Game {
     for (const e of this.enemies) if (!e.dead) this.updateEnemy(e, dt);
     for (const e of this.enemies) if (e.dead) { this.remove(e.mesh); this.remove(e.shadow); this.dropLight(e.light); }
     this.enemies = this.enemies.filter((e) => !e.dead);
-    if (this.enemies.length === 0 && !this.waveT) this.waveT = 1.2;
-    if (this.waveT) { this.waveT -= dt; if (this.waveT <= 0) { this.waveT = 0; this.nextWave(); } }
+    if (this.mode === 'arena') {
+      if (this.enemies.length === 0 && !this.waveT) this.waveT = 1.2;
+      if (this.waveT) { this.waveT -= dt; if (this.waveT <= 0) { this.waveT = 0; this.nextWave(); } }
+    } else this.updateEncounters(dt);
     // ---- dash ghosts
     for (const g of this.ghosts) { g.t -= dt; g.m.material.uniforms.alpha.value = Math.max(0, g.t / 0.22) * 0.32; }
     for (const g of this.ghosts) if (g.t <= 0) this.remove(g.m);
@@ -198,7 +207,7 @@ export class Game {
     const f = frames[Math.floor(p.animT * (p.moving ? 12 : 6)) % frames.length];
     this.R.setImage(p.mesh, f.img, f.emi); this.R.setPivot(p.mesh, f); p.cur = { f, flip };
     const blink = p.iframes > 0 && Math.floor(this.t * 20) % 2 === 0;
-    p.mesh.visible = !p.dead && !blink; p.mesh.material.uniforms.flash.value = p.iframes > 0.55 ? 0.8 : 0;
+    p.mesh.visible = !p.dead && !blink; p.mesh.material.uniforms.flash.value = p.iframes > 0.6 ? 0.45 : 0;
     this.R.place(p.mesh, p.x, p.y, p.y, flip); this.R.place(p.shadow, p.x, p.y - 1, p.y);
     p.light.x = p.x; p.light.y = p.y - 12;
     // ---- particles, numbers
@@ -217,6 +226,48 @@ export class Game {
     this.flashRed = Math.max(0, this.flashRed - rawDt * 1.8);
     this.R.compMat.uniforms.flashAmt.value = this.flashRed * 0.35; this.R.compMat.uniforms.flashCol.value.setRGB(0.7, 0.05, 0.08);
     inp.endFrame();
+  }
+
+  roomAt(x, y) {
+    const tx = x / T, ty = y / T;
+    return (this.map.rooms || []).find((r) => tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h);
+  }
+  updateEncounters(dt) {
+    const p = this.player, room = this.roomAt(p.x, p.y);
+    // engage when the player is well inside an uncleared room
+    if (room && !room.cleared && !room.active && p.x / T > room.x + 1 && p.x / T < room.x + room.w - 1 && p.y / T > room.y + 1 && p.y / T < room.y + room.h - 1) {
+      room.active = true; this.activeRoom = room; this.banner = { text: room.isExit ? 'Guardians of the Stair' : 'Ambush', t: 0 };
+      const n = Math.round((room.big ? 7 : 4) + room.depth * 10 + (this.floor - 1) * 2);
+      for (let i = 0; i < n; i++) {
+        let x, y, k = 0;
+        do { x = (room.x + 1 + Math.random() * (room.w - 2)) * T; y = (room.y + 1.5 + Math.random() * (room.h - 2.5)) * T; k++; }
+        while (k < 40 && (this.solidAt(x, y) || Math.hypot(x - p.x, y - p.y) < 70));
+        const r = Math.random();
+        this.spawnEnemy(x, y, r < 0.42 ? 'imp' : r < 0.74 ? 'acolyte' : 'penitent');
+        this.enemies[this.enemies.length - 1].room = room;
+        this.enemies[this.enemies.length - 1].spawnT = 0.45 + i * 0.06;
+      }
+      this.addTrauma(0.15);
+    }
+    if (this.activeRoom && !this.enemies.some((e) => e.room === this.activeRoom)) {
+      const r = this.activeRoom; r.cleared = true; r.active = false; this.activeRoom = null;
+      this.banner = { text: 'Room Cleared', t: 0 };
+      this.pulse((r.cx + 0.5) * T, (r.cy + 0.5) * T, 260, [0.75, 0.5, 1.0], 1.2, 1.5);
+      if (r.isExit) this.openPortal(r);
+    }
+    if (this.portal) {
+      const q = this.portal; q.t += dt;
+      if (Math.random() < dt * 40) this.P.add({ t: 'spark', x: q.x + rnd(-10, 10), y: q.y + rnd(-4, 4), z: rnd(0, 6), vx: 0, vy: 0, vz: rnd(20, 50), g: 0, life: rnd(0.5, 1), ramp: RGB.violet, drag: 1 });
+      if (Math.random() < dt * 6) this.P.ring(q.x, q.y, 2, 16, 0.8, RGB.violet, 0);
+      if (!this.leaving && Math.hypot(p.x - q.x, (p.y - q.y) * 1.4) < 12) { this.leaving = 1.0; this.P.ring(p.x, p.y, 2, 50, 0.8, RGB.violet); this.addTrauma(0.4); }
+    }
+    if (this.leaving) { this.leaving -= dt; if (this.leaving <= 0 && this.onExit) { this.leaving = 0; this.onExit(); } }
+  }
+  openPortal(r) {
+    const x = (r.cx + 0.5) * T, y = (r.cy + 0.5) * T;
+    const L = { x, y: y - 10, r: 160, c: [0.75, 0.45, 1.0], i: 1.4, base: 1.4 }; this.S.lights.push(L);
+    this.portal = { x, y, t: 0, L };
+    this.banner = { text: 'The Stair Opens', t: 0 };
   }
 
   spawnGhost() {
@@ -251,7 +302,7 @@ export class Game {
         e.think -= dt; if (e.think <= 0) { e.think = rnd(0.6, 1.4); e.strafe = rnd(-1, 1); }
         const want = d > e.D.range + 10 ? 1 : d < e.D.range - 15 ? -1 : 0;
         tx = ux * want - uy * e.strafe * 0.6; ty = uy * want + ux * e.strafe * 0.6;
-        if (e.cd <= 0 && d < 220 && !p.dead) { e.state = 'wind'; e.st = 0.55; }
+        if (e.cd <= 0 && d < 220 && !p.dead) { e.state = 'wind'; e.st = 0.55; P.tele(e.x, e.y, 0, 0, 9, 0.55); }
       } else if (e.state === 'wind') {
         speed = 0; tint = 1; e.light.i = 0.35 + (0.55 - e.st) * 2.2;
         if (Math.random() < dt * 40) P.add({ t: 'spark', x: e.x + rnd(-4, 4), y: e.y - 6, z: rnd(2, 10), vx: 0, vy: 0, vz: rnd(15, 40), g: 0, life: 0.3, ramp: RGB.ember, drag: 1 });
@@ -265,9 +316,9 @@ export class Game {
     } else if (e.kind === 'penitent') {
       if (e.state === 'move') {
         tx = ux; ty = uy;
-        if (e.cd <= 0 && d < 85 && !p.dead) { e.state = 'wind'; e.st = 0.5; e.chargeDir = [ux, uy]; }
+        if (e.cd <= 0 && d < 85 && !p.dead) { e.state = 'wind'; e.st = 0.55; e.chargeDir = [ux, uy]; e.tele = P.tele(e.x, e.y, Math.atan2(uy, ux), 96, 5, 0.55); }
       } else if (e.state === 'wind') {
-        speed = 0; tint = Math.floor(e.st * 16) % 2; e.chargeDir = [ux, uy];
+        speed = 0; tint = Math.floor(e.st * 16) % 2; if (e.st > 0.2) { e.chargeDir = [ux, uy]; if (e.tele) e.tele.ang = Math.atan2(uy, ux); }
         if (Math.random() < dt * 30) P.add({ t: 'spark', x: e.x + ux * rnd(10, 60), y: e.y + uy * rnd(10, 60), z: 0, vx: 0, vy: 0, vz: 10, g: 0, life: 0.2, ramp: RGB.rust, drag: 1 });
         if (e.st <= 0) { e.state = 'charge'; e.st = 0.38; this.addTrauma(0.1); }
       } else if (e.state === 'charge') {
@@ -280,7 +331,7 @@ export class Game {
       if (e.state === 'move') {
         e.think -= dt; if (e.think <= 0) { e.think = rnd(0.3, 0.7); e.strafe = rnd(-1, 1); }
         tx = ux - uy * e.strafe * 0.7; ty = uy + ux * e.strafe * 0.7;
-        if (e.cd <= 0 && d < 40 && !p.dead) { e.state = 'wind'; e.st = 0.22; }
+        if (e.cd <= 0 && d < 40 && !p.dead) { e.state = 'wind'; e.st = 0.3; P.tele(e.x, e.y, Math.atan2(uy, ux), 44, 3, 0.3); }
       } else if (e.state === 'wind') { speed = 0; tint = 1; if (e.st <= 0) { e.state = 'lunge'; e.st = 0.2; e.lungeDir = [ux, uy]; } }
       else if (e.state === 'lunge') {
         e.vx = e.lungeDir[0] * 230; e.vy = e.lungeDir[1] * 230; speed = -1;
@@ -305,6 +356,8 @@ export class Game {
     u.tint.value.setRGB(1, tint ? 0.55 : 1, tint ? 0.5 : 1);
     if (e.spawnT > 0) u.tint.value.setRGB(0.6, 0.4, 1.0);
     this.R.place(e.mesh, e.x, e.y, e.y, flip); this.R.place(e.shadow, e.x, e.y - 1, e.y);
+    e.squash = Math.max(0, (e.squash || 0) - dt);
+    if (e.squash > 0) { e.mesh.scale.x *= 1.18; e.mesh.scale.y = 0.84; } else e.mesh.scale.y = 1;
     e.light.x = e.x; e.light.y = e.y - 12;
   }
 
@@ -330,6 +383,17 @@ export class Game {
       ctx.save(); ctx.translate(x - (w >> 1), y - 2 * sc); ctx.scale(sc, sc);
       for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) text(ctx, s, ox, oy, '#0b080d', null);
       text(ctx, s, 0, 0, col, '#0b080d'); ctx.restore();
+    }
+    if (this.banner) {
+      const b = this.banner; b.t += 1 / 60; if (b.t > 2.2) this.banner = null;
+      else if (Math.floor(b.t * 20) % 2 || b.t > 0.3) {
+        const s = b.text.toUpperCase(), w = s.length * 8, x = Math.round(this.NW / 2 - w / 2), y = 64;
+        ctx.fillStyle = 'rgba(11,8,13,0.6)'; ctx.fillRect(x - 10, y - 4, w + 20, 18);
+        ctx.fillStyle = '#5e3285'; ctx.fillRect(x - 10, y - 4, w + 20, 1); ctx.fillRect(x - 10, y + 13, w + 20, 1);
+        ctx.save(); ctx.translate(x, y); ctx.scale(2, 2);
+        for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) text(ctx, s, ox / 2, oy / 2, '#0b080d', null);
+        text(ctx, s, 0, 0, '#e6c6ff', '#0b080d'); ctx.restore();
+      }
     }
     this.drawCursor(ctx);
   }

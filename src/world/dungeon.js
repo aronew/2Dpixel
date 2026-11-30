@@ -1,0 +1,90 @@
+// Procedural Spire floor: scattered rooms joined by an MST (+ a few loops) of wide corridors.
+// Everything not carved is raised, unwalkable ground (drawn as dark wall tops with trim).
+// Returns the tile map plus room metadata used for encounters and set dressing.
+import { FLOOR, WALL } from '../art/terrain.js';
+import { mulberry32 } from '../art/rng.js';
+
+export function generateFloor(seed = 1, opts = {}) {
+  const R = mulberry32(seed);
+  const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+  const W = opts.w || 110, H = opts.h || 84;
+  const cells = new Uint8Array(W * H).fill(WALL);
+  const set = (x, y, v) => { if (x > 1 && y > 2 && x < W - 2 && y < H - 2) cells[y * W + x] = v; };
+  const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? WALL : cells[y * W + x]);
+
+  // ---- rooms (rejection sampling with margins)
+  const rooms = [];
+  const want = opts.rooms || 11;
+  for (let tries = 0; tries < 600 && rooms.length < want; tries++) {
+    const big = rooms.length === 0 ? false : R() < 0.35;
+    const w = big ? ri(18, 26) : ri(11, 17), h = big ? ri(13, 18) : ri(9, 13);
+    const x = ri(3, W - w - 4), y = ri(4, H - h - 4);
+    if (rooms.some((r) => x < r.x + r.w + 5 && x + w + 5 > r.x && y < r.y + r.h + 6 && y + h + 6 > r.y)) continue;
+    rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), big, id: rooms.length });
+  }
+  for (const r of rooms) for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) set(r.x + i, r.y + j, FLOOR);
+
+  // ---- connections: Prim MST over room centres + ~25% extra loop edges
+  const dist = (a, b) => Math.hypot(a.cx - b.cx, (a.cy - b.cy) * 1.2);
+  const inTree = new Set([0]); const edges = [];
+  while (inTree.size < rooms.length) {
+    let best = null;
+    for (const i of inTree) for (let j = 0; j < rooms.length; j++) if (!inTree.has(j)) {
+      const d = dist(rooms[i], rooms[j]); if (!best || d < best[2]) best = [i, j, d];
+    }
+    inTree.add(best[1]); edges.push(best);
+  }
+  const extra = [];
+  for (let i = 0; i < rooms.length; i++) for (let j = i + 1; j < rooms.length; j++) if (!edges.some((e) => (e[0] === i && e[1] === j) || (e[0] === j && e[1] === i))) extra.push([i, j, dist(rooms[i], rooms[j])]);
+  extra.sort((a, b) => a[2] - b[2]);
+  for (const e of extra.slice(0, Math.ceil(rooms.length * 0.25))) if (R() < 0.7) edges.push(e);
+
+  const carve = (x0, y0, x1, y1, wid) => {
+    const dx = Math.sign(x1 - x0), dy = Math.sign(y1 - y0);
+    let x = x0, y = y0;
+    const stamp = () => { for (let j = 0; j < wid; j++) for (let i = 0; i < wid; i++) set(x + i - (wid >> 1), y + j - (wid >> 1), FLOOR); };
+    while (x !== x1) { stamp(); x += dx; } while (y !== y1) { stamp(); y += dy; } stamp();
+  };
+  for (const [a, b] of edges) {
+    const A = rooms[a], B = rooms[b], wid = R() < 0.5 ? 3 : 4;
+    if (R() < 0.5) { carve(A.cx, A.cy, B.cx, A.cy, wid); carve(B.cx, A.cy, B.cx, B.cy, wid); }
+    else { carve(A.cx, A.cy, A.cx, B.cy, wid); carve(A.cx, B.cy, B.cx, B.cy, wid); }
+  }
+
+  // ---- interior features in big rooms: raised blocks / pillar pairs
+  for (const r of rooms) {
+    if (!r.big || r.id === 0) continue;
+    const kind = R();
+    if (kind < 0.5) { // central raised dais block
+      const bw = ri(3, 5), bh = ri(2, 3), bx = r.cx - (bw >> 1), by = r.cy - (bh >> 1);
+      for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) set(bx + i, by + j, WALL);
+    } else { // four pillar blocks
+      for (const [fx, fy] of [[0.28, 0.3], [0.72, 0.3], [0.28, 0.72], [0.72, 0.72]]) { const px = r.x + Math.round(r.w * fx), py = r.y + Math.round(r.h * fy); set(px, py, WALL); set(px + 1, py, WALL); }
+    }
+  }
+
+  // ---- clean-up: remove 1-tile wall slivers and floor nubs so walls read as solid masses
+  for (let pass = 0; pass < 2; pass++) for (let y = 3; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+    if (get(x, y) !== WALL) continue;
+    const vert = get(x, y - 1) !== WALL && get(x, y + 1) !== WALL;
+    const horz = get(x - 1, y) !== WALL && get(x + 1, y) !== WALL;
+    if (vert || horz) cells[y * W + x] = FLOOR;
+  }
+
+  // ---- distances from start room for difficulty + exit placement
+  const start = rooms[0];
+  const order = rooms.map((r) => ({ r, d: Math.hypot(r.cx - start.cx, r.cy - start.cy) })).sort((a, b) => b.d - a.d);
+  const exit = order[0].r;
+  for (const r of rooms) { r.depth = Math.hypot(r.cx - start.cx, r.cy - start.cy) / Math.hypot(W, H); r.cleared = r === start; r.isExit = r === exit; }
+
+  return { w: W, h: H, cells, seed, rooms, start, exit };
+}
+
+// Is this wall cell's south face visible (wall above floor)? Used to mount torches/banners.
+export function faceCells(map) {
+  const out = [];
+  for (let y = 1; y < map.h - 1; y++) for (let x = 1; x < map.w - 1; x++) {
+    if (map.cells[y * map.w + x] === WALL && map.cells[(y + 1) * map.w + x] === FLOOR) out.push([x, y]);
+  }
+  return out;
+}

@@ -27,9 +27,9 @@ void main(){
         float n = texture2D(map, vUv + vec2(-texel.x, texel.y)).a * texture2D(map, vUv + vec2(0.0, texel.y)).a;
         if (n < 0.5) col = mix(col, rimCol, rim);
       }
-      gl_FragColor = vec4(mix(col * tint, vec3(1.0), step(0.5, flash)), 1.0);
+      gl_FragColor = vec4(min(col * tint + vec3(0.55, 0.5, 0.5) * flash, vec3(1.0)), 1.0);
     }
-    else { vec4 e = hasE > 0.5 ? texture2D(emap, vUv) : vec4(0.0); gl_FragColor = vec4(e.rgb * e.a + vec3(step(0.5, flash)) * 0.45, 1.0); }
+    else { vec4 e = hasE > 0.5 ? texture2D(emap, vUv) : vec4(0.0); gl_FragColor = vec4(e.rgb * e.a + vec3(0.35, 0.3, 0.3) * flash, 1.0); }
   } else if (kind < 1.5) {        // glow (emissive only, additive)
     if (uPass < 0.5 || c.a < 0.02) discard;
     gl_FragColor = vec4(c.rgb * c.a * alpha * tint, 1.0);
@@ -133,6 +133,7 @@ export class PixelRenderer {
     this.rtEmi = rt(nw, nh, THREE.NearestFilter);
     this.rtB1 = rt(nw / 2, nh / 2, THREE.LinearFilter); this.rtB2 = rt(nw / 2, nh / 2, THREE.LinearFilter);
     this.rtC1 = rt(nw / 8, nh / 8, THREE.LinearFilter); this.rtC2 = rt(nw / 8, nh / 8, THREE.LinearFilter);
+    this.rtComp = rt(nw, nh, THREE.NearestFilter);
     this.uPass = { value: 0 };
     this.lights = [];
     this.ambient = new THREE.Color(0.47, 0.5, 0.67);
@@ -146,7 +147,7 @@ export class PixelRenderer {
       vertexShader: fullVS, fragmentShader: compFS,
       uniforms: {
         tAlb: { value: this.rtAlb.texture }, tEmi: { value: this.rtEmi.texture }, tBloom: { value: this.rtB1.texture }, tBloom2: { value: this.rtC1.texture },
-        nres: { value: new THREE.Vector2(nw, nh) }, scale: { value: scale }, cam: { value: new THREE.Vector2() }, time: { value: 0 },
+        nres: { value: new THREE.Vector2(nw, nh) }, scale: { value: 1 }, cam: { value: new THREE.Vector2() }, time: { value: 0 },
         ambient: { value: this.ambient }, nl: { value: 0 }, lpos: { value: lpos }, lcol: { value: lcol },
         steps: { value: 14 }, fogAmt: { value: 0.16 }, fogCol: { value: new THREE.Color(0.20, 0.25, 0.30) }, vign: { value: 0.45 }, shake: { value: 0 },
         flashAmt: { value: 0 }, flashCol: { value: new THREE.Color(1, 1, 1) },
@@ -244,8 +245,14 @@ export class PixelRenderer {
     // composite
     const u = this.compMat.uniforms;
     u.cam.value.set(camX, camY); u.time.value = time;
-    const n = Math.min(this.lights.length, MAX_LIGHTS); u.nl.value = n;
-    for (let i = 0; i < n; i++) { const L = this.lights[i]; u.lpos.value[i].set(L.x, L.y, L.r, 0); u.lcol.value[i].set(L.c[0] * L.i, L.c[1] * L.i, L.c[2] * L.i); }
-    this.quad.material = this.compMat; gl.setRenderTarget(null); gl.render(this.fullScene, this.fullCam);
+    // cull lights to those that can touch the view, strongest/nearest first
+    const vx0 = camX, vy0 = camY, vx1 = camX + this.nw, vy1 = camY + this.nh;
+    const vis = this.lights.filter((L) => L.x + L.r > vx0 && L.x - L.r < vx1 && L.y + L.r > vy0 && L.y - L.r < vy1 && L.i > 0.01);
+    if (vis.length > MAX_LIGHTS) { const mx = camX + this.nw / 2, my = camY + this.nh / 2; vis.sort((a, b) => Math.hypot(a.x - mx, a.y - my) - Math.hypot(b.x - mx, b.y - my)); }
+    const n = Math.min(vis.length, MAX_LIGHTS); u.nl.value = n;
+    for (let i = 0; i < n; i++) { const L = vis[i]; u.lpos.value[i].set(L.x, L.y, L.r, 0); u.lcol.value[i].set(L.c[0] * L.i, L.c[1] * L.i, L.c[2] * L.i); }
+    this.quad.material = this.compMat; gl.setRenderTarget(this.rtComp); gl.render(this.fullScene, this.fullCam);
+    // integer nearest upscale to the canvas
+    this.quad.material = this.copyMat; this.copyMat.uniforms.src.value = this.rtComp.texture; gl.setRenderTarget(null); gl.render(this.fullScene, this.fullCam);
   }
 }

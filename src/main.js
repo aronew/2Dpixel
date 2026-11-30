@@ -1,5 +1,7 @@
 import { PixelRenderer } from './render/renderer.js';
 import { setupTestScene } from './scenes/vistest.js';
+import { setupDungeonScene } from './scenes/dungeonScene.js';
+import { generateFloor } from './world/dungeon.js';
 import { loadCharacter } from './art/sheets.js';
 import { Input } from './game/input.js';
 import { Game } from './game/game.js';
@@ -21,9 +23,11 @@ const glowViolet = ([r, g, b]) => b > 200 && r > 150 && g < 100;          // her
 const glowEmber = ([r, g, b]) => r > 200 && g > 90 && g < 200 && b < 90;   // ember eyes / censer
 
 async function start() {
-  const S = setupTestScene(R, { dynamic: params.get('scene') !== 'static' });
-  R.lights = S.lights;
-  if (params.get('scene') === 'static') return runStatic(S);
+  const sceneName = params.get('scene') || 'dungeon';
+  if (sceneName === 'static' || sceneName === 'arena') {
+    const S0 = setupTestScene(R, { dynamic: sceneName !== 'static' }); R.lights = S0.lights;
+    if (sceneName === 'static') return runStatic(S0);
+  }
   const glowGreen = ([r, g, b]) => g > 170 && r < 170 && b < 120;
   const glowAmber = ([r, g, b]) => r > 210 && g > 140 && b < 110;
   const [hero, acolyte, penitent, imp] = await Promise.all([
@@ -33,32 +37,73 @@ async function start() {
     loadCharacter({ name: 'imp', anims: { walk: { folder: 'walk', n: 8 } }, emissive: glowAmber }),
   ]);
   const input = new Input(hudc, (cx, cy) => { const r = hudc.getBoundingClientRect(); return { x: (cx - r.left) / scale, y: (cy - r.top) / scale }; });
-  const game = new Game(R, S, { hero, acolyte, penitent, imp }, input, NW, NH);
-  window.__game = game;
+  const chars = { hero, acolyte, penitent, imp };
+  let S, game, floorN = 1;
+  const seed0 = Number(params.get('seed')) || ((Math.random() * 1e6) | 0);
+  const build = () => {
+    if (sceneName === 'arena') { S = setupTestScene(R, { dynamic: true }); }
+    else { const map = generateFloor(seed0 + floorN * 977); S = setupDungeonScene(R, map); }
+    R.lights = S.lights;
+    game = new Game(R, S, chars, input, NW, NH, { mode: sceneName === 'arena' ? 'arena' : 'dungeon', floor: floorN, onExit: nextFloor });
+    window.__game = game;
+    HUD_STATE.area = 'Vat Depths';
+  };
+  const nextFloor = () => {
+    // tear the scene down completely and generate the next floor
+    for (const m of [...R.scene.children]) { R.scene.remove(m); m.geometry?.dispose(); m.material?.dispose(); }
+    R.texCache.clear(); floorN++; build();
+  };
+  build();
   // scripted input for automated screenshots: ?sim=1
   if (params.has('sim')) { input.mouse.x = 470; input.mouse.y = 215; input.mouse.down = true; }
-  // auto-pilot for screenshots/critic captures: aim at nearest enemy, strafe, dash now and then
-  const autopilot = () => {
+  // auto-pilot for screenshots/critic captures: path to the nearest uncleared room (BFS on tiles),
+  // aim at the nearest enemy, strafe while fighting, dash now and then.
+  let path = [], pathT = 0;
+  const bfs = (sx, sy, goal) => {
+    const map = game.map, W = map.w, prev = new Int32Array(W * map.h).fill(-1), q = [sy * W + sx]; prev[q[0]] = q[0];
+    while (q.length) { const c = q.shift(); const x = c % W, y = (c / W) | 0; if (goal(x, y)) { const out = []; let k = c; while (k !== prev[k]) { out.push([k % W, (k / W) | 0]); k = prev[k]; } return out.reverse(); }
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, n = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= map.h || prev[n] >= 0 || map.cells[n]) continue; prev[n] = c; q.push(n); } }
+    return [];
+  };
+  const autopilot = (dt) => {
     const p = game.player; let best = null, bd = 1e9;
     for (const e of game.enemies) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } }
-    if (best) { input.mouse.x = best.x - game.cam.x; input.mouse.y = best.y - 12 - game.cam.y; }
-    const a = game.t * 0.9; input.keys.clear();
-    const mx = Math.cos(a), my = Math.sin(a);
-    if (mx > 0.4) input.keys.add('KeyD'); if (mx < -0.4) input.keys.add('KeyA'); if (my > 0.4) input.keys.add('KeyS'); if (my < -0.4) input.keys.add('KeyW');
-    if (Math.floor(game.t * 0.7) !== Math.floor((game.t - 0.02) * 0.7)) input.pressed.add('Space');
+    input.keys.clear();
+    let mx = 0, my = 0;
+    if (best && bd < 260) {
+      input.mouse.x = best.x - game.cam.x; input.mouse.y = best.y - 12 - game.cam.y; input.mouse.down = true;
+      const a = game.t * 0.9; mx = Math.cos(a) * 0.7 - (best.x - p.x) / bd * (bd < 60 ? 1 : 0); my = Math.sin(a) * 0.7 - (best.y - p.y) / bd * (bd < 60 ? 1 : 0);
+      if (Math.floor(game.t * 0.7) !== Math.floor((game.t - dt) * 0.7)) input.pressed.add('Space');
+    } else if (game.map.rooms) {
+      input.mouse.down = false;
+      pathT -= dt;
+      if (pathT <= 0 || !path.length) {
+        pathT = 0.6; const tx = Math.floor(p.x / 16), ty = Math.floor(p.y / 16);
+        const target = game.map.rooms.find((r) => !r.cleared) || (game.portal ? null : null);
+        path = target ? bfs(tx, ty, (x, y) => x > target.x + 2 && x < target.x + target.w - 3 && y > target.y + 2 && y < target.y + target.h - 3) : (game.portal ? bfs(tx, ty, (x, y) => x === Math.floor(game.portal.x / 16) && y === Math.floor(game.portal.y / 16)) : []);
+      }
+      const nxt = path.find(([x, y]) => Math.hypot((x + 0.5) * 16 - p.x, (y + 0.5) * 16 - p.y) > 10);
+      if (nxt) { const dx = (nxt[0] + 0.5) * 16 - p.x, dy = (nxt[1] + 0.5) * 16 - p.y, l = Math.hypot(dx, dy); mx = dx / l; my = dy / l; input.mouse.x = p.x + dx / l * 60 - game.cam.x; input.mouse.y = p.y - 12 + dy / l * 60 - game.cam.y; }
+    }
+    if (mx > 0.35) input.keys.add('KeyD'); if (mx < -0.35) input.keys.add('KeyA'); if (my > 0.35) input.keys.add('KeyS'); if (my < -0.35) input.keys.add('KeyW');
   };
   let last = performance.now();
   function frame(now) {
-    const dt = Math.max(0, Math.min(0.033, (now - last) / 1000)); last = now;
-    if (params.get('sim') === '2') autopilot();
-    game.update(dt);
+    const real = Math.max(0, (now - last) / 1000); last = now;
+    let dt = Math.min(0.033, real);
+    if (params.get('sim') === '2') {
+      // headless capture: keep simulation in real time even when rendering is slow
+      const steps = Math.min(6, Math.max(1, Math.round(real / 0.033)));
+      for (let k = 0; k < steps; k++) { autopilot(0.033); game.update(0.033); }
+      dt = 0.033;
+    } else game.update(dt);
     for (const a of S.anim) { const i = Math.floor(game.t * a.rate + a.off) % a.frames.length; R.setImage(a.m, a.frames[i], a.emis ? a.emis[i] : null); }
     for (const L of S.lights) if (L.flicker) L.i = L.base * (1 + (Math.sin(game.t * 13 + L.x) * 0.5 + Math.sin(game.t * 7.3 + L.y) * 0.5) * L.flicker);
     const cx = game.cam.x + game.shake.x, cy = game.cam.y + game.shake.y;
     game.P.draw(cx, cy);
     R.render(cx, cy, game.t);
     HUD_STATE.hp = game.player.hp / game.player.maxHp; HUD_STATE.ghost = Math.max(HUD_STATE.hp, (HUD_STATE.ghost ?? 1) - dt * 0.4); HUD_STATE.hpText = `${Math.ceil(game.player.hp)}/${game.player.maxHp}`;
-    HUD_STATE.sub = `Wave ${game.wave + 1}  Kills ${game.kills}`;
+    HUD_STATE.sub = game.mode === 'arena' ? `Wave ${game.wave + 1}  Kills ${game.kills}` : `Spire Floor ${game.floor}  Kills ${game.kills}`;
     S.hud(hctx, NW, NH, HUD_STATE); game.drawOverlay(hctx);
     window.__frames = (window.__frames || 0) + 1;
     requestAnimationFrame(frame);

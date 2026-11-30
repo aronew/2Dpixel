@@ -41,6 +41,9 @@ export class Particles {
 
   // directional impact star: a 3-beat burst (pip -> star -> scattered pixels) oriented along `ang`
   star(x, y, ang, size, ramp, z = 12) { this.add({ t: 'star', x, y, z, ang, size, life: 0.16, ramp }); }
+  // danger telegraph: a ground lane (len>0) or disc (len=0) in a reserved red-orange, filling as `fill` 0->1
+  tele(x, y, ang, len, wid, life) { return this.add({ t: 'tele', x, y, ang, len, wid, life, fill: 0 }); }
+  scorch(x, y, r = 3) { this.add({ t: 'scorch', x, y, r, life: 2.2 }); }
   // ambient dust motes kept alive around the camera
   motes(camX, camY, n = 45) {
     let c = 0; for (const p of this.list) if (p.t === 'mote') c++;
@@ -80,6 +83,27 @@ export class Particles {
           for (let i = 1; i <= L; i++) { const k = i < L * 0.5 ? 5 : 3; put(i, 0, p.ramp[k]); put(-i * 0.6, 0, p.ramp[3]); put(0, i * 0.6, p.ramp[i < 2 ? 5 : 3]); put(0, -i * 0.6, p.ramp[i < 2 ? 5 : 3]); }
           for (let i = 1; i <= L * 0.5; i++) { put(i * 0.7, i * 0.7, p.ramp[2]); put(i * 0.7, -i * 0.7, p.ramp[2]); }
         } else { for (const [a, b] of [[L, 0], [L * 0.6, L * 0.6], [L * 0.6, -L * 0.6], [-L * 0.5, 0], [0, L * 0.7], [0, -L * 0.7]]) put(a, b, p.ramp[2]); }
+      } else if (p.t === 'tele') {
+        const fill = Math.min(1, p.age / p.life), c = Math.cos(p.ang), s2 = Math.sin(p.ang);
+        const rim = [255, 92, 60], inner = [150, 40, 24];
+        if (p.len > 0) {
+          for (let a = 0; a <= p.len; a++) for (let b = -p.wid; b <= p.wid; b++) {
+            const px = Math.round(sx + a * c - b * s2), py = Math.round(sy + (a * s2 + b * c) * 0.8);
+            const edge = Math.abs(b) === p.wid || a === p.len;
+            if (edge) { if ((a + b) % 2 === 0) G.set(px, py, rim); }
+            else if (a <= p.len * fill && bayer(px, py) < 0.35) G.set(px, py, inner);
+          }
+        } else {
+          const R = p.wid; for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+            const d = Math.hypot(x, y * 1.4); if (d > R) continue;
+            if (d > R - 1) { if ((x + y) % 2 === 0) G.set(sx + x, sy + y, rim); }
+            else if (d < R * fill && bayer(sx + x, sy + y) < 0.35) G.set(sx + x, sy + y, inner);
+          }
+        }
+      } else if (p.t === 'scorch') {
+        const a = 1 - t; for (let y = -p.r; y <= p.r; y++) for (let x = -p.r; x <= p.r; x++) {
+          if (x * x + y * y * 2 > p.r * p.r) continue; if (bayer(sx + x, sy + y) < a * 0.7) M.set(sx + x, sy + y, [20, 14, 22], 200);
+        }
       } else if (p.t === 'mote') {
         const fade = Math.sin(Math.min(1, t) * Math.PI);
         const tw = 0.6 + 0.4 * Math.sin(p.age * 3 + p.ph);

@@ -1,0 +1,80 @@
+// Builds a playable Spire floor: bakes terrain for a generated map and dresses each room
+// with lights and props using deterministic per-room rules.
+import { bakeGround, bakeWalls, T, WALL_H, FLOOR, WALL, cellAt } from '../art/terrain.js';
+import * as SP from '../art/sprites.js';
+import { mulberry32 } from '../art/rng.js';
+import { drawHud } from '../render/hud.js';
+import { faceCells } from '../world/dungeon.js';
+
+export function setupDungeonScene(R, map) {
+  const rand = mulberry32(map.seed * 7 + 3);
+  const ground = bakeGround(map);
+  const meshes = [];
+  meshes.push(R.sprite(ground, { x: 0, y: 0, ax: 0, ay: 0, layer: -1, sortY: 0, ctr: 0.8 }));
+  for (const row of bakeWalls(map)) meshes.push(R.sprite(row.img, { x: 0, y: row.y0, ax: 0, ay: 0, sortY: row.sortY }));
+
+  const anim = [], lights = [];
+  const light = (x, y, r, c, i, flicker = 0) => { const L = { x, y, r, c, i, base: i, flicker }; lights.push(L); return L; };
+  const flames = SP.flameFrames(6, 7, 11), bigFlames = SP.flameFrames(6, 11, 15, true);
+  const shadow = SP.shadowBlob(12, 5), shadowL = SP.shadowBlob(18, 6);
+  const solid = []; // prop colliders [x, y, r]
+  const prop = (s, x, y, o = {}) => {
+    if (!o.noShadow) meshes.push(R.sprite(o.big ? shadowL : shadow, { kind: 2, x, y: y - 1, ax: o.big ? 9 : 6, ay: 3 }));
+    const m = R.sprite(s.img, { emi: s.emi, x, y, ax: s.ax, ay: s.ay, flip: !!o.flip }); meshes.push(m);
+    if (o.collide) solid.push([x, y - 2, o.collide]);
+    return m;
+  };
+  const isFloor = (tx, ty) => cellAt(map, tx, ty) === FLOOR;
+  const clearAround = (tx, ty, r = 1) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (!isFloor(tx + i, ty + j)) return false; return true; };
+
+  // ---- wall torches and banners on exposed faces
+  const torch = SP.wallTorch(), ban = SP.banner();
+  let lastT = -99;
+  for (const [tx, ty] of faceCells(map)) {
+    const key = ty * 1000 + tx;
+    if (tx - lastT < 5 && key - lastT < 5) continue;
+    if (rand() < 0.16 && isFloor(tx, ty + 2)) {
+      lastT = key;
+      const x = tx * T + 8, y = (ty + 1) * T - 10;
+      meshes.push(R.sprite(torch.img, { x, y, ax: torch.ax, ay: torch.ay, sortY: (ty + 1) * T + 1 }));
+      const fm = R.sprite(flames[0], { kind: 1, x, y: y - 6, ax: 3, ay: 10, sortY: (ty + 1) * T + 2 }); meshes.push(fm);
+      anim.push({ m: fm, frames: flames, rate: 9, off: tx });
+      light(x, y - 8, 150, [1.0, 0.48, 0.18], 1.3, 0.12);
+    } else if (rand() < 0.05) meshes.push(R.sprite(ban.img, { x: tx * T + 8, y: (ty + 1) * T - WALL_H + 3, ax: ban.ax, ay: 0, sortY: (ty + 1) * T + 1 }));
+  }
+
+  // ---- per-room dressing
+  const br = SP.brazier();
+  for (const r of map.rooms) {
+    const corners = [[r.x + 1, r.y + 1], [r.x + r.w - 2, r.y + 1], [r.x + 1, r.y + r.h - 2], [r.x + r.w - 2, r.y + r.h - 2]];
+    // braziers flanking the room centre in bigger rooms
+    if (r.big || rand() < 0.4) for (const dx of [-3, 3]) {
+      const tx = r.cx + dx, ty = r.y + 2; if (!clearAround(tx, ty)) continue;
+      const x = tx * T + 8, y = ty * T + 12;
+      prop(br, x, y, { big: true, collide: 5 });
+      const fm = R.sprite(bigFlames[0], { kind: 1, x, y: y - 12, ax: 5, ay: 14, sortY: y + 1 }); meshes.push(fm);
+      anim.push({ m: fm, frames: bigFlames, rate: 10, off: tx });
+      light(x, y - 14, 190, [1.0, 0.48, 0.16], 1.7, 0.1);
+    }
+    // clutter clusters in two corners
+    for (const [cx, cy] of corners.sort(() => rand() - 0.5).slice(0, 2)) {
+      if (!isFloor(cx, cy)) continue;
+      const x = cx * T + 8, y = cy * T + 12, k = rand();
+      if (k < 0.5) { prop(SP.barrel((rand() * 99) | 0), x - 4, y, { collide: 5 }); prop(SP.barrel((rand() * 99) | 0), x + 7, y + 5, { collide: 5 }); prop(SP.crate((rand() * 99) | 0), x + 2, y + 12, { collide: 6 }); }
+      else if (k < 0.8) prop(SP.rocks((rand() * 99) | 0), x, y, { big: true, collide: 7 });
+      else prop(SP.bones((rand() * 99) | 0), x, y, { noShadow: true });
+    }
+    // glowing fungus near the room edges
+    const nf = 1 + Math.floor(rand() * 3);
+    for (let i = 0; i < nf; i++) {
+      const tx = r.x + Math.floor(rand() * r.w), ty = rand() < 0.5 ? r.y + r.h - 1 : r.y + Math.floor(rand() * r.h);
+      if (!isFloor(tx, ty)) continue;
+      prop(SP.fungus((rand() * 99) | 0), tx * T + 8, ty * T + 14, { noShadow: true });
+      light(tx * T + 8, ty * T + 8, 70, [1.0, 0.5, 0.18], 0.7, 0.03);
+    }
+    // scattered bones
+    if (rand() < 0.6) { const tx = r.x + 2 + Math.floor(rand() * (r.w - 4)), ty = r.y + 2 + Math.floor(rand() * (r.h - 4)); if (isFloor(tx, ty)) prop(SP.bones((rand() * 99) | 0), tx * T, ty * T, { noShadow: true, flip: rand() < 0.5 }); }
+  }
+
+  return { map, anim, lights, meshes, solid, camX: 0, camY: 0, hud: drawHud };
+}
