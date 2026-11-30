@@ -24,7 +24,7 @@ export function setupDungeonScene(R, map, PR = null) {
       // contact shadow sized to the prop's footprint so tall props stay grounded
       const sw = Math.max(10, Math.min(40, Math.round((s.w || (o.big ? 18 : 12)) * 0.95))), key = sw;
       const img = shadowCache[key] || (shadowCache[key] = SP.shadowBlob(sw, Math.max(5, Math.round(sw / 3.2))));
-      meshes.push(R.sprite(img, { kind: 2, x, y: y - 1, ax: sw >> 1, ay: Math.round(img.h * 0.6) }));
+      meshes.push(R.sprite(img, { kind: 2, x: x + Math.round(sw * 0.06), y, ax: sw >> 1, ay: img.h - 2 }));
     }
     const m = R.sprite(s.img, { emi: s.emi, x, y, ax: s.ax, ay: s.ay, flip: !!o.flip }); meshes.push(m);
     if (o.collide) solid.push([x, y - 2, o.collide]);
