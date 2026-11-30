@@ -209,7 +209,47 @@ export class Game {
   pulse(x, y, r, c, i, decay) { const L = { x, y, r, c, i, base: i }; this.S.lights.push(L); this.pulses.push({ L, decay }); }
   addTrauma(a) { this.trauma = Math.min(1, this.trauma + a); }
   stop(s) { this.hitstop = Math.max(this.hitstop, s); }
-  solidAt(px, py) { return cellAt(this.map, Math.floor(px / T), Math.floor(py / T)) === WALL; }
+  solidAt(px, py) {
+    const tx = Math.floor(px / T), ty = Math.floor(py / T);
+    if (this.gateCells && this.gateCells.has(ty * 10000 + tx)) return true;
+    return cellAt(this.map, tx, ty) === WALL;
+  }
+  raiseGates(room) {
+    this.gateCells = new Set(); this.gates = [];
+    const g = this.gateImg || (this.gateImg = SP.gate());
+    if (!this.gateFrames) {
+      // pre-cut rising frames: only the top n rows show, sitting on the floor line
+      this.gateFrames = [];
+      for (let k = 1; k <= 10; k++) {
+        const n = Math.max(1, Math.round(g.img.h * k / 10));
+        const crop = (src) => { const o = new src.constructor(src.w, n); for (let y = 0; y < n; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; o.d.set(src.d.subarray(i, i + 4), (y * o.w + x) * 4); } return o; };
+        this.gateFrames.push({ img: crop(g.img), emi: crop(g.emi), ax: 8, ay: n - 1 });
+      }
+    }
+    for (const [x, y] of room.doors || []) {
+      this.gateCells.add(y * 10000 + x);
+      const gx = x * T + 8, gy = (y + 1) * T - 1;
+      const f0 = this.gateFrames[0];
+      const m = this.R.sprite(f0.img, { emi: f0.emi, x: gx, y: gy, ax: f0.ax, ay: f0.ay, sortY: gy });
+      const L = { x: gx, y: gy - 12, r: 46, c: [0.7, 0.4, 1.0], i: 0.6, base: 0.6 }; this.S.lights.push(L);
+      this.gates.push({ m, x: gx, y: gy, rise: 0, L });
+      this.P.smoke(gx, gy, 4, [40, 34, 44], 30); this.P.sparks(gx, gy, -Math.PI / 2, 4, RGB.violet, 80, 1.2);
+    }
+    this.addTrauma(0.2);
+  }
+  lowerGates() { for (const q of this.gates || []) { q.sinking = true; this.P.smoke(q.x, q.y, 4, [40, 34, 44], 30); this.P.sparks(q.x, q.y - 10, -Math.PI / 2, 5, RGB.violet, 90, 1.2); } this.gateCells = null; }
+  updateGates(dt) {
+    for (const q of this.gates || []) {
+      q.rise = q.sinking ? Math.max(0, q.rise - dt * 3) : Math.min(1, q.rise + dt * 5);
+      const ease = 1 - Math.pow(1 - q.rise, 3), fi = Math.max(0, Math.min(9, Math.round(ease * 10) - 1));
+      const f = this.gateFrames[fi]; this.R.setImage(q.m, f.img, f.emi); this.R.setPivot(q.m, f);
+      this.R.place(q.m, q.x, q.y, q.y);
+      q.m.visible = q.rise > 0.05;
+      if (!q.sinking && q.rise < 1 && Math.random() < dt * 30) this.P.add({ t: 'gib', x: q.x + rnd(-7, 7), y: q.y, z: 1, vx: rnd(-20, 20), vy: rnd(-5, 5), vz: rnd(20, 50), g: 200, life: 0.5, col: RGB.stone[3], size: 1, drag: 2 });
+      if (q.sinking && q.rise <= 0) { this.remove(q.m); this.dropLight(q.L); q.dead = true; }
+    }
+    if (this.gates) this.gates = this.gates.filter((q) => !q.dead);
+  }
   collide(o, nx, ny) {
     const r = o.r;
     const hit = (x, y) => this.solidAt(x - r, y - r * 0.6) || this.solidAt(x + r, y - r * 0.6) || this.solidAt(x - r, y + 1) || this.solidAt(x + r, y + 1);
@@ -374,7 +414,7 @@ export class Game {
       this.profile.potions--; const h = Math.round(p.maxHp * 0.35); p.hp = Math.min(p.maxHp, p.hp + h);
       this.num(p.x, p.y - 30, '+' + h, false, '#7fe07f'); P.ring(p.x, p.y, 2, 20, 0.4, RGB.rust, 0); this.pulse(p.x, p.y - 10, 90, [1, 0.3, 0.3], 1.0, 4);
     }
-    this.updateSkills(dt); this.updateLoot(dt); this.profile.hp = p.hp;
+    this.updateGates(dt); this.updateSkills(dt); this.updateLoot(dt); this.profile.hp = p.hp;
     for (const t of this.toasts) t.t += rawDt; this.toasts = this.toasts.filter((t) => t.t < 3);
     // ---- enemies
     for (const e of this.enemies) if (!e.dead) this.updateEnemy(e, dt);
@@ -436,7 +476,7 @@ export class Game {
     const p = this.player, room = this.roomAt(p.x, p.y);
     // engage when the player is well inside an uncleared room
     if (room && !room.cleared && !room.active && p.x / T > room.x + 1 && p.x / T < room.x + room.w - 1 && p.y / T > room.y + 1 && p.y / T < room.y + room.h - 1) {
-      room.active = true; this.activeRoom = room; this.banner = room.isExit ? { text: 'Guardians of the Stair', sub: 'The way down is sealed', t: 0, col: '#c2664a' } : { text: 'Ambush', sub: 'The Choir stirs', t: 0, col: '#c2664a' };
+      room.active = true; this.activeRoom = room; this.raiseGates(room); this.banner = room.isExit ? { text: 'Guardians of the Stair', sub: 'The way down is sealed', t: 0, col: '#c2664a' } : { text: 'Ambush', sub: 'The Choir stirs', t: 0, col: '#c2664a' };
       const n = Math.round((room.big ? 7 : 4) + room.depth * 10 + (this.floor - 1) * 2);
       for (let i = 0; i < n; i++) {
         let x, y, k = 0;
@@ -454,7 +494,7 @@ export class Game {
       this.addTrauma(0.15);
     }
     if (this.activeRoom && !this.enemies.some((e) => e.room === this.activeRoom)) {
-      const r = this.activeRoom; r.cleared = true; r.active = false; this.activeRoom = null;
+      const r = this.activeRoom; r.cleared = true; r.active = false; this.activeRoom = null; this.lowerGates();
       this.banner = { text: 'Room Cleared', sub: 'The Anima settles', t: 0 };
       this.pulse((r.cx + 0.5) * T, (r.cy + 0.5) * T, 260, [0.75, 0.5, 1.0], 1.2, 1.5);
       if (r.isExit) this.openPortal(r);

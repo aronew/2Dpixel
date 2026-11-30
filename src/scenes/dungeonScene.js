@@ -55,7 +55,7 @@ export function setupDungeonScene(R, map, PR = null) {
     const corners = [[r.x + 2, r.y + 2], [r.x + r.w - 3, r.y + 2], [r.x + 2, r.y + r.h - 2], [r.x + r.w - 3, r.y + r.h - 2]];
     // braziers flanking the room centre in bigger rooms
     if (r.big || rand() < 0.4) for (const dx of [-3, 3]) {
-      const tx = r.cx + dx, ty = r.y + 2; if (!clearAround(tx, ty)) continue;
+      const tx = r.cx + dx, ty = r.y + 2; if (!clearAround(tx, ty) || (r.doors || []).some(([ex, ey]) => Math.abs(ex - tx) <= 2 && Math.abs(ey - ty) <= 2)) continue;
       const x = tx * T + 8, y = ty * T + 12;
       prop(br, x, y, { big: true, collide: 5 });
       const fm = R.sprite(bigFlames[0], { kind: 1, x, y: y - 12, ax: 5, ay: 14, sortY: y + 1 }); meshes.push(fm);
@@ -71,6 +71,7 @@ export function setupDungeonScene(R, map, PR = null) {
       const placed = [];
       const tryPlace = (d, x, y) => {
         const tx = Math.floor(x / T), ty = Math.floor((y - 4) / T);
+        if ((r.doors || []).some(([dx, dy]) => Math.abs(dx - tx) <= 2 && Math.abs(dy - ty) <= 2)) return false;
         if (!isFloor(tx, ty) || !isFloor(Math.floor((x - 8) / T), ty) || !isFloor(Math.floor((x + 8) / T), ty)) return false;
         if (placed.some(([px, py]) => Math.hypot(px - x, py - y) < 22)) return false;
         if (Math.abs(x / T - r.cx) < 2.5 && Math.abs(y / T - r.cy) < 2.5) return false; // keep centre lane clear
@@ -118,7 +119,7 @@ export function setupDungeonScene(R, map, PR = null) {
         const nc = 1 + Math.floor(rand() * 2);
         for (let i = 0; i < nc; i++) {
           const tx = r.x + 2 + Math.floor(rand() * (r.w - 4)), ty = r.y + r.h - 2 - Math.floor(rand() * 2);
-          if (!clearAround(tx, ty, 1) || (Math.abs(tx - r.cx) < 3)) continue;
+          if (!clearAround(tx, ty, 1) || (Math.abs(tx - r.cx) < 3) || (r.doors || []).some(([dx, dy]) => Math.abs(dx - tx) <= 2 && Math.abs(dy - ty) <= 2)) continue;
           const d = free[Math.floor(rand() * free.length)];
           prop(d, tx * T + 8, ty * T + 14, { big: d.r > 9, collide: d.r || 0, noShadow: d.name === 'candles' });
           if (d.light) light(tx * T + 8, ty * T + 2, d.light[3], d.light.slice(0, 3), d.light[4], d.flicker || 0.02);

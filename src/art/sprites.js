@@ -447,3 +447,22 @@ export function coin() {
   const rows = ['.ooo.', 'oYyYo', 'oyYyo', 'oYyyo', '.ooo.'];
   return fromGrid(rows, { o: hex('#3a2416'), Y: RGB.ember[4], y: RGB.ember[3] });
 }
+
+// rune-iron gate that rises from the floor to seal a doorway (16 wide, 26 tall)
+export function gate() {
+  const w = 16, h = 26, img = new Img(w, h), emi = new Img(w, h); const M = RGB.metal, V = RGB.violet;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const bar = x % 4 === 1 || x % 4 === 2, rail = y === 3 || y === 4 || y === h - 6 || y === h - 5;
+    let col = null;
+    if (rail) col = M[y === 3 || y === h - 6 ? 4 : 2];
+    else if (bar) col = M[x % 4 === 1 ? 3 : 2];
+    if (bar && y < 3) { const tip = y === 0 ? (x % 4 === 1) : true; if (tip) col = M[y === 0 ? 4 : 3]; else col = null; }
+    if (col) img.set(x, y, col);
+    if (rail && x % 4 === 3 && x > 0 && x < w - 1) { img.set(x, y, V[4]); emi.set(x, y, V[4]); }
+  }
+  // glowing rune in the middle panel
+  for (const [x, y] of [[7, 11], [8, 11], [7, 12], [8, 12], [6, 13], [9, 13], [7, 14], [8, 14], [7, 10], [8, 15]]) { img.set(x, y, V[5]); emi.set(x, y, V[4]); }
+  img.outline(hex('#120c14'));
+  const e2 = new Img(img.w, img.h); e2.blit(emi, 0, 0);
+  return { img, emi: e2 };
+}

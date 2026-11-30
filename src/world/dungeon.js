@@ -75,13 +75,22 @@ export function generateFloor(seed = 1, opts = {}) {
     }
   }
 
-  // ---- cover in the southern half of rooms: broken pillar stubs (2x1 raised blocks) so arenas have lanes
+  // ---- doorways: floor cells just outside each room rectangle (corridor mouths)
+  const computeDoors = () => { for (const r of rooms) {
+    r.doors = [];
+    for (let x = r.x; x < r.x + r.w; x++) { if (get(x, r.y - 1) === FLOOR) r.doors.push([x, r.y - 1]); if (get(x, r.y + r.h) === FLOOR) r.doors.push([x, r.y + r.h]); }
+    for (let y = r.y; y < r.y + r.h; y++) { if (get(r.x - 1, y) === FLOOR) r.doors.push([r.x - 1, y]); if (get(r.x + r.w, y) === FLOOR) r.doors.push([r.x + r.w, y]); }
+  } };
+  computeDoors();
+  const nearDoor = (r, x, y, d) => r.doors.some(([dx, dy]) => Math.abs(dx - x) <= d && Math.abs(dy - y) <= d);
+  // ---- cover in the southern half of rooms: broken pillar stubs (2x1 raised blocks), never near a doorway
   for (const r of rooms) {
     if (r.id === 0 || r.h < 10 || R() < 0.35) continue;
     const n = r.w > 15 ? 2 : 1;
     for (let k = 0; k < n; k++) {
       const px = r.x + 3 + Math.floor(R() * (r.w - 7)), py = r.y + Math.floor(r.h * 0.62) + Math.floor(R() * 2);
       if (Math.abs(px - r.cx) < 2 && Math.abs(py - r.cy) < 2) continue;
+      if (nearDoor(r, px, py, 4) || nearDoor(r, px + 1, py, 4) || py >= r.y + r.h - 2) continue;
       set(px, py, WALL); set(px + 1, py, WALL);
     }
   }
@@ -93,6 +102,10 @@ export function generateFloor(seed = 1, opts = {}) {
     const horz = get(x - 1, y) !== WALL && get(x + 1, y) !== WALL;
     if (vert || horz) cells[y * W + x] = FLOOR;
   }
+
+  computeDoors();
+  // alcoves carved into the north wall are not doorways unless they lead somewhere
+  for (const r of rooms) r.doors = r.doors.filter(([x, y]) => { const out = y < r.y ? get(x, y - 1) : y >= r.y + r.h ? get(x, y + 1) : x < r.x ? get(x - 1, y) : get(x + 1, y); return out === FLOOR; });
 
   // ---- distances from start room for difficulty + exit placement
   const start = rooms[0];
