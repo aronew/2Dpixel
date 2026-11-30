@@ -269,8 +269,7 @@ export function bakeWalls(map) {
           if (!seam && d === 3) col = S[2];
         } else if (d === 4) col = V[0];
         else {
-          col = V[1];
-          if (hash2(wx >> 2, wy >> 2, seed) < 0.06) col = V[2];
+          col = V[0];
         }
         img.set(wx, ly, col);
       }

@@ -15,9 +15,9 @@ export function buildTestMap() {
   rect(38, 0, 2, 24, WALL);          // east wall
   rect(27, 7, 6, 3, WALL);           // ruined block
   rect(29, 10, 2, 1, WALL);
-  rect(4, 14, 7, 5, PIT);            // big pit
-  rect(6, 19, 4, 2, PIT);
-  rect(30, 16, 5, 3, PIT);           // small pit
+  rect(4, 14, 7, 5, WALL);           // raised section (unwalkable)
+  rect(6, 19, 4, 2, WALL);
+  rect(30, 16, 5, 3, WALL);          // raised section
   rect(8, 6, 3, 2, WALL);            // low wall stub
   return { w, h, cells, seed: 7 };
 }
