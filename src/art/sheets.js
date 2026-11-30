@@ -38,7 +38,7 @@ export function emissiveFrom(im, test) {
   return e;
 }
 
-const DIRS = ['south', 'east', 'north', 'west'];
+const DIRS = ['south', 'east', 'north', 'west', 'south-east', 'north-east'];
 /**
  * Load a character: returns { anims: {name: {dir: [frames]}}, ax, ay }
  * spec: { name, state:'Idle', anims: {idle:{folder, n}, walk:{folder, n}}, emissive?: fn }
@@ -67,14 +67,19 @@ export async function loadCharacter(spec) {
   return out;
 }
 
-// pick frames for a facing angle (radians, 0 = east, y-down). West mirrors east if absent.
+// pick frames for a facing angle (radians, 0 = east, y-down).
+// Pure east/west use the 3/4 south-east view, which reads far better than a side profile.
+const SECT = ['south-east', 'south-east', 'south', 'south-west', 'south-west', 'north-west', 'north', 'north-east'];
+const MIRROR = { 'south-west': 'south-east', 'north-west': 'north-east', west: 'east' };
 export function framesFor(ch, anim, angle) {
   const a = ((angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-  const idx = Math.round(a / (Math.PI / 2)) % 4; // 0 E, 1 S, 2 W, 3 N
-  const dir = ['east', 'south', 'west', 'north'][idx];
+  const dir = SECT[Math.round(a / (Math.PI / 4)) % 8];
   const set = ch.anims[anim] || {};
-  if (set[dir]) return { frames: set[dir], flip: false };
-  if (dir === 'west' && set.east) return { frames: set.east, flip: true };
-  const r = ch.rot[dir] || ch.rot.south;
-  return { frames: [r], flip: false };
+  const tryDir = (d) => {
+    if (set[d]) return { frames: set[d], flip: false };
+    if (MIRROR[d] && set[MIRROR[d]]) return { frames: set[MIRROR[d]], flip: true };
+    return null;
+  };
+  const fallback = { 'south-east': 'east', 'north-east': 'east', 'south-west': 'west', 'north-west': 'west' };
+  return tryDir(dir) || (fallback[dir] && tryDir(fallback[dir])) || tryDir('south') || { frames: [ch.rot[dir] || ch.rot.south], flip: false };
 }

@@ -362,7 +362,7 @@ export function shadowBlob(w = 12, h = 5) {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const nx = (x + 0.5 - w / 2) / (w / 2), ny = (y + 0.5 - h / 2) / (h / 2);
     const d = nx * nx + ny * ny; if (d > 1) continue;
-    img.set(x, y, [8, 5, 12], d < 0.5 ? 150 : 100);
+    img.set(x, y, [8, 5, 12], d < 0.55 ? 200 : 140);
   }
   return img;
 }

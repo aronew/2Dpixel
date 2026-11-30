@@ -24,12 +24,16 @@ async function start() {
   const S = setupTestScene(R, { dynamic: params.get('scene') !== 'static' });
   R.lights = S.lights;
   if (params.get('scene') === 'static') return runStatic(S);
-  const [hero, acolyte] = await Promise.all([
+  const glowGreen = ([r, g, b]) => g > 170 && r < 170 && b < 120;
+  const glowAmber = ([r, g, b]) => r > 210 && g > 140 && b < 110;
+  const [hero, acolyte, penitent, imp] = await Promise.all([
     loadCharacter({ name: 'wanderer', anims: { idle: { folder: 'idle', n: 8 }, run: { folder: 'run', n: 8 } }, emissive: glowTeal }),
     loadCharacter({ name: 'acolyte', anims: { idle: { folder: 'idle', n: 8 }, walk: { folder: 'walk', n: 8 } }, emissive: glowEmber }),
+    loadCharacter({ name: 'penitent', anims: { walk: { folder: 'walk', n: 8 } }, emissive: glowGreen }),
+    loadCharacter({ name: 'imp', anims: { walk: { folder: 'walk', n: 8 } }, emissive: glowAmber }),
   ]);
   const input = new Input(hudc, (cx, cy) => { const r = hudc.getBoundingClientRect(); return { x: (cx - r.left) / scale, y: (cy - r.top) / scale }; });
-  const game = new Game(R, S, { hero, acolyte }, input, NW, NH);
+  const game = new Game(R, S, { hero, acolyte, penitent, imp }, input, NW, NH);
   window.__game = game;
   // scripted input for automated screenshots: ?sim=1
   if (params.has('sim')) { input.mouse.x = 470; input.mouse.y = 215; input.mouse.down = true; }
@@ -40,7 +44,7 @@ async function start() {
     for (const a of S.anim) { const i = Math.floor(game.t * a.rate + a.off) % a.frames.length; R.setImage(a.m, a.frames[i], a.emis ? a.emis[i] : null); }
     for (const L of S.lights) if (L.flicker) L.i = L.base * (1 + (Math.sin(game.t * 13 + L.x) * 0.5 + Math.sin(game.t * 7.3 + L.y) * 0.5) * L.flicker);
     R.render(game.cam.x, game.cam.y, game.t);
-    S.hud(hctx, NW, NH, HUD_STATE); game.drawCursor(hctx);
+    S.hud(hctx, NW, NH, HUD_STATE); game.drawOverlay(hctx);
     window.__frames = (window.__frames || 0) + 1;
     requestAnimationFrame(frame);
   }

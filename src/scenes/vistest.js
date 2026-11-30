@@ -25,7 +25,7 @@ export function buildTestMap() {
 export function setupTestScene(R, opts = {}) {
   const map = buildTestMap();
   const ground = bakeGround(map);
-  R.sprite(ground, { x: 0, y: 0, ax: 0, ay: 0, layer: -1, sortY: 0 });
+  R.sprite(ground, { x: 0, y: 0, ax: 0, ay: 0, layer: -1, sortY: 0, ctr: 0.8 });
   for (const row of bakeWalls(map)) R.sprite(row.img, { x: 0, y: row.y0, ax: 0, ay: 0, sortY: row.sortY });
 
   const flames = SP.flameFrames(6, 7, 11);
@@ -47,7 +47,7 @@ export function setupTestScene(R, opts = {}) {
     R.sprite(torch.img, { x, y, ax: torch.ax, ay: torch.ay, sortY: 3 * T + 1 });
     const fm = R.sprite(flames[0], { kind: 1, x, y: y - 6, ax: 3, ay: 10, sortY: 3 * T + 2 });
     anim.push({ m: fm, frames: flames, rate: 9, off: tx });
-    light(x, y - 8, 110, [1.0, 0.5, 0.2], 0.75, 0.12);
+    light(x, y - 8, 125, [1.0, 0.48, 0.18], 0.95, 0.12);
   }
   // banners
   const ban = SP.banner();
@@ -63,7 +63,7 @@ export function setupTestScene(R, opts = {}) {
     prop(br, x, y, { big: true });
     const fm = R.sprite(bigFlames[0], { kind: 1, x, y: y - 12, ax: 5, ay: 14, sortY: y + 1 });
     anim.push({ m: fm, frames: bigFlames, rate: 10, off: bx });
-    light(x, y - 14, 150, [1.0, 0.5, 0.18], 1.1, 0.1);
+    light(x, y - 14, 175, [1.0, 0.48, 0.16], 1.45, 0.1);
   }
 
   // ---- props

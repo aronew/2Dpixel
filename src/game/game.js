@@ -5,6 +5,12 @@ import { framesFor } from '../art/sheets.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
+export const ENEMIES = {
+  acolyte: { hp: 30, r: 5, speed: 34, range: 90, fps: 7, glow: [1.0, 0.5, 0.2], rim: [1.0, 0.72, 0.45] },
+  penitent: { hp: 80, r: 7, speed: 40, range: 12, fps: 6, glow: [0.5, 1.0, 0.3], rim: [1.0, 0.6, 0.45] },
+  imp: { hp: 16, r: 4, speed: 78, range: 10, fps: 12, glow: [1.0, 0.7, 0.2], rim: [0.9, 0.7, 1.0] },
+};
+
 export class Game {
   constructor(R, scene, chars, input, NW, NH) {
     this.R = R; this.S = scene; this.map = scene.map; this.input = input; this.NW = NW; this.NH = NH;
@@ -13,21 +19,22 @@ export class Game {
     const p = this.player = { x: 18 * T, y: 14 * T, vx: 0, vy: 0, aim: 0, face: Math.PI / 2, dashT: 0, dashCd: 0, fireCd: 0, moving: false, animT: 0, r: 4 };
     p.shadow = R.sprite(this.shadow, { kind: 2, x: p.x, y: p.y, ax: 6, ay: 3 });
     const f0 = chars.hero.rot.south;
-    p.mesh = R.sprite(f0.img, { emi: f0.emi, x: p.x, y: p.y, ax: chars.hero.ax, ay: chars.hero.ay });
+    p.mesh = R.sprite(f0.img, { emi: f0.emi, x: p.x, y: p.y, ax: chars.hero.ax, ay: chars.hero.ay, rim: 0.45, rimCol: [0.62, 0.95, 0.92] });
     p.light = { x: p.x, y: p.y, r: 72, c: [0.45, 0.8, 0.85], i: 0.45, base: 0.45 };
     scene.lights.push(p.light);
     this.bolts = []; this.enemies = [];
-    for (const [ex, ey] of [[24.5, 15.2], [27, 12.5], [22, 19.5], [10, 9.5], [32, 13]]) this.spawnEnemy(ex * T, ey * T);
+    for (const [ex, ey, k] of [[24.5, 15.2, 'acolyte'], [27, 12.5, 'penitent'], [22, 19.5, 'imp'], [10, 9.5, 'acolyte'], [32, 13, 'imp'], [29, 20, 'imp'], [14, 18, 'penitent']]) this.spawnEnemy(ex * T, ey * T, k);
     this.cam = { x: p.x - NW / 2, y: p.y - NH / 2 };
   }
 
-  spawnEnemy(x, y) {
-    const ch = this.chars.acolyte;
-    const e = { x, y, hp: 30, r: 5, flash: 0, animT: Math.random() * 3, face: Math.PI / 2, vx: 0, vy: 0 };
+  spawnEnemy(x, y, kind = 'acolyte') {
+    const D = ENEMIES[kind]; const ch = this.chars[kind];
+    const e = { kind, D, ch, x, y, hp: D.hp, r: D.r, flash: 0, animT: Math.random() * 3, face: Math.PI / 2, vx: 0, vy: 0, think: Math.random() };
     e.shadow = this.R.sprite(this.shadow, { kind: 2, x, y, ax: 6, ay: 3 });
     const f = ch.rot.south;
-    e.mesh = this.R.sprite(f.img, { emi: f.emi, x, y, ax: ch.ax, ay: ch.ay });
-    e.light = { x, y: y - 10, r: 34, c: [1.0, 0.5, 0.2], i: 0.35, base: 0.35 };
+    e.mesh = this.R.sprite(f.img, { emi: f.emi, x, y, ax: ch.ax, ay: ch.ay, rim: 0.35, rimCol: D.rim });
+    e.maxHp = e.hp;
+    e.light = { x, y: y - 10, r: 34, c: D.glow, i: 0.35, base: 0.35 };
     this.S.lights.push(e.light);
     this.enemies.push(e);
   }
@@ -77,7 +84,7 @@ export class Game {
     for (const b of this.bolts) {
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
       if (this.solidAt(b.x, b.y + 12)) b.life = 0;
-      for (const e of this.enemies) if (e.hp > 0 && Math.abs(b.x - e.x) < 7 && b.y + 12 > e.y - 22 && b.y + 12 < e.y + 2) { e.hp -= 6; e.flash = 0.08; e.vx += b.vx * 0.15; e.vy += b.vy * 0.15; b.life = 0; }
+      for (const e of this.enemies) if (e.hp > 0 && Math.abs(b.x - e.x) < 7 && b.y + 12 > e.y - 22 && b.y + 12 < e.y + 2) { e.hp -= 6; e.flash = 0.06; e.vx += b.vx * 0.15; e.vy += b.vy * 0.15; b.life = 0; }
       b.L.x = b.x; b.L.y = b.y;
       this.R.place(b.m, b.x, b.y, b.y + 12, false, b.a);
     }
@@ -86,11 +93,18 @@ export class Game {
     // ---- enemies (placeholder AI: idle, face player, knockback)
     for (const e of this.enemies) {
       e.flash = Math.max(0, e.flash - dt); e.animT += dt;
-      e.vx *= Math.exp(-dt * 10); e.vy *= Math.exp(-dt * 10);
+      // simple steering: approach to preferred range, strafe a little
+      const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
+      e.think -= dt; if (e.think <= 0) { e.think = 0.6 + Math.random() * 0.8; e.strafe = (Math.random() - 0.5) * 2; }
+      const want = d > e.D.range + 8 ? 1 : d < e.D.range - 8 ? -1 : 0;
+      const tx = (dx / d) * want + (-dy / d) * (e.strafe || 0) * 0.5, ty = (dy / d) * want + (dx / d) * (e.strafe || 0) * 0.5;
+      const acc = 1 - Math.exp(-dt * 8);
+      e.vx += (tx * e.D.speed - e.vx) * acc; e.vy += (ty * e.D.speed - e.vy) * acc;
       this.collide(e, e.x + e.vx * dt, e.y + e.vy * dt);
-      e.face = Math.atan2(p.y - e.y, p.x - e.x);
-      const { frames, flip } = framesFor(this.chars.acolyte, 'idle', e.face);
-      const f = frames[Math.floor(e.animT * 6) % frames.length];
+      e.face = Math.atan2(dy, dx);
+      const moving = Math.hypot(e.vx, e.vy) > 8;
+      const { frames, flip } = framesFor(e.ch, moving ? 'walk' : 'idle', e.face);
+      const f = frames[Math.floor(e.animT * (moving ? e.D.fps : 5)) % frames.length];
       this.R.setImage(e.mesh, f.img, f.emi); e.mesh.material.uniforms.flash.value = e.flash > 0 ? 1 : 0;
       this.R.place(e.mesh, e.x, e.y, e.y, flip); this.R.place(e.shadow, e.x, e.y - 1, e.y);
       e.light.x = e.x; e.light.y = e.y - 12;
@@ -112,6 +126,18 @@ export class Game {
     this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
     this.cam.x = clamp(this.cam.x, 0, this.map.w * T - this.NW); this.cam.y = clamp(this.cam.y, -24, this.map.h * T - this.NH);
     inp.endFrame();
+  }
+
+  drawOverlay(ctx) {
+    for (const e of this.enemies) {
+      if (e.hp >= e.maxHp) continue;
+      const x = Math.round(e.x - this.cam.x) - 8, y = Math.round(e.y - this.cam.y) - 34;
+      ctx.fillStyle = '#0b080d'; ctx.fillRect(x - 1, y - 1, 18, 4);
+      ctx.fillStyle = '#45191f'; ctx.fillRect(x, y, 16, 2);
+      ctx.fillStyle = '#c2664a'; ctx.fillRect(x, y, Math.max(1, Math.round(16 * e.hp / e.maxHp)), 2);
+      ctx.fillStyle = '#f0a040'; ctx.fillRect(x, y, Math.max(1, Math.round(16 * e.hp / e.maxHp)), 1);
+    }
+    this.drawCursor(ctx);
   }
 
   drawCursor(ctx) {

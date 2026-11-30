@@ -1,19 +1,19 @@
 {
-  "group_id": "5125eee4-b023-4d9c-a36a-d545d5a5e08a",
+  "group_id": "5ce11bd2-ab4c-46c5-995b-cd9ef9b1981e",
   "states": [
     {
       "character": {
-        "id": "7fb66c03-f061-4b4c-a759-8631be6f8dc3",
+        "id": "00b404e0-83f1-479d-ad3e-6602d1054b0e",
         "name": "Idle",
-        "prompt": "hooded cultist acolyte, tall pointed ragged slate-grey hood and long tattered robe, the face inside the hood is pure black darkness with two glowing ember-orange eye slits, thin pale hands, a small iron chain censer hanging from one hand with an orange glow, dark fantasy, muted desaturated colors",
+        "prompt": "chibi character with a very large head (one third of total height), short small body, stubby arms and legs, hooded cultist acolyte, big tall pointed ragged slate-grey hood over the large head, face is pure black darkness with two big glowing ember-orange eyes, small tattered slate-grey robe, tiny pale hands holding a small iron chain censer glowing orange, dark fantasy, muted desaturated colors",
         "size": {
-          "width": 36,
-          "height": 36
+          "width": 32,
+          "height": 32
         },
         "template_id": "mannequin",
         "directions": 8,
         "view": "low top-down",
-        "created_at": "2026-11-30T21:43:16.283171+00:00"
+        "created_at": "2026-11-30T22:21:10.488541+00:00"
       },
       "folder": "Idle",
       "frames": {
@@ -29,43 +29,29 @@
         },
         "animations": {
           "walk": {
-            "south": [
-              "Idle/animations/walk/south/frame_000.png",
-              "Idle/animations/walk/south/frame_001.png",
-              "Idle/animations/walk/south/frame_002.png",
-              "Idle/animations/walk/south/frame_003.png"
-            ],
             "north": [
               "Idle/animations/walk/north/frame_000.png",
               "Idle/animations/walk/north/frame_001.png",
               "Idle/animations/walk/north/frame_002.png",
               "Idle/animations/walk/north/frame_003.png"
             ],
-            "east": [
-              "Idle/animations/walk/east/frame_000.png",
-              "Idle/animations/walk/east/frame_001.png",
-              "Idle/animations/walk/east/frame_002.png",
-              "Idle/animations/walk/east/frame_003.png"
-            ]
-          },
-          "idle": {
+            "south-east": [
+              "Idle/animations/walk/south-east/frame_000.png",
+              "Idle/animations/walk/south-east/frame_001.png",
+              "Idle/animations/walk/south-east/frame_002.png",
+              "Idle/animations/walk/south-east/frame_003.png"
+            ],
+            "north-east": [
+              "Idle/animations/walk/north-east/frame_000.png",
+              "Idle/animations/walk/north-east/frame_001.png",
+              "Idle/animations/walk/north-east/frame_002.png",
+              "Idle/animations/walk/north-east/frame_003.png"
+            ],
             "south": [
-              "Idle/animations/idle/south/frame_000.png",
-              "Idle/animations/idle/south/frame_001.png",
-              "Idle/animations/idle/south/frame_002.png",
-              "Idle/animations/idle/south/frame_003.png"
-            ],
-            "north": [
-              "Idle/animations/idle/north/frame_000.png",
-              "Idle/animations/idle/north/frame_001.png",
-              "Idle/animations/idle/north/frame_002.png",
-              "Idle/animations/idle/north/frame_003.png"
-            ],
-            "east": [
-              "Idle/animations/idle/east/frame_000.png",
-              "Idle/animations/idle/east/frame_001.png",
-              "Idle/animations/idle/east/frame_002.png",
-              "Idle/animations/idle/east/frame_003.png"
+              "Idle/animations/walk/south/frame_000.png",
+              "Idle/animations/walk/south/frame_001.png",
+              "Idle/animations/walk/south/frame_002.png",
+              "Idle/animations/walk/south/frame_003.png"
             ]
           }
         }
@@ -73,5 +59,5 @@
     }
   ],
   "export_version": "3.1",
-  "export_date": "2026-11-30T22:14:19.543604"
+  "export_date": "2026-11-30T22:24:22.468751"
 }
