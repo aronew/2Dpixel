@@ -31,15 +31,16 @@ async function start() {
   }
   const glowGreen = ([r, g, b]) => g > 170 && r < 170 && b < 120;
   const glowAmber = ([r, g, b]) => r > 210 && g > 140 && b < 110;
-  const [hero, acolyte, penitent, imp, carapax] = await Promise.all([
+  const [hero, acolyte, penitent, imp, carapax, alchemist] = await Promise.all([
     loadCharacter({ name: 'wanderer', anims: { idle: { folder: 'idlev3', n: 8 }, run: { folder: 'runv3', n: 8 } }, emissive: glowViolet }),
     loadCharacter({ name: 'acolyte', anims: { idle: { folder: 'idle', n: 8 }, walk: { folder: 'walk', n: 8 } }, emissive: glowEmber }),
     loadCharacter({ name: 'penitent', anims: { walk: { folder: 'walk', n: 8 } }, emissive: glowGreen }),
     loadCharacter({ name: 'imp', anims: { walk: { folder: 'walk', n: 8 } }, emissive: glowAmber }),
     loadCharacter({ name: 'carapax', anims: { walk: { folder: 'walk', n: 8 } }, emissive: glowAmber }).catch(() => null),
+    loadCharacter({ name: 'alchemist', anims: { walk: { folder: 'walk', n: 8 }, idle: { folder: 'idle', n: 8 } }, emissive: ([r, g, b]) => g > 180 && b > 150 && r < 160 }).catch(() => null),
   ]);
   const input = new Input(hudc, (cx, cy) => { const r = hudc.getBoundingClientRect(); return { x: (cx - r.left) / scale, y: (cy - r.top) / scale }; });
-  const chars = { hero, acolyte, penitent, imp, carapax };
+  const chars = { hero, acolyte, penitent, imp, carapax, alchemist };
   const PR = await loadProps();
   // item icons (PixelLab pack) as Img for world drops and canvases for the HUD
   const { loadImg } = await import('./art/sheets.js');
@@ -56,6 +57,7 @@ async function start() {
     game = new Game(R, S, chars, input, NW, NH, { mode: sceneName === 'arena' ? 'arena' : 'dungeon', floor: floorN, onExit: nextFloor, profile, icons, iconCanvases });
     window.__game = game;
     if (params.get('sim') === '2' && !params.has('manual')) game.autoPick = true;
+    if (params.has('boss') && game.map.exit) { const ex = game.map.exit; game.player.x = (ex.cx + 0.5) * 16; game.player.y = (ex.y + ex.h - 2.5) * 16; game.cam.x = game.player.x - NW / 2; game.cam.y = game.player.y - NH / 2; for (const r of game.map.rooms) if (r !== ex) r.cleared = true; }
     if (params.has('perk')) setTimeout(() => { game.gainXp(45); game.input.mouse.x = 320; game.input.mouse.y = 150; }, 1500);
     if (params.has('inv')) setTimeout(() => { game.paused = true; game.input.mouse.x = 300; game.input.mouse.y = 158; }, Number(params.get('inv')) || 1500);
     HUD_STATE.area = 'Vat Depths';
@@ -116,7 +118,7 @@ async function start() {
     game.P.draw(cx, cy);
     R.render(cx, cy, game.t);
     HUD_STATE.hp = game.player.hp / game.player.maxHp; HUD_STATE.ghost = Math.max(HUD_STATE.hp, (HUD_STATE.ghost ?? 1) - dt * 0.4); HUD_STATE.hpText = `${Math.ceil(game.player.hp)}/${game.player.maxHp}`;
-    HUD_STATE.portrait = chars.hero.rot.south.img; HUD_STATE.map = game.map.rooms ? game.map : null; HUD_STATE.px = game.player.x; HUD_STATE.py = game.player.y; HUD_STATE.enemies = game.enemies; HUD_STATE.potions = profile.potions; HUD_STATE.gold = profile.gold; HUD_STATE.shards = profile.shards; HUD_STATE.iconCanvases = iconCanvases;
+    HUD_STATE.portrait = chars.hero.rot.south.img; HUD_STATE.map = game.map.rooms ? game.map : null; HUD_STATE.px = game.player.x; HUD_STATE.py = game.player.y; HUD_STATE.enemies = game.enemies; HUD_STATE.boss = game.boss && game.boss.spawnT <= 0 ? { name: 'The Alchemist', hp: Math.max(0, game.boss.hp / game.boss.maxHp), ghost: (HUD_STATE.bossGhost = Math.max(game.boss.hp / game.boss.maxHp, (HUD_STATE.bossGhost ?? 1) - dt * 0.25)) } : null; HUD_STATE.potions = profile.potions; HUD_STATE.gold = profile.gold; HUD_STATE.shards = profile.shards; HUD_STATE.iconCanvases = iconCanvases;
     HUD_STATE.en = 1 - Math.max(0, game.player.dashCd) / 0.6; HUD_STATE.enText = 'ANIMA'; HUD_STATE.cds = [Math.max(0, game.player.dashCd) / 0.6, game.cds.nova / 6, game.cds.lance / 4, game.cds.orb / 10]; HUD_STATE.level = profile.level; HUD_STATE.xp = profile.xp / (40 * Math.pow(1.35, profile.level - 1));
     HUD_STATE.sub = game.mode === 'arena' ? `Wave ${game.wave + 1}  Kills ${game.kills}` : `Spire Floor ${game.floor}  Kills ${game.kills}`;
     S.hud(hctx, NW, NH, HUD_STATE); game.drawOverlay(hctx);

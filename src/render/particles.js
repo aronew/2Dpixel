@@ -50,6 +50,7 @@ export class Particles {
     for (; c < n; c++) this.add({ t: 'mote', x: camX + rnd(0, this.NW), y: camY + rnd(0, this.NH + 20), z: rnd(4, 30), vx: rnd(-4, 4), vy: rnd(-3, 1), life: rnd(3, 7), ph: rnd(0, 6) });
   }
 
+  clearTelegraphs() { this.list = this.list.filter((p) => p.t !== 'tele' && p.t !== 'pool'); }
   update(dt) {
     for (const p of this.list) {
       p.age += dt;
@@ -102,6 +103,15 @@ export class Particles {
             else if (d < R * fill) G.set(sx + x, sy + y, core.map((v) => v * 0.55));
             else G.set(sx + x, sy + y, inner.map((v) => v * 0.45));
           }
+        }
+      } else if (p.t === 'pool') {
+        // Blight pool: bubbling toxic green, bright rim, dithered body
+        const R = p.r, a = p.a ?? 1;
+        for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
+          const d = Math.hypot(x, y * 1.6) / R; if (d > 1) continue;
+          const wob = Math.sin((x + y) * 0.7 + p.x * 0.1 + performance.now() * 0.004) * 0.06;
+          if (d > 0.88 + wob) G.set(sx + x, sy + y, [60 * a, 200 * a, 90 * a]);
+          else if (bayer(sx + x, sy + y) < 0.55 * a) G.set(sx + x, sy + y, d < 0.4 ? [40 * a, 150 * a, 70 * a] : [24 * a, 100 * a, 50 * a]);
         }
       } else if (p.t === 'scorch') {
         const a = 1 - t; for (let y = -p.r; y <= p.r; y++) for (let x = -p.r; x <= p.r; x++) {

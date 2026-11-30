@@ -27,9 +27,9 @@ void main(){
         float n = texture2D(map, vUv + vec2(-texel.x, texel.y)).a * texture2D(map, vUv + vec2(0.0, texel.y)).a;
         if (n < 0.5) col = mix(col, rimCol, rim);
       }
-      gl_FragColor = vec4(min(col * tint + vec3(0.55, 0.5, 0.5) * flash, vec3(1.0)), 1.0);
+      gl_FragColor = vec4(min(col * tint + vec3(0.55, 0.5, 0.5) * flash * flash, vec3(1.0)), 1.0);
     }
-    else { vec4 e = hasE > 0.5 ? texture2D(emap, vUv) : vec4(0.0); gl_FragColor = vec4(e.rgb * e.a + vec3(0.35, 0.3, 0.3) * flash, 1.0); }
+    else { vec4 e = hasE > 0.5 ? texture2D(emap, vUv) : vec4(0.0); gl_FragColor = vec4(e.rgb * e.a + vec3(0.12, 0.1, 0.1) * flash, 1.0); }
   } else if (kind < 1.5) {        // glow (emissive only, additive)
     if (uPass < 0.5 || c.a < 0.02) discard;
     gl_FragColor = vec4(c.rgb * c.a * alpha * tint, 1.0);

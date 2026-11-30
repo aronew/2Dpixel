@@ -9,6 +9,7 @@ import { text, textOutlined, drawStinger } from '../render/hud.js';
 import { rollItem, deriveStats, itemScore, RARITY } from './loot.js';
 import { drawInventory } from '../render/inventory.js';
 import { rollPerks, applyPerks, xpForLevel, PERKS } from './perks.js';
+import { ALCHEMIST, bossUpdate, makeFlask, updateFlasks, clearBossEffects } from './boss.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -17,6 +18,7 @@ export const ENEMIES = {
   acolyte: { hp: 34, r: 5, speed: 34, range: 95, fps: 7, glow: [1.0, 0.5, 0.2], rim: [1.0, 0.72, 0.45], gib: [RGB.metal[2], RGB.metal[3], RGB.ember[3], RGB.cloth[1]], splat: [[30, 22, 30], [52, 40, 46]], xp: 6 },
   penitent: { hp: 90, r: 7, speed: 40, range: 14, fps: 6, glow: [0.5, 1.0, 0.3], rim: [1.0, 0.6, 0.45], gib: [RGB.rust[2], RGB.rust[3], RGB.metal[3], RGB.skin[2]], splat: [[60, 16, 22], [96, 28, 30]], xp: 14 },
   carapax: { hp: 280, r: 11, speed: 24, range: 18, fps: 5, glow: [1.0, 0.5, 0.15], rim: [1.0, 0.7, 0.4], gib: [RGB.metal[2], RGB.metal[3], RGB.rust[3], RGB.ember[3]], splat: [[34, 26, 24], [70, 44, 30]], xp: 40, big: true },
+  alchemist: ALCHEMIST,
   imp: { hp: 16, r: 4, speed: 82, range: 8, fps: 12, glow: [1.0, 0.7, 0.2], rim: [1.0, 0.85, 0.5], gib: [RGB.violet[1], RGB.violet[2], RGB.fungus[4], RGB.fungus[3]], splat: [[40, 22, 56], [120, 70, 20]], xp: 4 },
 };
 
@@ -43,7 +45,7 @@ export class Game {
     // persistent run profile (survives floor changes)
     this.profile = opts.profile || { gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null };
     this.profile.level ??= 1; this.profile.xp ??= 0; this.profile.perks ??= [];
-    this.cds = { nova: 0, lance: 0, orb: 0 }; this.beams = []; this.orbs = []; this.perkChoice = null;
+    this.cds = { nova: 0, lance: 0, orb: 0 }; this.flasks = []; this.pools = []; this.orbTeal = SP.orb(RGB.teal, 3.5); this.boss = null; this.beams = []; this.orbs = []; this.perkChoice = null;
     this.icons = opts.icons || []; this.iconCanvases = opts.iconCanvases || [];
     this.loot = []; this.toasts = []; this.paused = false;
     this.coinImg = SP.coin(); this.orbHp = SP.orb(RGB.rust, 2.5); this.shardImg = SP.orb(RGB.violet, 2.5);
@@ -68,6 +70,18 @@ export class Game {
       this.banner = { text: 'Level ' + pr.level, sub: 'A memory returns', t: 0, col: '#b97fe0' };
     }
     if (this.levelUps && !this.perkChoice) { this.levelUps--; this.perkChoice = { options: rollPerks(pr.perks), t: 0 }; }
+  }
+  bossFlask(e, x, y) { makeFlask(this, e, x, y); }
+  spawnAfterimage(e) {
+    const f = e.curF; if (!f) return;
+    const m = this.R.sprite(f.img, { kind: 1, x: e.x, y: e.y, ax: f.ax, ay: f.ay, flip: e.curFlip, alpha: 0.4, sortY: e.y - 1 });
+    m.material.uniforms.tint.value.setRGB(0.2, 0.9, 0.75); this.ghosts.push({ m, t: 0.22 });
+  }
+  hurtPlayerDot(dmg) {
+    const p = this.player; if (p.dead || p.dashT > 0) return;
+    dmg = Math.round(dmg * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; this.flashRed = Math.max(this.flashRed, 0.15);
+    this.num(p.x, p.y - 30, dmg, false, '#9fe07f');
+    if (p.hp <= 0) { p.hp = 0; p.dead = 2.2; this.P.ring(p.x, p.y, 3, 40, 0.6, RGB.violet); this.addTrauma(0.8); }
   }
   // ---- skills
   castNova() {
@@ -197,11 +211,11 @@ export class Game {
   spawnEnemy(x, y, kind = 'acolyte', quiet = false) {
     const D = ENEMIES[kind]; const ch = this.chars[kind];
     const e = { kind, D, ch, x, y, hp: D.hp, maxHp: D.hp, r: D.r, flash: 0, animT: Math.random() * 3, face: Math.PI / 2, vx: 0, vy: 0, think: Math.random(), strafe: 0, state: 'move', st: 0, cd: rnd(1, 2.5), spawnT: quiet ? 0 : 0.45 };
-    const shImg = kind === 'carapax' ? (this.shadowXL || (this.shadowXL = SP.shadowBlob(30, 9))) : kind === 'penitent' ? this.shadowL : this.shadow;
+    const shImg = kind === 'alchemist' ? (this.shadowB || (this.shadowB = SP.shadowBlob(38, 11))) : kind === 'carapax' ? (this.shadowXL || (this.shadowXL = SP.shadowBlob(30, 9))) : kind === 'penitent' ? this.shadowL : this.shadow;
     e.shadow = this.R.sprite(shImg, { kind: 2, x, y, ax: shImg.w >> 1, ay: Math.round(shImg.h * 0.6) });
     const f = ch.rot.south;
     e.mesh = this.R.sprite(f.img, { emi: f.emi, x, y, ax: f.ax ?? ch.ax, ay: f.ay ?? ch.ay, rim: kind === 'imp' ? 0.55 : 0.35, rimCol: D.rim });
-    e.light = { x, y: y - 10, r: kind === 'carapax' ? 80 : 34, c: D.glow, i: kind === 'carapax' ? 0.9 : 0.35, base: kind === 'carapax' ? 0.9 : 0.35 };
+    e.light = { x, y: y - 10, r: kind === 'alchemist' ? 130 : kind === 'carapax' ? 80 : 34, c: D.glow, i: kind === 'carapax' ? 0.9 : 0.35, base: kind === 'carapax' ? 0.9 : 0.35 };
     this.S.lights.push(e.light);
     this.enemies.push(e);
     if (!quiet) { this.P.ring(x, y, 2, 14, 0.4, RGB.violet, 1); this.P.smoke(x, y, 6, [30, 22, 40]); }
@@ -280,7 +294,7 @@ export class Game {
 
   // ------------------------------------------------------------------ combat events
   hurtEnemy(e, dmg, dirX, dirY, crit) {
-    const heavy = e.kind === 'carapax' ? 8 : e.kind === 'penitent' ? 2.5 : 1;
+    const heavy = e.kind === 'alchemist' ? 30 : e.kind === 'carapax' ? 8 : e.kind === 'penitent' ? 2.5 : 1;
     e.hp -= dmg; e.flash = 0.06; e.squash = 0.08; e.vx += dirX * (crit ? 110 : 60) / heavy; e.vy += dirY * (crit ? 110 : 60) / heavy;
     this.num(e.x, e.y - 30, dmg, crit, null, e);
     if (crit) { this.stop(0.035); this.addTrauma(0.12); }
@@ -289,7 +303,19 @@ export class Game {
   killEnemy(e, dx, dy) {
     e.dead = true; this.kills++; this.dropsFor(e); this.gainXp(e.D.xp);
     if (this.stats.lifeOnKill) { const p = this.player; p.hp = Math.min(p.maxHp, p.hp + this.stats.lifeOnKill); }
-    const big = e.kind === 'penitent' || e.kind === 'carapax';
+    const big = e.kind === 'penitent' || e.kind === 'carapax' || e.kind === 'alchemist';
+    if (e.kind === 'alchemist') {
+      this.stop(0.45); this.addTrauma(1); this.slowmo = 1.4;
+      for (let i = 0; i < 4; i++) this.P.ring(e.x, e.y - 20, 4, 40 + i * 30, 0.5 + i * 0.2, i % 2 ? RGB.teal : RGB.violet, 0);
+      this.P.gibs(e.x, e.y, 60, e.D.gib, 180); this.P.sparks(e.x, e.y - 20, 0, 80, RGB.teal, 260, Math.PI); this.P.smoke(e.x, e.y, 30, [30, 50, 46], 80);
+      this.pulse(e.x, e.y - 30, 400, [0.4, 1, 0.9], 3, 1.2);
+      for (let i = 0; i < 2; i++) this.dropLoot(e.x, e.y, 'item', rollItem(this.floor + 1, i === 0 ? 4 : 3, 1));
+      for (let i = 0; i < 20; i++) { this.dropLoot(e.x, e.y, 'gold'); this.loot[this.loot.length - 1].amount = 8; }
+      for (let i = 0; i < 6; i++) this.dropLoot(e.x, e.y, 'shard');
+      this.banner = { text: 'The Alchemist Falls', sub: 'An Anima Shard sings with a stolen memory', t: 0, col: '#3fe0c8' };
+      clearBossEffects(this, e); this.P.clearTelegraphs();
+      this.boss = null; for (const q of this.enemies) if (q !== e && !q.dead && q.room === e.room) { q.hp = 0; this.killEnemy(q, 0, -1); }
+    }
     if (e.kind === 'carapax') { this.stop(0.14); this.addTrauma(0.7); this.P.gibs(e.x, e.y, 30, e.D.gib, 140); this.P.ring(e.x, e.y, 4, 48, 0.5, RGB.ember); }
     this.stop(big ? 0.09 : 0.05); this.addTrauma(big ? 0.45 : 0.25);
     const cx = e.x, cy = e.y;
@@ -312,10 +338,10 @@ export class Game {
     this.P.gibs(p.x, p.y, 6, [RGB.rust[2], RGB.rust[3]], 70);
     if (p.hp <= 0) { p.hp = 0; p.dead = 2.2; this.P.ring(p.x, p.y, 3, 40, 0.6, RGB.violet); this.P.sparks(p.x, p.y, 0, 30, RGB.violet, 160, 3.2); this.addTrauma(0.8); }
   }
-  enemyShoot(e, ang, spd, img, dmg) {
-    const x = e.x + Math.cos(ang) * 6, y = e.y - 12;
+  enemyShoot(e, ang, spd, img, dmg, lc = [1.0, 0.5, 0.2]) {
+    const x = e.x + Math.cos(ang) * 6, y = e.y - (e.kind === 'alchemist' ? 26 : 12);
     const m = this.R.sprite(img, { kind: 1, x, y, ax: img.w >> 1, ay: img.h >> 1 });
-    const L = { x, y, r: 40, c: [1.0, 0.5, 0.2], i: 0.6, base: 0.6 }; this.S.lights.push(L);
+    const L = { x, y, r: 40, c: lc, i: 0.6, base: 0.6 }; if (this.eshots.length < 40) this.S.lights.push(L); else L.skip = true;
     this.eshots.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 4, m, L, dmg });
   }
 
@@ -338,6 +364,7 @@ export class Game {
     }
     let dt = rawDt;
     if (this.hitstop > 0) { this.hitstop -= rawDt; dt = rawDt * 0.04; }
+    else if (this.slowmo > 0) { this.slowmo -= rawDt; dt = rawDt * 0.35; }
     this.t += dt; const p = this.player, inp = this.input, P = this.P;
     inp.poll();
     // ---- aim
@@ -385,7 +412,7 @@ export class Game {
       for (let s = 0; s < 3 && !hit; s++) {
         b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
         if (this.solidAt(b.x, b.y + 12)) { hit = true; P.sparks(b.x, b.y + 12, b.a + Math.PI, 6, RGB.violet, 110, 1.0); P.star(b.x, b.y + 12, b.a + Math.PI, 5, RGB.violet); this.pulse(b.x, b.y, 50, [0.75, 0.45, 1.0], 0.6, 16); P.smoke(b.x, b.y + 12, 2, [50, 44, 60], 12); }
-        for (const e of this.enemies) if (!e.dead && !b.hitSet.has(e) && Math.abs(b.x - e.x) < e.r + 3 && b.y + 12 > e.y - (e.kind === 'carapax' ? 46 : e.kind === 'penitent' ? 30 : 22) && b.y + 12 < e.y + 3) {
+        for (const e of this.enemies) if (!e.dead && !b.hitSet.has(e) && Math.abs(b.x - e.x) < e.r + 3 && b.y + 12 > e.y - (e.kind === 'alchemist' ? 70 : e.kind === 'carapax' ? 46 : e.kind === 'penitent' ? 30 : 22) && b.y + 12 < e.y + 3) {
           const ST = this.stats, crit = Math.random() < ST.crit; const dmg = Math.round(rnd(6, 9) * (1 + ST.dmg) * (crit ? 1 + ST.critDmg : 1));
           if (Math.random() < ST.burn) { e.burn = 3; }
           const l = Math.hypot(b.vx, b.vy); this.hurtEnemy(e, dmg, b.vx / l, b.vy / l, crit);
@@ -402,20 +429,20 @@ export class Game {
     // ---- enemy shots
     for (const s of this.eshots) {
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
-      if (Math.random() < dt * 30) P.add({ t: 'spark', x: s.x, y: s.y + 12, z: 12, vx: rnd(-10, 10), vy: rnd(-10, 10), vz: 0, life: 0.25, ramp: RGB.ember, drag: 2 });
+      if (Math.random() < dt * 20) P.add({ t: 'spark', x: s.x, y: s.y + 12, z: 12, vx: rnd(-10, 10), vy: rnd(-10, 10), vz: 0, life: 0.25, ramp: s.L.c[1] > 0.8 ? RGB.teal : RGB.ember, drag: 2 });
       if (this.solidAt(s.x, s.y + 12)) { s.life = 0; P.flash(s.x, s.y + 12, 3, 0.08, RGB.ember, 12); P.sparks(s.x, s.y + 12, 0, 5, RGB.ember, 70, 3); }
       if (!p.dead && Math.hypot(s.x - p.x, (s.y + 12) - (p.y - 2)) < 6) { s.life = 0; this.hurtPlayer(s.dmg, s.vx / 120, s.vy / 120); P.flash(s.x, s.y + 12, 4, 0.1, RGB.ember, 12); }
       s.L.x = s.x; s.L.y = s.y; this.R.place(s.m, s.x, s.y, s.y + 12);
     }
-    for (const s of this.eshots) if (s.life <= 0) { this.remove(s.m); this.dropLight(s.L); }
+    for (const s of this.eshots) if (s.life <= 0) { this.remove(s.m); if (!s.L.skip) this.dropLight(s.L); }
     this.eshots = this.eshots.filter((s) => s.life > 0);
     // ---- potions
     if (inp.pressed.has('KeyF') && this.profile.potions > 0 && !p.dead && p.hp < p.maxHp) {
       this.profile.potions--; const h = Math.round(p.maxHp * 0.35); p.hp = Math.min(p.maxHp, p.hp + h);
       this.num(p.x, p.y - 30, '+' + h, false, '#7fe07f'); P.ring(p.x, p.y, 2, 20, 0.4, RGB.rust, 0); this.pulse(p.x, p.y - 10, 90, [1, 0.3, 0.3], 1.0, 4);
     }
-    this.updateGates(dt); this.updateSkills(dt); this.updateLoot(dt); this.profile.hp = p.hp;
-    for (const t of this.toasts) t.t += rawDt; this.toasts = this.toasts.filter((t) => t.t < 3);
+    updateFlasks(this, dt); this.updateGates(dt); this.updateSkills(dt); this.updateLoot(dt); this.profile.hp = p.hp;
+    for (const t of this.toasts) t.t += rawDt; this.toasts = this.toasts.filter((t) => t.t < 2.4);
     // ---- enemies
     for (const e of this.enemies) if (!e.dead) this.updateEnemy(e, dt);
     for (const e of this.enemies) if (e.dead) { this.remove(e.mesh); this.remove(e.shadow); this.dropLight(e.light); }
@@ -450,7 +477,8 @@ export class Game {
     let tx = p.x + Math.cos(p.aim) * lead - this.NW / 2, ty = p.y - 12 + Math.sin(p.aim) * lead * 0.7 - this.NH / 2;
     // room framing: bias toward the current room's centre and keep its bounds on screen (less dead black)
     const room = this.roomAt ? this.roomAt(p.x, p.y) : null;
-    if (room) {
+    if (this.camFocus && this.camFocus.t > 0) { this.camFocus.t -= rawDt; tx = this.camFocus.x - this.NW / 2; ty = this.camFocus.y - this.NH / 2; }
+    else if (room) {
       const rcx = (room.cx + 0.5) * T - this.NW / 2, rcy = (room.cy + 0.5) * T - 10 - this.NH / 2;
       tx += (rcx - tx) * 0.35; ty += (rcy - ty) * 0.35;
       const minX = (room.x - 2) * T, maxX = (room.x + room.w + 2) * T - this.NW, minY = (room.y - 3) * T, maxY = (room.y + room.h + 2) * T - this.NH;
@@ -487,7 +515,16 @@ export class Game {
         this.enemies[this.enemies.length - 1].room = room;
         this.enemies[this.enemies.length - 1].spawnT = 0.45 + i * 0.06;
       }
-      if (this.chars.carapax && (room.big || room.depth > 0.3 || room.isExit)) {
+      if (room.isExit && this.chars.alchemist && (this.floor === 1 || this.floor % 3 === 0)) {
+        const bx = (room.cx + 0.5) * T, by = (room.y + 3.5) * T;
+        this.spawnEnemy(bx, by, 'alchemist', true); const b = this.enemies[this.enemies.length - 1];
+        b.room = room; b.spawnT = 2.2; b.maxHp = b.hp = Math.round(ALCHEMIST.hp * (1 + (this.floor - 1) * 0.35)); this.boss = b;
+        this.camFocus = { x: bx, y: by - 30, t: 2.0 };
+        this.banner = { text: 'The Alchemist', sub: 'Vexari Shepherd of the Vats', t: -0.4, col: '#3fe0c8' };
+        this.P.ring(bx, by, 4, 60, 0.8, RGB.teal, 0); this.pulse(bx, by - 30, 300, [0.3, 1, 0.85], 2.5, 1.2);
+        // keep the opening fight readable: only the boss, adds come in phase 2
+        this.enemies.filter((q) => q !== b && q.room === room).forEach((q) => { q.dead = true; });
+      } else if (this.chars.carapax && (room.big || room.depth > 0.3 || room.isExit)) {
         const [cx, cy] = [(room.cx + 0.5) * T, (room.y + 2.5) * T];
         if (!this.solidAt(cx, cy)) { this.spawnEnemy(cx, cy, 'carapax'); const el = this.enemies[this.enemies.length - 1]; el.room = room; el.spawnT = 0.9; }
       }
@@ -546,7 +583,10 @@ export class Game {
     // separation from other enemies
     let sx = 0, sy = 0;
     for (const o of this.enemies) if (o !== e && !o.dead) { const ox = e.x - o.x, oy = e.y - o.y, od = Math.hypot(ox, oy); if (od < 14 && od > 0.01) { sx += ox / od * (14 - od); sy += oy / od * (14 - od); } }
-    if (e.kind === 'acolyte') {
+    if (e.kind === 'alchemist') {
+      if (e.spawnT > 0) { speed = 0; }
+      else { const o = bossUpdate(this, e, dt); tx = o.tx; ty = o.ty; speed = o.speed; tint = o.tint; }
+    } else if (e.kind === 'acolyte') {
       if (e.state === 'move') {
         e.think -= dt; if (e.think <= 0) { e.think = rnd(0.6, 1.4); e.strafe = rnd(-1, 1); }
         const want = d > e.D.range + 10 ? 1 : d < e.D.range - 15 ? -1 : 0;
@@ -615,22 +655,22 @@ export class Game {
     const moving = Math.hypot(e.vx, e.vy) > 8;
     const { frames, flip } = framesFor(e.ch, moving ? 'walk' : 'idle', e.face);
     const f = frames[Math.floor(e.animT * (moving ? e.D.fps : 5)) % frames.length];
-    this.R.setImage(e.mesh, f.img, f.emi); this.R.setPivot(e.mesh, f);
+    this.R.setImage(e.mesh, f.img, f.emi); this.R.setPivot(e.mesh, f); e.curF = f; e.curFlip = flip;
     const u = e.mesh.material.uniforms;
-    u.flash.value = e.flash > 0 ? 1 : 0;
+    u.flash.value = e.flash > 0 ? (e.D.boss ? 0.28 : e.kind === 'carapax' ? 0.5 : 1) : 0;
     u.tint.value.setRGB(1, tint ? 0.55 : 1, tint ? 0.5 : 1);
-    if (e.spawnT > 0) u.tint.value.setRGB(0.35, 0.2, 0.6);
+    if (e.spawnT > 0 && e.kind !== 'alchemist') u.tint.value.setRGB(0.35, 0.2, 0.6);
     this.R.place(e.mesh, e.x, e.y, e.y, flip); this.R.place(e.shadow, e.x, e.y - 1, e.y);
     e.squash = Math.max(0, (e.squash || 0) - dt);
     if (e.squash > 0) { e.mesh.scale.x *= 1.18; e.mesh.scale.y = 0.84; } else e.mesh.scale.y = 1;
-    e.light.x = e.x; e.light.y = e.y - (e.kind === 'carapax' ? 30 : 12);
+    e.light.x = e.x; e.light.y = e.y - (e.kind === 'alchemist' ? 40 : e.kind === 'carapax' ? 30 : 12);
   }
 
   // ------------------------------------------------------------------ overlay (HUD layer)
   drawOverlay(ctx) {
     const cx = Math.round(this.cam.x + this.shake.x), cy = Math.round(this.cam.y + this.shake.y);
     for (const e of this.enemies) {
-      if (e.hp >= e.maxHp) continue;
+      if (e.hp >= e.maxHp || e.kind === 'alchemist') continue;
       const w = e.kind === 'carapax' ? 34 : e.kind === 'penitent' ? 22 : 16;
       const x = Math.round(e.x - cx) - (w >> 1), y = Math.round(e.y - cy) + 4;
       ctx.fillStyle = '#0b080d'; ctx.fillRect(x - 1, y - 1, w + 2, 4);
@@ -649,7 +689,7 @@ export class Game {
       for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) text(ctx, s, ox, oy, '#0b080d', null);
       text(ctx, s, 0, 0, col, '#0b080d'); ctx.restore();
     }
-    this.toasts.forEach((t, i) => { if (t.t > 2.6 && Math.floor(t.t * 20) % 2) return; textOutlined(ctx, t.text.toUpperCase(), 12, 120 + i * 9, t.col); });
+    this.toasts.forEach((t, i) => { if (t.t > 2.0 && Math.floor(t.t * 20) % 2) return; textOutlined(ctx, t.text.toUpperCase(), 12, 220 + i * 9, t.col); });
     if (this.paused) { this.invHover = drawInventory(ctx, this.NW, this.NH, this, this.iconCanvases); this.drawCursor(ctx); return; }
     if (this.perkChoice) { this.drawPerks(ctx); this.drawCursor(ctx); return; }
     if (this.banner) { this.banner.t += 1 / 60; if (this.banner.t > 1.75) this.banner = null; else drawStinger(ctx, this.NW, this.banner); }
