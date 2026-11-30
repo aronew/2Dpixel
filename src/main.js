@@ -2,6 +2,7 @@ import { PixelRenderer } from './render/renderer.js';
 import { setupTestScene } from './scenes/vistest.js';
 import { setupDungeonScene } from './scenes/dungeonScene.js';
 import { generateFloor } from './world/dungeon.js';
+import { loadProps } from './art/props.js';
 import { loadCharacter } from './art/sheets.js';
 import { Input } from './game/input.js';
 import { Game } from './game/game.js';
@@ -38,11 +39,12 @@ async function start() {
   ]);
   const input = new Input(hudc, (cx, cy) => { const r = hudc.getBoundingClientRect(); return { x: (cx - r.left) / scale, y: (cy - r.top) / scale }; });
   const chars = { hero, acolyte, penitent, imp };
+  const PR = await loadProps();
   let S, game, floorN = 1;
   const seed0 = Number(params.get('seed')) || ((Math.random() * 1e6) | 0);
   const build = () => {
     if (sceneName === 'arena') { S = setupTestScene(R, { dynamic: true }); }
-    else { const map = generateFloor(seed0 + floorN * 977); S = setupDungeonScene(R, map); }
+    else { const map = generateFloor(seed0 + floorN * 977); S = setupDungeonScene(R, map, PR); }
     R.lights = S.lights;
     game = new Game(R, S, chars, input, NW, NH, { mode: sceneName === 'arena' ? 'arena' : 'dungeon', floor: floorN, onExit: nextFloor });
     window.__game = game;

@@ -66,7 +66,12 @@ export class Game {
   }
   remove(mesh) { this.R.scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }
   dropLight(L) { const i = this.S.lights.indexOf(L); if (i >= 0) this.S.lights.splice(i, 1); }
-  num(x, y, v, crit, col) { this.nums.push({ x: x + rnd(-3, 3), y, v, crit, col, t: 0, vx: rnd(-22, 22) }); }
+  num(x, y, v, crit, col, who) {
+    // merge rapid hits on the same target into one ticking number
+    const prev = who && this.nums.find((n) => n.who === who && n.t < 0.35);
+    if (prev) { prev.v += v; prev.crit = prev.crit || crit; prev.t = Math.min(prev.t, 0.04); prev.y = y; return; }
+    this.nums.push({ x: x + rnd(-3, 3), y, v, crit, col, t: 0, vx: rnd(-18, 18), who });
+  }
   randomFloor(minD) {
     for (let k = 0; k < 200; k++) {
       const x = rnd(3, this.map.w - 3) * T, y = rnd(4, this.map.h - 2) * T;
@@ -81,7 +86,7 @@ export class Game {
   hurtEnemy(e, dmg, dirX, dirY, crit) {
     const heavy = e.kind === 'penitent' ? 2.5 : 1;
     e.hp -= dmg; e.flash = 0.06; e.squash = 0.08; e.vx += dirX * (crit ? 110 : 60) / heavy; e.vy += dirY * (crit ? 110 : 60) / heavy;
-    this.num(e.x, e.y - 30, dmg, crit);
+    this.num(e.x, e.y - 30, dmg, crit, null, e);
     if (crit) { this.stop(0.035); this.addTrauma(0.12); }
     if (e.hp <= 0) this.killEnemy(e, dirX, dirY);
   }

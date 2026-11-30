@@ -85,19 +85,22 @@ export class Particles {
         } else { for (const [a, b] of [[L, 0], [L * 0.6, L * 0.6], [L * 0.6, -L * 0.6], [-L * 0.5, 0], [0, L * 0.7], [0, -L * 0.7]]) put(a, b, p.ramp[2]); }
       } else if (p.t === 'tele') {
         const fill = Math.min(1, p.age / p.life), c = Math.cos(p.ang), s2 = Math.sin(p.ang);
-        const rim = [255, 92, 60], inner = [150, 40, 24];
+        const pul = 0.75 + 0.25 * Math.sin(p.age * 40);
+        const rim = [255 * pul, 92 * pul, 60 * pul], inner = [120, 32, 20], core = [200, 60, 30];
         if (p.len > 0) {
           for (let a = 0; a <= p.len; a++) for (let b = -p.wid; b <= p.wid; b++) {
             const px = Math.round(sx + a * c - b * s2), py = Math.round(sy + (a * s2 + b * c) * 0.8);
             const edge = Math.abs(b) === p.wid || a === p.len;
-            if (edge) { if ((a + b) % 2 === 0) G.set(px, py, rim); }
-            else if (a <= p.len * fill && bayer(px, py) < 0.35) G.set(px, py, inner);
+            if (edge) G.set(px, py, rim);
+            else if (a <= p.len * fill) G.set(px, py, bayer(px, py) < 0.5 ? core : inner);
+            else if (bayer(px, py) < 0.18) G.set(px, py, inner);
           }
         } else {
           const R = p.wid; for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) {
             const d = Math.hypot(x, y * 1.4); if (d > R) continue;
-            if (d > R - 1) { if ((x + y) % 2 === 0) G.set(sx + x, sy + y, rim); }
-            else if (d < R * fill && bayer(sx + x, sy + y) < 0.35) G.set(sx + x, sy + y, inner);
+            if (d > R - 1) G.set(sx + x, sy + y, rim);
+            else if (d < R * fill) G.set(sx + x, sy + y, bayer(sx + x, sy + y) < 0.5 ? core : inner);
+            else if (bayer(sx + x, sy + y) < 0.18) G.set(sx + x, sy + y, inner);
           }
         }
       } else if (p.t === 'scorch') {

@@ -6,7 +6,7 @@ import { mulberry32 } from '../art/rng.js';
 import { drawHud } from '../render/hud.js';
 import { faceCells } from '../world/dungeon.js';
 
-export function setupDungeonScene(R, map) {
+export function setupDungeonScene(R, map, PR = null) {
   const rand = mulberry32(map.seed * 7 + 3);
   const ground = bakeGround(map);
   const meshes = [];
@@ -46,7 +46,7 @@ export function setupDungeonScene(R, map) {
   // ---- per-room dressing
   const br = SP.brazier();
   for (const r of map.rooms) {
-    const corners = [[r.x + 1, r.y + 1], [r.x + r.w - 2, r.y + 1], [r.x + 1, r.y + r.h - 2], [r.x + r.w - 2, r.y + r.h - 2]];
+    const corners = [[r.x + 2, r.y + 2], [r.x + r.w - 3, r.y + 2], [r.x + 2, r.y + r.h - 2], [r.x + r.w - 3, r.y + r.h - 2]];
     // braziers flanking the room centre in bigger rooms
     if (r.big || rand() < 0.4) for (const dx of [-3, 3]) {
       const tx = r.cx + dx, ty = r.y + 2; if (!clearAround(tx, ty)) continue;
@@ -56,8 +56,36 @@ export function setupDungeonScene(R, map) {
       anim.push({ m: fm, frames: bigFlames, rate: 10, off: tx });
       light(x, y - 14, 190, [1.0, 0.48, 0.16], 1.7, 0.1);
     }
-    // clutter clusters in two corners
-    for (const [cx, cy] of corners.sort(() => rand() - 0.5).slice(0, 2)) {
+    // themed clutter from the PixelLab prop pack: clusters hugging the north wall and corners
+    if (PR) {
+      const theme = r.isExit ? 'crypt' : ['lab', 'lab', 'crypt', 'store'][Math.floor(rand() * 4)];
+      const pool = Object.values(PR).filter((d) => d.themes.includes(theme));
+      const wallPool = pool.filter((d) => d.wall), freePool = pool.filter((d) => !d.wall);
+      const placed = [];
+      const tryPlace = (d, x, y) => {
+        const tx = Math.floor(x / T), ty = Math.floor((y - 4) / T);
+        if (!isFloor(tx, ty) || !isFloor(Math.floor((x - 8) / T), ty) || !isFloor(Math.floor((x + 8) / T), ty)) return false;
+        if (placed.some(([px, py]) => Math.hypot(px - x, py - y) < 22)) return false;
+        if (Math.abs(x / T - r.cx) < 2.5 && Math.abs(y / T - r.cy) < 2.5) return false; // keep centre lane clear
+        placed.push([x, y]);
+        const big = d.r > 9;
+        prop(d, x, y, { big, collide: d.r || 0, noShadow: d.r === 0 });
+        if (d.light) light(x, y - 12, d.light[3], d.light.slice(0, 3), d.light[4], d.flicker || 0.02);
+        return true;
+      };
+      // along the north wall: a run of 2-4 props
+      const runs = 2 + Math.floor(rand() * 2);
+      for (let k = 0; k < runs; k++) {
+        let x = (r.x + 1.5 + rand() * (r.w - 4)) * T; const y = r.y * T + 20;
+        const n = 2 + Math.floor(rand() * 3);
+        for (let i = 0; i < n; i++) { const pick = rand() < 0.65 && wallPool.length ? wallPool : pool; const d = pick[Math.floor(rand() * pick.length)]; if (tryPlace(d, x, y)) x += d.w + 2; else x += 10; }
+      }
+      // corner clusters of 3
+      for (const [cx, cy] of corners.sort(() => rand() - 0.5).slice(0, 3)) {
+        const bx = cx * T + 8, by = cy * T + 14;
+        for (let i = 0; i < 3; i++) { const d = freePool[Math.floor(rand() * freePool.length)] || pool[0]; tryPlace(d, bx + (i - 1) * 16 * (cx > r.cx ? -1 : 1), by + (i === 1 ? -8 : 0)); }
+      }
+    } else for (const [cx, cy] of corners.sort(() => rand() - 0.5).slice(0, 2)) {
       if (!isFloor(cx, cy)) continue;
       const x = cx * T + 8, y = cy * T + 12, k = rand();
       if (k < 0.5) { prop(SP.barrel((rand() * 99) | 0), x - 4, y, { collide: 5 }); prop(SP.barrel((rand() * 99) | 0), x + 7, y + 5, { collide: 5 }); prop(SP.crate((rand() * 99) | 0), x + 2, y + 12, { collide: 6 }); }

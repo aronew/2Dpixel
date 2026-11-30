@@ -7,19 +7,19 @@ import { mulberry32 } from '../art/rng.js';
 export function generateFloor(seed = 1, opts = {}) {
   const R = mulberry32(seed);
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
-  const W = opts.w || 110, H = opts.h || 84;
+  const W = opts.w || 96, H = opts.h || 72;
   const cells = new Uint8Array(W * H).fill(WALL);
   const set = (x, y, v) => { if (x > 1 && y > 2 && x < W - 2 && y < H - 2) cells[y * W + x] = v; };
   const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? WALL : cells[y * W + x]);
 
   // ---- rooms (rejection sampling with margins)
   const rooms = [];
-  const want = opts.rooms || 11;
+  const want = opts.rooms || 13;
   for (let tries = 0; tries < 600 && rooms.length < want; tries++) {
     const big = rooms.length === 0 ? false : R() < 0.35;
     const w = big ? ri(18, 26) : ri(11, 17), h = big ? ri(13, 18) : ri(9, 13);
     const x = ri(3, W - w - 4), y = ri(4, H - h - 4);
-    if (rooms.some((r) => x < r.x + r.w + 5 && x + w + 5 > r.x && y < r.y + r.h + 6 && y + h + 6 > r.y)) continue;
+    if (rooms.some((r) => x < r.x + r.w + 3 && x + w + 3 > r.x && y < r.y + r.h + 4 && y + h + 4 > r.y)) continue;
     rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), big, id: rooms.length });
   }
   for (const r of rooms) for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) set(r.x + i, r.y + j, FLOOR);
@@ -51,9 +51,21 @@ export function generateFloor(seed = 1, opts = {}) {
     else { carve(A.cx, A.cy, A.cx, B.cy, wid); carve(A.cx, B.cy, B.cx, B.cy, wid); }
   }
 
-  // ---- interior features in big rooms: raised blocks / pillar pairs
+  // ---- break the rectangles: chamfered corners and wall alcoves
   for (const r of rooms) {
-    if (!r.big || r.id === 0) continue;
+    if (R() < 0.7) {
+      const c = R() < 0.5 ? 2 : 3;
+      for (const [cx, cy, sx, sy] of [[r.x, r.y, 1, 1], [r.x + r.w - 1, r.y, -1, 1], [r.x, r.y + r.h - 1, 1, -1], [r.x + r.w - 1, r.y + r.h - 1, -1, -1]])
+        for (let j = 0; j < c; j++) for (let i = 0; i < c - j; i++) { const x = cx + i * sx, y = cy + j * sy; if (get(x - sx, y) === WALL || get(x, y - sy) === WALL || (i + j) < c - 1) set(x, y, WALL); }
+    }
+    // alcoves pushed into the north wall (vary the wall face line)
+    const na = r.w > 12 ? 2 : 1;
+    for (let k = 0; k < na; k++) { const ax = r.x + 3 + Math.floor(R() * (r.w - 7)), aw = 2 + Math.floor(R() * 2), ad = 1 + Math.floor(R() * 2); for (let j = 1; j <= ad; j++) for (let i = 0; i < aw; i++) if (get(ax + i, r.y - j - 1) === WALL) set(ax + i, r.y - j, FLOOR); }
+  }
+
+  // ---- interior features: raised blocks / pillar pairs in most rooms
+  for (const r of rooms) {
+    if (r.id === 0 || r.w < 12 || (!r.big && R() < 0.4)) continue;
     const kind = R();
     if (kind < 0.5) { // central raised dais block
       const bw = ri(3, 5), bh = ri(2, 3), bx = r.cx - (bw >> 1), by = r.cy - (bh >> 1);
@@ -77,7 +89,10 @@ export function generateFloor(seed = 1, opts = {}) {
   const exit = order[0].r;
   for (const r of rooms) { r.depth = Math.hypot(r.cx - start.cx, r.cy - start.cy) / Math.hypot(W, H); r.cleared = r === start; r.isExit = r === exit; }
 
-  return { w: W, h: H, cells, seed, rooms, start, exit };
+  // ---- floor material zones: flagstone plazas under room centres
+  const zones = [];
+  for (const r of rooms) if (R() < 0.65) zones.push({ x: r.x + 2, y: r.y + 2, w: r.w - 4, h: r.h - 4, mat: 'flag' });
+  return { w: W, h: H, cells, seed, rooms, start, exit, zones };
 }
 
 // Is this wall cell's south face visible (wall above floor)? Used to mount torches/banners.

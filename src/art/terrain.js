@@ -124,6 +124,30 @@ export function bakeGround(map, opts = {}) {
     if (pit[i]) continue;
     const id = ids[i];
     let col;
+    // flagstone plaza zones (large bevelled slabs), with a ragged noisy border into the cobbles
+    let inZone = false;
+    if (map.zones) for (const z of map.zones) {
+      const zx = (x / T - z.x) / z.w, zy = (y / T - z.y) / z.h;
+      if (zx < -0.1 || zx > 1.1 || zy < -0.1 || zy > 1.1) continue;
+      const ex = Math.min(zx, 1 - zx) * z.w, ey = Math.min(zy, 1 - zy) * z.h, e = Math.min(ex, ey);
+      if (e + (fbm(x / 9, y / 9, seed + 61, 2) - 0.5) * 2.2 > 0.2) { inZone = true; break; }
+    }
+    if (inZone) {
+      const FW = 14, FH = 11, row = Math.floor(y / FH), off = (row & 1) * 7, col0 = Math.floor((x + off) / FW);
+      const lx = (x + off) % FW, ly = y % FH, h = hash2(col0, row, seed + 70);
+      const SR = h < 0.5 ? SL : S;
+      let k = 3 + (h < 0.2 ? -1 : h > 0.8 ? 1 : 0);
+      if (lx === 0 || ly === 0) col = S[0];
+      else {
+        if (ly === 1 || lx === 1) k += 1; if (ly === FH - 1 || lx === FW - 1) k -= 1;
+        if (hash2(x, y, seed + 71) < 0.03) k -= 1;
+        if (h > 0.9 && Math.abs(lx - ly * 1.2 - 2) < 0.7) k -= 2; // crack
+        col = SR[clampi(k, 1, SR.length - 1)];
+        const wear = fbm(x / 20, y / 20, seed + 72, 2); if (wear > 0.62 && hash2(x, y, 5) < 0.5) col = DI[2];
+      }
+      const wd0 = wallD[i]; if (wd0 < 5) { const t = (5 - wd0) / 5; const f = 1 - 0.5 * t; col = [col[0] * f, col[1] * f, col[2] * f]; }
+      img.set(x, y, col); continue;
+    }
     if (id === -1) {
       const n = idAt(x - 1, y) >= 0 ? prop(idAt(x - 1, y)) : idAt(x + 1, y) >= 0 ? prop(idAt(x + 1, y)) : null;
       col = n && n.mossy ? MO[2] : n && n.missing ? DI[1] : S[0];
@@ -269,7 +293,9 @@ export function bakeWalls(map) {
           if (!seam && d === 3) col = S[2];
         } else if (d === 4) col = V[0];
         else {
-          col = V[0];
+          // faint root veins and cracks so big raised masses read as solid ground, not missing art
+          const v = fbm(wx / 14, wy / 14, seed + 90, 3), band = Math.abs(v - 0.5);
+          col = band < 0.014 ? V[1] : V[0];
         }
         img.set(wx, ly, col);
       }
@@ -295,6 +321,9 @@ export function bakeWalls(map) {
         const t = fy / WALL_H;
         k += t < 0.25 ? 1 : 0;
         k -= (t > 0.6 ? 1 : 0) + (t > 0.85 && bayer(wx, fy) < 0.6 ? 1 : 0);
+        // pilaster insert every few tiles: lit stone column with capital and base
+        const pil = hash2(tx, ty, seed + 77) < 0.24;
+        if (pil && lx >= 5 && lx <= 10) { k = lx === 5 ? 5 : lx === 10 ? 1 : lx === 6 ? 4 : 3; if (fy < 3 || fy > WALL_H - 4) k = fy === 0 || fy === WALL_H - 4 ? 6 : 4; if (lx === 5 && (fy < 3 || fy > WALL_H - 4)) k = 5; }
         // corner shading where face meets nothing on side
         if (!capW && lx === 0) k = 0; if (!capE && lx === 15) k = 0;
         if (!capE && lx === 14) k -= 1;
