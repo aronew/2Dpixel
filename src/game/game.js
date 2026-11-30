@@ -8,6 +8,7 @@ import { Particles } from '../render/particles.js';
 import { text, textOutlined, drawStinger } from '../render/hud.js';
 import { rollItem, deriveStats, itemScore, RARITY } from './loot.js';
 import { drawInventory } from '../render/inventory.js';
+import { rollPerks, applyPerks, xpForLevel, PERKS } from './perks.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -41,6 +42,8 @@ export class Game {
     this.floor = opts.floor || 1; this.onExit = opts.onExit; this.portal = null;
     // persistent run profile (survives floor changes)
     this.profile = opts.profile || { gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null };
+    this.profile.level ??= 1; this.profile.xp ??= 0; this.profile.perks ??= [];
+    this.cds = { nova: 0, lance: 0, orb: 0 }; this.beams = []; this.orbs = []; this.perkChoice = null;
     this.icons = opts.icons || []; this.iconCanvases = opts.iconCanvases || [];
     this.loot = []; this.toasts = []; this.paused = false;
     this.coinImg = SP.coin(); this.orbHp = SP.orb(RGB.rust, 2.5); this.shardImg = SP.orb(RGB.violet, 2.5);
@@ -52,8 +55,88 @@ export class Game {
   get shards() { return this.profile.shards; } set shards(v) { this.profile.shards = v; }
   get inv() { return this.profile.inv; } get equip() { return this.profile.equip; }
   applyStats() {
-    const s = this.stats = deriveStats(this.profile.equip), p = this.player;
+    const s = this.stats = applyPerks(deriveStats(this.profile.equip), this.profile.perks || []), p = this.player;
     const was = p.maxHp; p.maxHp = Math.round(240 + s.maxHp); if (was) p.hp = Math.min(p.maxHp, p.hp + Math.max(0, p.maxHp - was));
+  }
+  gainXp(n) {
+    const pr = this.profile; pr.xp += n;
+    while (pr.xp >= xpForLevel(pr.level)) {
+      pr.xp -= xpForLevel(pr.level); pr.level++;
+      this.levelUps = (this.levelUps || 0) + 1;
+      const p = this.player; this.P.ring(p.x, p.y, 2, 40, 0.6, RGB.violet, 0); this.P.ring(p.x, p.y, 2, 26, 0.5, RGB.ember, 0);
+      this.pulse(p.x, p.y - 10, 200, [0.8, 0.5, 1.0], 1.8, 2.5);
+      this.banner = { text: 'Level ' + pr.level, sub: 'A memory returns', t: 0, col: '#b97fe0' };
+    }
+    if (this.levelUps && !this.perkChoice) { this.levelUps--; this.perkChoice = { options: rollPerks(pr.perks), t: 0 }; }
+  }
+  // ---- skills
+  castNova() {
+    const p = this.player, P = this.P, R0 = 64, base = 22 * (1 + this.stats.dmg);
+    this.cds.nova = 6 * (1 - Math.min(0.6, this.stats.novaCd || 0));
+    P.ring(p.x, p.y, 4, R0, 0.35, RGB.ember, 0); P.ring(p.x, p.y, 2, R0 * 0.7, 0.3, RGB.fungus, 0); P.flash(p.x, p.y, 10, 0.12, RGB.ember, 6);
+    P.sparks(p.x, p.y, 0, 40, RGB.ember, 220, Math.PI); P.embers(p.x, p.y, 20);
+    this.pulse(p.x, p.y - 8, 220, [1, 0.55, 0.2], 2.2, 5); this.stop(0.05); this.addTrauma(0.35);
+    for (const e of this.enemies) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy * 1.3); if (!e.dead && d < R0) { const crit = Math.random() < this.stats.crit; this.hurtEnemy(e, Math.round(base * (crit ? 1 + this.stats.critDmg : 1)), dx / (d || 1), dy / (d || 1), crit); e.vx += dx / (d || 1) * 160; e.vy += dy / (d || 1) * 160; if (Math.random() < 0.5) e.burn = 2; } }
+  }
+  castLance() {
+    const p = this.player, P = this.P, a = p.aim, len = 220, x0 = p.x + Math.cos(a) * 10, y0 = p.y - 12 + Math.sin(a) * 7;
+    this.cds.lance = 4;
+    // stop at walls
+    let L = 0; for (; L < len; L += 4) if (this.solidAt(x0 + Math.cos(a) * L, y0 + 12 + Math.sin(a) * L)) break;
+    this.beams.push({ x0, y0, a, len: L, t: 0 });
+    const base = 30 * (1 + this.stats.dmg) * (1 + (this.stats.lanceDmg || 0));
+    for (const e of this.enemies) {
+      const ex = e.x - x0, ey = (e.y - 12) - y0, along = ex * Math.cos(a) + ey * Math.sin(a), perp = Math.abs(-ex * Math.sin(a) + ey * Math.cos(a));
+      if (!e.dead && along > 0 && along < L && perp < e.r + 6) { const crit = Math.random() < this.stats.crit; this.hurtEnemy(e, Math.round(base * (crit ? 1 + this.stats.critDmg : 1)), Math.cos(a), Math.sin(a), crit); P.star(e.x, e.y - 10, a, 8, RGB.teal); }
+    }
+    P.flash(x0, y0 + 12, 6, 0.1, RGB.teal, 12); this.pulse(x0 + Math.cos(a) * L / 2, y0 + Math.sin(a) * L / 2, 160, [0.3, 1, 0.9], 1.8, 6);
+    this.addTrauma(0.25); p.vx -= Math.cos(a) * 60; p.vy -= Math.sin(a) * 60;
+  }
+  castOrb() {
+    const p = this.player; this.cds.orb = 10;
+    const img = this.orbBigImg || (this.orbBigImg = SP.orb(RGB.violet, 5));
+    const m = this.R.sprite(img, { kind: 1, x: p.x, y: p.y - 14, ax: img.w >> 1, ay: img.h >> 1 });
+    const L = { x: p.x, y: p.y - 14, r: 120, c: [0.75, 0.45, 1.0], i: 1.2, base: 1.2 }; this.S.lights.push(L);
+    this.orbs.push({ x: p.x + Math.cos(p.aim) * 10, y: p.y, vx: Math.cos(p.aim) * 45, vy: Math.sin(p.aim) * 45, t: 0, zap: 0, m, L });
+  }
+  updateSkills(dt) {
+    const P = this.P, inp = this.input, p = this.player;
+    for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt);
+    if (!p.dead) {
+      if ((inp.pressed.has('KeyQ')) && this.cds.nova <= 0) this.castNova();
+      if ((inp.pressed.has('KeyE') || (inp.usingPad && inp.pad?.buttons[4]?.pressed)) && this.cds.lance <= 0) this.castLance();
+      if (inp.pressed.has('KeyR') && this.cds.orb <= 0) this.castOrb();
+    }
+    for (const b of this.beams) {
+      b.t += dt; const k = 1 - b.t / 0.28;
+      for (let L = 0; L < b.len; L += 2) {
+        const x = b.x0 + Math.cos(b.a) * L, y = b.y0 + 12 + Math.sin(b.a) * L, w = Math.max(0, Math.round(3 * k));
+        for (let o = -w; o <= w; o++) P.add({ t: 'spark', x: x - Math.sin(b.a) * o, y: y + Math.cos(b.a) * o, z: 12, vx: 0, vy: 0, life: 0.03, ramp: [RGB.teal[1], RGB.teal[2], RGB.teal[3], RGB.teal[4], RGB.teal[5], RGB.teal[Math.abs(o) < w * 0.4 ? 5 : 3]], drag: 0 });
+        if (Math.random() < 0.08) P.add({ t: 'spark', x, y, z: 12, vx: rnd(-30, 30), vy: rnd(-30, 30), vz: rnd(0, 40), g: 60, life: 0.3, ramp: RGB.teal, drag: 2 });
+      }
+    }
+    this.beams = this.beams.filter((b) => b.t < 0.28);
+    for (const o of this.orbs) {
+      o.t += dt; o.x += o.vx * dt; o.y += o.vy * dt; o.zap -= dt;
+      if (this.solidAt(o.x, o.y)) { o.vx *= -1; o.vy *= -1; }
+      if (o.zap <= 0) {
+        o.zap = 0.28; let n = 0;
+        const near = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - o.x, e.y - o.y) < 90).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y)).slice(0, 3);
+        let px0 = o.x, py0 = o.y - 14;
+        for (const e of near) {
+          // jagged lightning segment
+          const ex = e.x, ey = e.y - 12, steps = Math.ceil(Math.hypot(ex - px0, ey - py0) / 5);
+          for (let i = 0; i <= steps; i++) { const t2 = i / steps; P.add({ t: 'spark', x: px0 + (ex - px0) * t2 + rnd(-2, 2), y: py0 + (ey - py0) * t2 + rnd(-2, 2) + 12, z: 12, vx: 0, vy: 0, life: 0.08, ramp: RGB.violet, drag: 0 }); }
+          this.hurtEnemy(e, Math.round(9 * (1 + this.stats.dmg)), 0, 0, false); P.star(ex, ey + 12, 0, 5, RGB.violet);
+          px0 = ex; py0 = ey; n++;
+        }
+        if (n) this.pulse(o.x, o.y - 14, 100, [0.8, 0.5, 1.0], 0.9, 10);
+      }
+      if (Math.random() < dt * 30) P.add({ t: 'spark', x: o.x + rnd(-5, 5), y: o.y + rnd(-3, 3), z: 14 + rnd(-5, 5), vx: 0, vy: 0, vz: rnd(-10, 10), life: 0.3, ramp: RGB.violet, drag: 1 });
+      o.L.x = o.x; o.L.y = o.y - 14; this.R.place(o.m, o.x, o.y - 14 + Math.sin(o.t * 6) * 2, o.y);
+    }
+    for (const o of this.orbs) if (o.t > 4) { this.remove(o.m); this.dropLight(o.L); this.P.ring(o.x, o.y, 2, 22, 0.3, RGB.violet, 6); }
+    this.orbs = this.orbs.filter((o) => o.t <= 4);
   }
   toast(text, col) { this.toasts.push({ text, col, t: 0 }); if (this.toasts.length > 4) this.toasts.shift(); }
   dropLoot(x, y, kind, item) {
@@ -164,7 +247,7 @@ export class Game {
     if (e.hp <= 0) this.killEnemy(e, dirX, dirY);
   }
   killEnemy(e, dx, dy) {
-    e.dead = true; this.kills++; this.dropsFor(e);
+    e.dead = true; this.kills++; this.dropsFor(e); this.gainXp(e.D.xp);
     if (this.stats.lifeOnKill) { const p = this.player; p.hp = Math.min(p.maxHp, p.hp + this.stats.lifeOnKill); }
     const big = e.kind === 'penitent' || e.kind === 'carapax';
     if (e.kind === 'carapax') { this.stop(0.14); this.addTrauma(0.7); this.P.gibs(e.x, e.y, 30, e.D.gib, 140); this.P.ring(e.x, e.y, 4, 48, 0.5, RGB.ember); }
@@ -201,6 +284,18 @@ export class Game {
     const inp0 = this.input;
     if (inp0.pressed.has('KeyI') || inp0.pressed.has('Tab')) { this.paused = !this.paused; }
     if (this.paused) { inp0.poll(); this.handleInventoryClicks(); inp0.endFrame(); return; }
+    if (this.perkChoice) {
+      inp0.poll(); const pc = this.perkChoice; pc.t += rawDt;
+      let pick = -1; ['Digit1', 'Digit2', 'Digit3'].forEach((k, i) => { if (inp0.pressed.has(k)) pick = i; });
+      if (inp0.mouse.down && !this.wasDown && pc.hover >= 0 && pc.t > 0.3) pick = pc.hover;
+      if (this.autoPick && pc.t > 0.8) pick = 0;
+      this.wasDown = inp0.mouse.down;
+      if (pick >= 0 && pc.options[pick]) {
+        this.profile.perks.push(pc.options[pick].id); this.applyStats(); this.toast('Echo: ' + pc.options[pick].name, '#e6c6ff');
+        this.perkChoice = this.levelUps > 0 ? (this.levelUps--, { options: rollPerks(this.profile.perks), t: 0 }) : null;
+      }
+      inp0.endFrame(); return;
+    }
     let dt = rawDt;
     if (this.hitstop > 0) { this.hitstop -= rawDt; dt = rawDt * 0.04; }
     this.t += dt; const p = this.player, inp = this.input, P = this.P;
@@ -279,7 +374,7 @@ export class Game {
       this.profile.potions--; const h = Math.round(p.maxHp * 0.35); p.hp = Math.min(p.maxHp, p.hp + h);
       this.num(p.x, p.y - 30, '+' + h, false, '#7fe07f'); P.ring(p.x, p.y, 2, 20, 0.4, RGB.rust, 0); this.pulse(p.x, p.y - 10, 90, [1, 0.3, 0.3], 1.0, 4);
     }
-    this.updateLoot(dt); this.profile.hp = p.hp;
+    this.updateSkills(dt); this.updateLoot(dt); this.profile.hp = p.hp;
     for (const t of this.toasts) t.t += rawDt; this.toasts = this.toasts.filter((t) => t.t < 3);
     // ---- enemies
     for (const e of this.enemies) if (!e.dead) this.updateEnemy(e, dt);
@@ -516,8 +611,32 @@ export class Game {
     }
     this.toasts.forEach((t, i) => { if (t.t > 2.6 && Math.floor(t.t * 20) % 2) return; textOutlined(ctx, t.text.toUpperCase(), 12, 120 + i * 9, t.col); });
     if (this.paused) { this.invHover = drawInventory(ctx, this.NW, this.NH, this, this.iconCanvases); this.drawCursor(ctx); return; }
+    if (this.perkChoice) { this.drawPerks(ctx); this.drawCursor(ctx); return; }
     if (this.banner) { this.banner.t += 1 / 60; if (this.banner.t > 1.75) this.banner = null; else drawStinger(ctx, this.NW, this.banner); }
     this.drawCursor(ctx);
+  }
+
+  drawPerks(ctx) {
+    const pc = this.perkChoice, W = this.NW, H = this.NH, k = Math.min(1, pc.t / 0.25);
+    ctx.fillStyle = `rgba(8,5,10,${0.7 * k})`; ctx.fillRect(0, 0, W, H);
+    const title = 'A MEMORY RETURNS'; ctx.save(); ctx.translate(Math.round(W / 2 - title.length * 4), 70); ctx.scale(2, 2); text(ctx, title, 0, 0, '#e6c6ff'); ctx.restore();
+    text(ctx, 'CHOOSE AN ECHO   1  2  3', Math.round(W / 2 - 48), 90, '#8f8b98', null);
+    const CW = 120, CH = 150, gap = 16, x0 = Math.round(W / 2 - (CW * 3 + gap * 2) / 2), y0 = 110 + Math.round((1 - k) * 30);
+    const mx = this.input.mouse.x, my = this.input.mouse.y; pc.hover = -1;
+    pc.options.forEach((o, i) => {
+      const x = x0 + i * (CW + gap), y = y0, hov = mx >= x && mx < x + CW && my >= y && my < y + CH; if (hov) pc.hover = i;
+      const c = (col, a, b, w, h) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
+      c('#0b080d', x - 1, y - 1, CW + 2, CH + 2); c(hov ? '#4a3560' : '#2a2032', x, y, CW, CH); c('#16121b', x + 3, y + 3, CW - 6, CH - 6);
+      c(hov ? '#e0b56c' : '#8a5e34', x + 1, y + 1, CW - 2, 1); c(hov ? '#e0b56c' : '#5e3c22', x + 1, y + CH - 2, CW - 2, 1);
+      // icon on a glowing plinth
+      c('#221d28', x + CW / 2 - 22, y + 18, 44, 44); c(hov ? '#5e3285' : '#3a1f55', x + CW / 2 - 20, y + 20, 40, 40);
+      const ic = this.iconCanvases[o.icon]; if (ic) ctx.drawImage(ic, Math.round(x + CW / 2 - ic.width / 2), y + 24);
+      const nm = o.name.toUpperCase(); textOutlined(ctx, nm, Math.round(x + CW / 2 - nm.length * 2), y + 74, hov ? '#f6dc9c' : '#e6c6ff');
+      const words = o.desc.toUpperCase().split(' '); let line = '', ly = y + 90;
+      for (const w of words) { if ((line + ' ' + w).length * 4 > CW - 16) { text(ctx, line.trim(), Math.round(x + CW / 2 - line.trim().length * 2), ly, '#c4c0bf', null); ly += 9; line = ''; } line += ' ' + w; }
+      text(ctx, line.trim(), Math.round(x + CW / 2 - line.trim().length * 2), ly, '#c4c0bf', null);
+      text(ctx, String(i + 1), x + CW / 2 - 2, y + CH - 14, '#8a5e34', null);
+    });
   }
 
   handleInventoryClicks() {

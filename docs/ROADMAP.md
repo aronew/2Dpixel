@@ -9,7 +9,7 @@ issues, commit.
 - [ ] 4. Enemy roster v1 with AI: Ashen Acolyte (ranged censer orbs), Hollow Penitent (hooded brute charge), Blight Brood (bursts into mites), plus telegraphs
 - [ ] 5. Procedural Spire floors: room-graph generator, Vat Depths biome tileset (teal labs, vats, pipes), doors, room-clear lock-ins
 - [x] 6. Loot: rarity tiers, drop beams, pickups, affix-rolled gear, inventory/equipment UI
-- [ ] 7. Progression: XP, levels, perks; 4 skills with cooldowns
+- [x] 7. Progression: XP, levels, perks; 4 skills with cooldowns
 - [ ] 8. Boss: the Alchemist (multi-phase, arena, intro)
 - [ ] 9. Hub town Vaelora: buildings, rescued Rootlings, vendors, upgrades, return portal
 - [ ] 10. Biomes 2-3: Blighted Mire, Deep-Glow Caverns (plus enemy variants, tethered Vexari/Orun boss)
