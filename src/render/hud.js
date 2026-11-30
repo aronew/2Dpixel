@@ -112,7 +112,7 @@ function minimap(ctx, map, st, x, y, w, h) {
   if (!map || !map.rooms) return;
   if (!miniCache || miniCache.map !== map) {
     const c = document.createElement('canvas'); c.width = map.w; c.height = map.h; const g = c.getContext('2d');
-    g.fillStyle = '#4a4150';
+    g.fillStyle = '#6a6074';
     for (let ty = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++) if (!map.cells[ty * map.w + tx]) g.fillRect(tx, ty, 1, 1);
     miniCache = { map, c };
   }
@@ -127,6 +127,7 @@ function minimap(ctx, map, st, x, y, w, h) {
     if (r.cleared) { ctx.fillStyle = 'rgba(138,79,184,0.35)'; ctx.fillRect(rx, ry, r.w, r.h); }
     if (r.isExit) px(ctx, r.cleared ? '#e6c6ff' : '#c2664a', r.cx - ox + x - 1, r.cy - oy + y - 1, 3, 3);
   }
+  for (const e of st.enemies || []) { const ex = Math.floor(e.x / 16) - ox + x, ey = Math.floor(e.y / 16) - oy + y; if (ex >= x && ey >= y && ex < x + w && ey < y + h) px(ctx, '#e0603a', ex, ey); }
   ctx.restore();
   const blink = Math.floor(performance.now() / 300) % 2;
   px(ctx, '#0b080d', ptx - ox + x - 1, pty - oy + y - 1, 3, 3); px(ctx, blink ? '#ffffff' : '#b97fe0', ptx - ox + x, pty - oy + y);
@@ -184,7 +185,7 @@ export function drawStinger(ctx, W, b) {
   const t = b.t, open = Math.min(1, t / 0.15), close = t > 1.5 ? Math.max(0, 1 - (t - 1.5) / 0.22) : 1;
   const k = open * close; if (k <= 0) return;
   const s = b.text.toUpperCase(), sub = (b.sub || '').toUpperCase();
-  const tw = s.length * 8, bw = Math.round((tw + 60) * k), x = Math.round(W / 2 - bw / 2), y = 52;
+  const tw = s.length * 8, bw = Math.round((tw + 60) * k), x = Math.round(W / 2 - bw / 2), y = 30;
   px(ctx, 'rgba(11,8,13,0.78)', x, y, bw, 26);
   px(ctx, b.col || RAMPS.violet[3], x, y, bw, 1); px(ctx, b.col || RAMPS.violet[3], x, y + 25, bw, 1);
   px(ctx, BRONZE[3], x, y + 1, bw, 1); px(ctx, BRONZE[1], x, y + 24, bw, 1);

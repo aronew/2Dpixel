@@ -106,7 +106,7 @@ async function start() {
     game.P.draw(cx, cy);
     R.render(cx, cy, game.t);
     HUD_STATE.hp = game.player.hp / game.player.maxHp; HUD_STATE.ghost = Math.max(HUD_STATE.hp, (HUD_STATE.ghost ?? 1) - dt * 0.4); HUD_STATE.hpText = `${Math.ceil(game.player.hp)}/${game.player.maxHp}`;
-    HUD_STATE.portrait = chars.hero.rot.south.img; HUD_STATE.map = game.map.rooms ? game.map : null; HUD_STATE.px = game.player.x; HUD_STATE.py = game.player.y;
+    HUD_STATE.portrait = chars.hero.rot.south.img; HUD_STATE.map = game.map.rooms ? game.map : null; HUD_STATE.px = game.player.x; HUD_STATE.py = game.player.y; HUD_STATE.enemies = game.enemies;
     HUD_STATE.en = 1 - Math.max(0, game.player.dashCd) / 0.6; HUD_STATE.enText = 'ANIMA'; HUD_STATE.cds = [Math.max(0, game.player.dashCd) / 0.6, 0, 0, 0];
     HUD_STATE.sub = game.mode === 'arena' ? `Wave ${game.wave + 1}  Kills ${game.kills}` : `Spire Floor ${game.floor}  Kills ${game.kills}`;
     S.hud(hctx, NW, NH, HUD_STATE); game.drawOverlay(hctx);

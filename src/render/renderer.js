@@ -138,7 +138,7 @@ export class PixelRenderer {
     this.rtComp = rt(nw, nh, THREE.NearestFilter);
     this.uPass = { value: 0 };
     this.lights = [];
-    this.ambient = new THREE.Color(0.47, 0.5, 0.67);
+    this.ambient = new THREE.Color(0.42, 0.45, 0.62);
     this.fullScene = new THREE.Scene(); this.fullCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.fullScene.add(this.quad);
     this.blurMat = new THREE.ShaderMaterial({ vertexShader: fullVS, fragmentShader: blurFS, uniforms: { src: { value: null }, dir: { value: new THREE.Vector2() }, res: { value: new THREE.Vector2() } } });

@@ -404,3 +404,40 @@ export function splat(cols, seed = 1, w = 18, h = 9) {
     img.set(Math.round(w / 2 + Math.cos(a) * w / 2 * rr), Math.round(h / 2 + Math.sin(a) * h / 2 * rr), cols[1], 200); }
   return img;
 }
+
+// floor puddle decal: dark reflective water with a lit rim and a highlight streak
+export function puddle(seed = 1, w = 22, h = 9) {
+  const img = new Img(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const nx = (x + 0.5 - w / 2) / (w / 2), ny = (y + 0.5 - h / 2) / (h / 2);
+    const d = nx * nx + ny * ny + (hash2(x >> 2, y >> 1, seed) - 0.5) * 0.35; if (d > 1) continue;
+    let c = [22, 26, 40], a = 210;
+    if (d > 0.78) { c = [70, 78, 100]; a = 170; }
+    else if (Math.abs(ny + 0.35) < 0.18 && nx > -0.5 && nx < 0.2) c = [96, 110, 140];
+    img.set(x, y, c, a);
+  }
+  return img;
+}
+// iron drain grate set into the floor
+export function grate() {
+  const rows = [
+    'oooooooooooooo',
+    'oMmMmMmMmMmMmo',
+    'om.m.m.m.m.mMo',
+    'oMmMmMmMmMmMmo',
+    'om.m.m.m.m.mMo',
+    'oMmMmMmMmMmMmo',
+    'om.m.m.m.m.mMo',
+    'oMmMmMmMmMmMmo',
+    'oooooooooooooo',
+  ];
+  const img = fromGrid(rows, { o: hex('#120c14'), M: RGB.metal[3], m: RGB.metal[2] });
+  for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) if (!img.alpha(x, y)) img.set(x, y, [6, 4, 8]);
+  return img;
+}
+// faint ground ring under the player (glow layer)
+export function footRing(w = 16, h = 6) {
+  const img = new Img(w, h);
+  for (let a = 0; a < 64; a++) { const t = a / 64 * Math.PI * 2; img.set(Math.round(w / 2 - 0.5 + Math.cos(t) * (w / 2 - 1)), Math.round(h / 2 - 0.5 + Math.sin(t) * (h / 2 - 1)), [110, 60, 170]); }
+  return img;
+}

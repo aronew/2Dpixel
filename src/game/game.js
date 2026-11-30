@@ -27,7 +27,8 @@ export class Game {
     this.P = new Particles(R, NW, NH);
     const st = scene.map.start;
     const p = this.player = { x: st ? (st.cx + 0.5) * T : 18 * T, y: st ? (st.cy + 0.5) * T : 14 * T, vx: 0, vy: 0, aim: 0, face: Math.PI / 2, dashT: 0, dashCd: 0, fireCd: 0, moving: false, animT: 0, r: 4, hp: 240, maxHp: 240, iframes: 0, ghostT: 0, dead: 0 };
-    p.shadow = R.sprite(this.shadow, { kind: 2, x: p.x, y: p.y, ax: 6, ay: 3 });
+    p.shadow = R.sprite(SP.shadowBlob(14, 6), { kind: 2, x: p.x, y: p.y, ax: 7, ay: 3 });
+    p.ring = R.sprite(SP.footRing(18, 7), { kind: 1, x: p.x, y: p.y, ax: 9, ay: 3, alpha: 0.55 });
     const f0 = chars.hero.rot.south;
     p.mesh = R.sprite(f0.img, { emi: f0.emi, x: p.x, y: p.y, ax: f0.ax ?? chars.hero.ax, ay: f0.ay ?? chars.hero.ay, rim: 0.45, rimCol: [0.85, 0.7, 1.0] });
     p.light = { x: p.x, y: p.y, r: 60, c: [0.8, 0.7, 1.0], i: 0.3, base: 0.3 };
@@ -47,7 +48,7 @@ export class Game {
     e.shadow = this.R.sprite(shImg, { kind: 2, x, y, ax: shImg.w >> 1, ay: Math.round(shImg.h * 0.6) });
     const f = ch.rot.south;
     e.mesh = this.R.sprite(f.img, { emi: f.emi, x, y, ax: f.ax ?? ch.ax, ay: f.ay ?? ch.ay, rim: kind === 'imp' ? 0.55 : 0.35, rimCol: D.rim });
-    e.light = { x, y: y - 10, r: 34, c: D.glow, i: 0.35, base: 0.35 };
+    e.light = { x, y: y - 10, r: kind === 'carapax' ? 80 : 34, c: D.glow, i: kind === 'carapax' ? 0.9 : 0.35, base: kind === 'carapax' ? 0.9 : 0.35 };
     this.S.lights.push(e.light);
     this.enemies.push(e);
     if (!quiet) { this.P.ring(x, y, 2, 14, 0.4, RGB.violet, 1); this.P.smoke(x, y, 6, [30, 22, 40]); }
@@ -160,7 +161,7 @@ export class Game {
       const m = this.R.sprite(this.boltImg, { kind: 1, x: mx, y: my, ax: 9, ay: 3, rot: a });
       const L = { x: mx, y: my, r: 54, c: [0.7, 0.35, 1.0], i: 0.55, base: 0.55 }; this.S.lights.push(L);
       this.bolts.push({ x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.85, m, L, a });
-      P.flash(mx, my + 12, 3, 0.06, RGB.violet, 12); P.sparks(mx, my + 12, a, 3, RGB.violet, 90, 0.5);
+      P.flash(mx, my + 12, 4, 0.07, RGB.violet, 12); P.star(mx, my + 12, a, 5, RGB.violet); P.sparks(mx, my + 12, a, 4, RGB.violet, 110, 0.45);
       this.pulse(mx, my, 70, [0.75, 0.45, 1.0], 0.5, 14);
       p.vx -= Math.cos(a) * 8; p.vy -= Math.sin(a) * 8; this.addTrauma(0.035);
     }
@@ -216,7 +217,7 @@ export class Game {
     this.R.setImage(p.mesh, f.img, f.emi); this.R.setPivot(p.mesh, f); p.cur = { f, flip };
     const blink = p.iframes > 0 && Math.floor(this.t * 20) % 2 === 0;
     p.mesh.visible = !p.dead && !blink; p.mesh.material.uniforms.flash.value = p.iframes > 0.6 ? 0.45 : 0;
-    this.R.place(p.mesh, p.x, p.y, p.y, flip); this.R.place(p.shadow, p.x, p.y - 1, p.y);
+    this.R.place(p.mesh, p.x, p.y, p.y, flip); this.R.place(p.shadow, p.x, p.y - 1, p.y); this.R.place(p.ring, p.x, p.y - 1, p.y - 30); p.ring.visible = !p.dead;
     p.light.x = p.x; p.light.y = p.y - 12;
     // ---- particles, numbers
     P.motes(this.cam.x, this.cam.y); P.update(dt);
@@ -395,7 +396,7 @@ export class Game {
     this.R.place(e.mesh, e.x, e.y, e.y, flip); this.R.place(e.shadow, e.x, e.y - 1, e.y);
     e.squash = Math.max(0, (e.squash || 0) - dt);
     if (e.squash > 0) { e.mesh.scale.x *= 1.18; e.mesh.scale.y = 0.84; } else e.mesh.scale.y = 1;
-    e.light.x = e.x; e.light.y = e.y - 12;
+    e.light.x = e.x; e.light.y = e.y - (e.kind === 'carapax' ? 30 : 12);
   }
 
   // ------------------------------------------------------------------ overlay (HUD layer)

@@ -75,6 +75,17 @@ export function generateFloor(seed = 1, opts = {}) {
     }
   }
 
+  // ---- cover in the southern half of rooms: broken pillar stubs (2x1 raised blocks) so arenas have lanes
+  for (const r of rooms) {
+    if (r.id === 0 || r.h < 10 || R() < 0.35) continue;
+    const n = r.w > 15 ? 2 : 1;
+    for (let k = 0; k < n; k++) {
+      const px = r.x + 3 + Math.floor(R() * (r.w - 7)), py = r.y + Math.floor(r.h * 0.62) + Math.floor(R() * 2);
+      if (Math.abs(px - r.cx) < 2 && Math.abs(py - r.cy) < 2) continue;
+      set(px, py, WALL); set(px + 1, py, WALL);
+    }
+  }
+
   // ---- clean-up: remove 1-tile wall slivers and floor nubs so walls read as solid masses
   for (let pass = 0; pass < 2; pass++) for (let y = 3; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
     if (get(x, y) !== WALL) continue;

@@ -18,3 +18,4 @@ issues, commit.
 
 ## Critic log
 - Round 7: our dungeon frame beat the Emberville reference in pair 0 (6.5 vs 5.5), winning on environment, props and lighting. Pair 1 was lost to the Spider Matriarch boss shot. That led to the Carapax elite, room-framing camera, wall-top rubble and no-repeat set pieces.
+- Round 8: won pair 1 (6.6 vs 6.1, lighting 8 vs 4). Narrowly lost pair 0 (6.3 vs 7.0) on empty southern floors. That led to southern cover stubs, puddles, grates, loose clusters, a player foot ring, stronger muzzle bursts, Carapax eye light, darker ambient and minimap enemy dots.

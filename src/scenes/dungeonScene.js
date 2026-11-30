@@ -104,6 +104,27 @@ export function setupDungeonScene(R, map, PR = null) {
       else if (k < 0.8) prop(SP.rocks((rand() * 99) | 0), x, y, { big: true, collide: 7 });
       else prop(SP.bones((rand() * 99) | 0), x, y, { noShadow: true });
     }
+    // the southern half: puddles, a drain grate and loose clusters so the arena floor reads as planned
+    {
+      const np = 1 + Math.floor(rand() * 2);
+      for (let i = 0; i < np; i++) {
+        const tx = r.x + 2 + Math.floor(rand() * (r.w - 4)), ty = r.y + Math.floor(r.h * 0.55) + Math.floor(rand() * (r.h * 0.4));
+        if (!clearAround(tx, ty)) continue;
+        meshes.push(R.sprite(SP.puddle((rand() * 999) | 0, 16 + Math.floor(rand() * 14), 7 + Math.floor(rand() * 4)), { kind: 2, x: tx * T + 8, y: ty * T + 8, ax: 11, ay: 4 }));
+      }
+      if (rand() < 0.5) { const tx = r.x + 3 + Math.floor(rand() * (r.w - 6)), ty = r.y + r.h - 3; if (clearAround(tx, ty)) meshes.push(R.sprite(SP.grate(), { kind: 2, x: tx * T + 8, y: ty * T + 8, ax: 7, ay: 4 })); }
+      if (PR) {
+        const free = Object.values(PR).filter((d) => ['rubble', 'crystals', 'candles', 'brokenVat', 'coffin', 'barrels'].includes(d.name));
+        const nc = 1 + Math.floor(rand() * 2);
+        for (let i = 0; i < nc; i++) {
+          const tx = r.x + 2 + Math.floor(rand() * (r.w - 4)), ty = r.y + r.h - 2 - Math.floor(rand() * 2);
+          if (!clearAround(tx, ty, 1) || (Math.abs(tx - r.cx) < 3)) continue;
+          const d = free[Math.floor(rand() * free.length)];
+          prop(d, tx * T + 8, ty * T + 14, { big: d.r > 9, collide: d.r || 0, noShadow: d.name === 'candles' });
+          if (d.light) light(tx * T + 8, ty * T + 2, d.light[3], d.light.slice(0, 3), d.light[4], d.flicker || 0.02);
+        }
+      }
+    }
     // glowing fungus near the room edges
     const nf = 1 + Math.floor(rand() * 3);
     for (let i = 0; i < nf; i++) {
