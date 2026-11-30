@@ -11,7 +11,7 @@ piece together who you are.
 ## The Wanderer (player)
 - A **Dusk-Drifter (Ash-Walker) Lirien**, deliberately ambiguous: face mostly shadowed by a cowl,
   with a pale jaw and two soft teal eyes.
-- **Wing-cloak**: ash-grey folded wings worn as a mantle, with ember-orange inner feathers. The
+- **Feather mantle**: the folded Dusk-Drifter wings are worn as a short ash-grey feather collar and cape. Nothing rises above the hood. The dash briefly flares them open as a VFX burst.
   dash is a wing-burst that sheds feathers.
 - **Anima glow**: a teal sigil on the chest where the vat tap was. Ranged attacks are Anima bolts.
 - Memories return as fragments. Late reveal: the Wanderer was taken from a Dusk-Drifter caravan
