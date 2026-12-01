@@ -56,13 +56,53 @@ export class Particles {
     for (; c < n; c++) this.add({ t: 'mote', x: camX + rnd(0, this.NW), y: camY + rnd(0, this.NH + 20), z: rnd(4, 30), vx: rnd(-4, 4), vy: rnd(-3, 1), life: rnd(3, 7), ph: rnd(0, 6) });
   }
 
+  // ---- shatter: slice a sprite into its own pixel chunks and throw them. Each chunk starts exactly
+  // where it sat in the sprite (z = its height above the base), so the object visibly bursts apart,
+  // tumbles in 90-degree steps, bounces and settles before dithering away.
+  shatter(img, ax, ay, x, y, o = {}) {
+    const { dirX = 0, dirY = 0, power = 1, min = 3, max = 6, flip = false, life = 3, white = 0.06, up = 1 } = o;
+    const W = img.w, H = img.h, d = img.d; let n = 0;
+    const cols = []; for (let px = 0; px < W;) { const s = min + ((Math.random() * (max - min + 1)) | 0); cols.push([px, Math.min(W, px + s)]); px += s; }
+    for (let py = 0; py < H;) {
+      const sh = min + ((Math.random() * (max - min + 1)) | 0), y1 = Math.min(H, py + sh);
+      for (const [x0, x1] of cols) {
+        const cw = x1 - x0, ch = y1 - py, px = new Uint8ClampedArray(cw * ch * 4); let any = 0;
+        for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+          const si = ((py + j) * W + (flip ? W - 1 - (x0 + i) : x0 + i)) * 4, di = (j * cw + i) * 4;
+          if (d[si + 3] > 127) { px[di] = d[si]; px[di + 1] = d[si + 1]; px[di + 2] = d[si + 2]; px[di + 3] = 255; any++; }
+        }
+        if (any < 2) continue;
+        const cx = x0 + cw / 2 - (flip ? W - ax : ax), cz = ay - (py + ch / 2);
+        const ox = cx / Math.max(4, W / 2), sp = rnd(30, 90) * power;
+        const vx = (ox * 0.8 + dirX * 1.1 + rnd(-0.5, 0.5)) * sp, vy = (rnd(-0.6, 0.6) + dirY * 0.9) * sp * 0.7;
+        this.add({ t: 'chunk', px, w: cw, h: ch, x: x + cx, y: y + rnd(-2, 3), z: Math.max(0, cz), vx, vy, vz: rnd(30, 110) * power * up * (0.6 + 0.4 * Math.max(0, cz) / Math.max(8, ay)), g: 420, life: life * rnd(0.75, 1.25), rot: 0, spin: rnd(6, 16) * (Math.random() < 0.5 ? -1 : 1), ra: 0, white, drag: 1.4 });
+        n++;
+      }
+      py = y1;
+    }
+    return n;
+  }
+  // soul wisp: rises out of a kill, hangs a beat, then streaks into `target` and calls onHit
+  soul(x, y, target, ramp, onHit) {
+    this.add({ t: 'soul', x: x + rnd(-4, 4), y, z: rnd(10, 18), vx: rnd(-40, 40), vy: rnd(-20, 10), vz: rnd(40, 80), life: 3, ramp, target, onHit, trail: [] });
+  }
+
   clearTelegraphs() { this.list = this.list.filter((p) => p.t !== 'tele' && p.t !== 'pool'); }
   update(dt) {
     for (const p of this.list) {
       p.age += dt;
+      if (p.t === 'soul') {
+        p.trail.push([p.x, p.y - p.z]); if (p.trail.length > 6) p.trail.shift();
+        if (p.age < 0.35) { p.vz *= Math.exp(-4 * dt); p.z += p.vz * dt; p.vx *= Math.exp(-3 * dt); p.vy *= Math.exp(-3 * dt); }
+        else { const tx = p.target.x - p.x, ty = (p.target.y - 10) - (p.y - p.z), dd = Math.hypot(tx, ty) || 1, a = 900 * Math.min(1, (p.age - 0.35) * 3);
+          p.vx += tx / dd * a * dt; p.vy += ty / dd * a * dt; const k = Math.exp(-2.5 * dt); p.vx *= k; p.vy *= k;
+          if (dd < 7) { p.age = p.life; if (p.onHit) p.onHit(p); } }
+        p.x += p.vx * dt; p.y += p.vy * dt; continue;
+      }
       if (p.drag) { const k = Math.exp(-p.drag * dt); p.vx *= k; p.vy *= k; }
       p.x += (p.vx || 0) * dt; p.y += (p.vy || 0) * dt;
-      if (p.g !== undefined) { p.vz -= p.g * dt; p.z += p.vz * dt; if (p.z < 0) { p.z = 0; p.vz = -p.vz * 0.35; p.vx *= 0.6; p.vy *= 0.6; } }
+      if (p.g !== undefined) { p.vz -= p.g * dt; p.z += p.vz * dt; if (p.z < 0) { p.z = 0; if (p.t === 'chunk' && Math.abs(p.vz) > 25) p.spin *= 0.5; else if (p.t === 'chunk') p.spin = 0; p.vz = -p.vz * 0.35; p.vx *= 0.6; p.vy *= 0.6; } }
+      if (p.t === 'chunk' && p.spin) { p.ra += p.spin * dt; p.rot = ((Math.round(p.ra) % 4) + 4) % 4; }
       if (p.flutter) p.x += Math.sin(p.age * 14 + p.y) * 0.4;
     }
     this.list = this.list.filter((p) => p.age < p.life);
@@ -169,6 +209,19 @@ export class Particles {
           if (x * x + y * y > r * r) continue;
           if (bayer(sx + x, sy + y) < a) M.set(sx + x, sy + y, p.col, 220);
         }
+      } else if (p.t === 'chunk') {
+        if (t > 0.75 && bayer(sx, sy) > (1 - t) * 4) continue;
+        const w = p.w, h = p.h, r = p.rot, wt = p.age < p.white;
+        const bw = r & 1 ? h : w, bh = r & 1 ? w : h, ox = sx - (bw >> 1), oy = sy - bh;
+        if (p.z > 2) for (let i = 0; i < bw; i++) M.set(ox + i, Math.round(p.y - cy), [8, 6, 10], 150);
+        for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+          const k = (j * w + i) * 4; if (!p.px[k + 3]) continue;
+          const X = r === 0 ? i : r === 1 ? h - 1 - j : r === 2 ? w - 1 - i : j, Y = r === 0 ? j : r === 1 ? i : r === 2 ? h - 1 - j : w - 1 - i;
+          if (wt) G.set(ox + X, oy + Y, [255, 240, 225]); else M.set(ox + X, oy + Y, [p.px[k], p.px[k + 1], p.px[k + 2]]);
+        }
+      } else if (p.t === 'soul') {
+        for (let i = 0; i < p.trail.length; i++) { const [tx, ty] = p.trail[i]; G.set(Math.round(tx - cx), Math.round(ty - cy), p.ramp[Math.min(p.ramp.length - 1, 1 + i >> 1)]); }
+        const b = p.ramp[p.ramp.length - 1]; G.set(sx, sy, [255, 255, 255]); G.set(sx + 1, sy, b); G.set(sx - 1, sy, b); G.set(sx, sy + 1, b); G.set(sx, sy - 1, b);
       } else if (p.t === 'gib') {
         const fade = t > 0.8 ? bayer(sx, sy) < (1 - t) * 5 : true; if (!fade) continue;
         M.set(sx, sy, p.col); if (p.size > 1) { M.set(sx + 1, sy, p.col); M.set(sx, sy + 1, p.col.map((v) => v * 0.7)); }

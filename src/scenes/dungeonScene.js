@@ -1,5 +1,6 @@
 // Builds a playable Spire floor: bakes terrain for a generated map and dresses each room
 // with lights and props using deterministic per-room rules.
+import { makeBreakable } from '../game/breakables.js';
 import { bakeGround, bakeWalls, T, WALL_H, FLOOR, WALL, cellAt } from '../art/terrain.js';
 import * as SP from '../art/sprites.js';
 import { mulberry32 } from '../art/rng.js';
@@ -18,17 +19,20 @@ export function setupDungeonScene(R, map, PR = null) {
   const flames = SP.flameFrames(6, 7, 11), bigFlames = SP.flameFrames(6, 11, 15, true);
   const shadow = SP.shadowBlob(12, 5), shadowL = SP.shadowBlob(18, 6);
   const solid = []; // prop colliders [x, y, r]
+  const breakables = [];
   const shadowCache = {};
   const prop = (s, x, y, o = {}) => {
+    let shm = null;
     if (!o.noShadow) {
       // contact shadow sized to the prop's footprint so tall props stay grounded
       const sw = Math.max(10, Math.min(40, Math.round((s.w || (o.big ? 18 : 12)) * 0.95))), key = sw;
       const img = shadowCache[key] || (shadowCache[key] = SP.shadowBlob(sw, Math.max(5, Math.round(sw / 3.2))));
-      meshes.push(R.sprite(img, { kind: 2, x: x + Math.round(sw * 0.06), y, ax: sw >> 1, ay: img.h - 2 }));
+      shm = R.sprite(img, { kind: 2, x: x + Math.round(sw * 0.06), y, ax: sw >> 1, ay: img.h - 2 }); meshes.push(shm);
     }
     const m = R.sprite(s.img, { emi: s.emi, x, y, ax: s.ax, ay: s.ay, flip: !!o.flip }); meshes.push(m);
-    if (o.collide) solid.push([x, y - 2, o.collide]);
-    return m;
+    let col = null; if (o.collide) { col = [x, y - 2, o.collide]; solid.push(col); }
+    const bk = makeBreakable(o.brk || s.name, s, x, y, m, shm, col, o.flip); if (bk) breakables.push(bk);
+    return bk || m;
   };
   const isFloor = (tx, ty) => cellAt(map, tx, ty) === FLOOR;
   const clearAround = (tx, ty, r = 1) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (!isFloor(tx + i, ty + j)) return false; return true; };
@@ -57,10 +61,10 @@ export function setupDungeonScene(R, map, PR = null) {
     if (r.big || rand() < 0.4) for (const dx of [-3, 3]) {
       const tx = r.cx + dx, ty = r.y + 2; if (!clearAround(tx, ty) || (r.doors || []).some(([ex, ey]) => Math.abs(ex - tx) <= 2 && Math.abs(ey - ty) <= 2)) continue;
       const x = tx * T + 8, y = ty * T + 12;
-      prop(br, x, y, { big: true, collide: 5 });
+      const bz = prop(br, x, y, { big: true, collide: 5, brk: 'brazier' });
       const fm = R.sprite(bigFlames[0], { kind: 1, x, y: y - 12, ax: 5, ay: 14, sortY: y + 1 }); meshes.push(fm);
       anim.push({ m: fm, frames: bigFlames, rate: 10, off: tx });
-      light(x, y - 14, 190, [1.0, 0.48, 0.16], 1.7, 0.1);
+      const bl = light(x, y - 14, 190, [1.0, 0.48, 0.16], 1.7, 0.1); if (bz.mesh) { bz.L = bl; bz.extra = [fm]; }
     }
     // themed clutter from the PixelLab prop pack: clusters hugging the north wall and corners
     if (PR) {
@@ -77,8 +81,8 @@ export function setupDungeonScene(R, map, PR = null) {
         if (Math.abs(x / T - r.cx) < 2.5 && Math.abs(y / T - r.cy) < 2.5) return false; // keep centre lane clear
         placed.push([x, y]);
         const big = d.r > 9;
-        prop(d, x, y, { big, collide: d.r || 0, noShadow: d.name === 'candles' });
-        if (d.light) light(x, y - 12, d.light[3], d.light.slice(0, 3), d.light[4], d.flicker || 0.02);
+        const pb = prop(d, x, y, { big, collide: d.r || 0, noShadow: d.name === 'candles' });
+        if (d.light) pb.L = light(x, y - 12, d.light[3], d.light.slice(0, 3), d.light[4], d.flicker || 0.02);
         return true;
       };
       // along the north wall: a run of 2-4 props
@@ -101,7 +105,7 @@ export function setupDungeonScene(R, map, PR = null) {
     } else for (const [cx, cy] of corners.sort(() => rand() - 0.5).slice(0, 2)) {
       if (!isFloor(cx, cy)) continue;
       const x = cx * T + 8, y = cy * T + 12, k = rand();
-      if (k < 0.5) { prop(SP.barrel((rand() * 99) | 0), x - 4, y, { collide: 5 }); prop(SP.barrel((rand() * 99) | 0), x + 7, y + 5, { collide: 5 }); prop(SP.crate((rand() * 99) | 0), x + 2, y + 12, { collide: 6 }); }
+      if (k < 0.5) { prop(SP.barrel((rand() * 99) | 0), x - 4, y, { collide: 5, brk: 'barrel' }); prop(SP.barrel((rand() * 99) | 0), x + 7, y + 5, { collide: 5, brk: 'barrel' }); prop(SP.crate((rand() * 99) | 0), x + 2, y + 12, { collide: 6, brk: 'crate' }); }
       else if (k < 0.8) prop(SP.rocks((rand() * 99) | 0), x, y, { big: true, collide: 7 });
       else prop(SP.bones((rand() * 99) | 0), x, y, { noShadow: true });
     }
@@ -121,8 +125,8 @@ export function setupDungeonScene(R, map, PR = null) {
           const tx = r.x + 2 + Math.floor(rand() * (r.w - 4)), ty = r.y + r.h - 2 - Math.floor(rand() * 2);
           if (!clearAround(tx, ty, 1) || (Math.abs(tx - r.cx) < 3) || (r.doors || []).some(([dx, dy]) => Math.abs(dx - tx) <= 2 && Math.abs(dy - ty) <= 2)) continue;
           const d = free[Math.floor(rand() * free.length)];
-          prop(d, tx * T + 8, ty * T + 14, { big: d.r > 9, collide: d.r || 0, noShadow: d.name === 'candles' });
-          if (d.light) light(tx * T + 8, ty * T + 2, d.light[3], d.light.slice(0, 3), d.light[4], d.flicker || 0.02);
+          const pb = prop(d, tx * T + 8, ty * T + 14, { big: d.r > 9, collide: d.r || 0, noShadow: d.name === 'candles' });
+          if (d.light) pb.L = light(tx * T + 8, ty * T + 2, d.light[3], d.light.slice(0, 3), d.light[4], d.flicker || 0.02);
         }
       }
     }
@@ -140,5 +144,5 @@ export function setupDungeonScene(R, map, PR = null) {
 
   const water = []; for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.cells[y * map.w + x] === 2) water.push([x, y]);
   for (let k = 0; k < water.length; k += 6) { const [x, y] = water[k]; light(x * T + 8, y * T + 8, 40, [0.3, 0.55, 1.0], 0.25, 0.08); }
-  return { water, map, anim, lights, meshes, solid, camX: 0, camY: 0, hud: drawHud };
+  return { water, map, anim, lights, meshes, solid, breakables, camX: 0, camY: 0, hud: drawHud };
 }

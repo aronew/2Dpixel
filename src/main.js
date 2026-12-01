@@ -118,13 +118,13 @@ async function start() {
   }
   function onDeath(retreat) { profile.runs++; toTown(retreat ? { text: 'Home to Vaelora', sub: 'You slip out of the Spire with your spoils', t: 0, col: '#e0b56c' } : { text: 'The Spire Releases You', sub: 'You wake by the well. Vaelora remembers.', t: 0, col: '#c2664a' }); }
   function onDescend() { teardown(); mode = 'dungeon'; floorN = 1; profile.potions = Math.max(profile.potions, game.stats.potionCap || 3); save(); build(); game.banner = { text: 'The Vat Depths', sub: 'Spire Floor 1', t: 0, col: '#3fe0c8' }; }
-  function enterBuilding(id) { teardown(); interiorId = id; save(); build([20 * 16, 19 * 16]); game.player.face = -Math.PI / 2; }
+  function enterBuilding(id) { teardown(); interiorId = id; save(); build(); game.player.face = -Math.PI / 2; }
   function leaveBuilding() { const b = BUILDINGS.find((q) => q.id === interiorId); interiorId = null; teardown(); build([b.cx * 16, (b.by + 2) * 16]); }
   function spawnKeeper() {
     S.npcs = []; const [kx, ky] = S.keeperAt;
     const ch = { forge: smith, apothecary: apoth, tavern: rootling, shrine: null }[interiorId];
     if (ch) { const f = ch.rot.south; const n = { ch, x: kx, y: ky, wander: false, t: 0, face: Math.PI / 2 }; n.shadow = R.sprite(SP_shadow, { kind: 2, x: kx, y: ky, ax: 6, ay: 3 }); n.mesh = R.sprite(f.img, { emi: f.emi, x: kx, y: ky, ax: f.ax, ay: f.ay, rim: 0.3, rimCol: [1, 0.9, 0.7] }); S.npcs.push(n); }
-    if (interiorId === 'tavern') for (let i = 0; i < Math.min(5, 1 + profile.rescued); i++) { const f = rootling.rot.south, x = (10 + Math.random() * 20) * 16, y = (11 + Math.random() * 7) * 16; const n = { ch: rootling, x, y, wander: true, t: Math.random() * 2, face: Math.PI / 2, bounds: [3 * 16, 37 * 16, 8 * 16, 19 * 16] }; n.shadow = R.sprite(SP_shadow, { kind: 2, x, y, ax: 6, ay: 3 }); n.mesh = R.sprite(f.img, { x, y, ax: f.ax, ay: f.ay }); S.npcs.push(n); }
+    if (interiorId === 'tavern') for (let i = 0; i < Math.min(5, 1 + profile.rescued); i++) { const f = rootling.rot.south, x = S.wander[0] + Math.random() * (S.wander[1] - S.wander[0]), y = S.wander[2] + Math.random() * (S.wander[3] - S.wander[2]); const n = { ch: rootling, x, y, wander: true, t: Math.random() * 2, face: Math.PI / 2, bounds: S.wander }; n.shadow = R.sprite(SP_shadow, { kind: 2, x, y, ax: 6, ay: 3 }); n.mesh = R.sprite(f.img, { x, y, ax: f.ax, ay: f.ay }); S.npcs.push(n); }
   }
   function spawnTownNpcs() {
     S.npcs = [];
@@ -137,6 +137,7 @@ async function start() {
     // keepers can be talked to through their building's panel; Rootlings just mill about
   }
   let title = (params.has('sim') || params.has('at') || params.has('scene') || params.has('notitle')) ? null : { sel: 0, hasSave: !!saved, t: 0 };
+  if (params.has('in')) interiorId = params.get('in');
   build(params.has('at') ? params.get('at').split(',').map((v) => Number(v) * 16) : undefined);
   // scripted input for automated screenshots: ?sim=1
   if (params.has('sim')) { input.mouse.x = 470; input.mouse.y = 215; input.mouse.down = true; }

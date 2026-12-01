@@ -1,5 +1,6 @@
 // Core twin-stick game: player, aim, Anima bolts, wing-dash, enemies with attacks,
 // and the "juice" layer: hit-stop, trauma shake, particles, damage numbers, light pulses.
+import { hitBreakables, updateBreakables } from './breakables.js';
 import { T, WALL, cellAt } from '../art/terrain.js';
 import * as SP from '../art/sprites.js';
 import { RGB } from '../art/palette.js';
@@ -49,7 +50,7 @@ export class Game {
     // persistent run profile (survives floor changes)
     this.profile = opts.profile || { gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null };
     this.profile.level ??= 1; this.profile.xp ??= 0; this.profile.perks ??= [];
-    this.cds = { nova: 0, lance: 0, orb: 0 }; this.settings = opts.settings || {}; this.anima = 100; this.maxAnima = 100; this.pause = null; this.flasks = []; this.pools = []; this.orbTeal = SP.orb(RGB.teal, 3.5); this.boss = null; this.beams = []; this.orbs = []; this.perkChoice = null;
+    this.breakables = scene.breakables || []; this.cds = { nova: 0, lance: 0, orb: 0 }; this.settings = opts.settings || {}; this.anima = 100; this.maxAnima = 100; this.pause = null; this.flasks = []; this.pools = []; this.orbTeal = SP.orb(RGB.teal, 3.5); this.boss = null; this.beams = []; this.orbs = []; this.perkChoice = null;
     this.icons = opts.icons || []; this.iconCanvases = opts.iconCanvases || [];
     this.loot = []; this.toasts = []; this.paused = false;
     this.coinImg = SP.coin(); this.orbHp = SP.orb(RGB.rust, 2.5); this.shardImg = SP.orb(RGB.violet, 2.5);
@@ -97,6 +98,7 @@ export class Game {
     P.sparks(p.x, p.y, 0, 40, RGB.ember, 220, Math.PI); P.embers(p.x, p.y, 20);
     this.pulse(p.x, p.y - 8, 220, [1, 0.55, 0.2], 2.2, 5); this.stop(0.05); this.addTrauma(0.35);
     for (const e of this.enemies) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy * 1.3); if (!e.dead && d < R0) { const crit = Math.random() < this.stats.crit; this.hurtEnemy(e, Math.round(base * (crit ? 1 + this.stats.critDmg : 1)), dx / (d || 1), dy / (d || 1), crit); e.vx += dx / (d || 1) * 160; e.vy += dy / (d || 1) * 160; if (Math.random() < 0.5) e.burn = 2; } }
+    hitBreakables(this, (b) => Math.hypot(b.x - p.x, (b.y - p.y) * 1.3) < R0 + b.r, 0, -1, 3);
   }
   castLance() {
     const p = this.player, P = this.P, a = p.aim, len = 220, x0 = p.x + Math.cos(a) * 10, y0 = p.y - 12 + Math.sin(a) * 7;
@@ -109,6 +111,7 @@ export class Game {
       const ex = e.x - x0, ey = (e.y - 12) - y0, along = ex * Math.cos(a) + ey * Math.sin(a), perp = Math.abs(-ex * Math.sin(a) + ey * Math.cos(a));
       if (!e.dead && along > 0 && along < L && perp < e.r + 6) { const crit = Math.random() < this.stats.crit; this.hurtEnemy(e, Math.round(base * (crit ? 1 + this.stats.critDmg : 1)), Math.cos(a), Math.sin(a), crit); P.star(e.x, e.y - 10, a, 8, RGB.teal); }
     }
+    hitBreakables(this, (b) => { const ex = b.x - x0, ey = (b.y - 12) - y0, al = ex * Math.cos(a) + ey * Math.sin(a); return al > 0 && al < L && Math.abs(-ex * Math.sin(a) + ey * Math.cos(a)) < b.r + 8; }, Math.cos(a), Math.sin(a), 3);
     P.flash(x0, y0 + 12, 6, 0.1, RGB.teal, 12); this.pulse(x0 + Math.cos(a) * L / 2, y0 + Math.sin(a) * L / 2, 160, [0.3, 1, 0.9], 1.8, 6);
     this.addTrauma(0.25); p.vx -= Math.cos(a) * 60; p.vy -= Math.sin(a) * 60;
   }
@@ -335,9 +338,23 @@ export class Game {
     this.P.flash(cx, cy, big ? 9 : 6, 0.12, RGB.ember);
     this.P.smoke(cx, cy, big ? 14 : 8);
     this.P.embers(cx, cy, 10);
+    // the body itself bursts: its current frame shatters into chunks flung along the killing blow
+    const f = e.curF;
+    if (f && f.img) {
+      const kd = Math.hypot(dx, dy) || 1;
+      this.P.shatter(f.img, f.ax ?? e.ch?.ax ?? (f.img.w >> 1), f.ay ?? e.ch?.ay ?? f.img.h, cx, cy, { dirX: dx / kd * 1.4, dirY: dy / kd * 1.4, power: big ? 1.25 : 1.05, min: 3, max: big ? 6 : 5, flip: !!e.curFlip, life: 2.4, white: 0.07, up: 1.2 });
+    }
+    // directional ichor spray along the blow, plus a trail of splats
+    const ka = Math.atan2(dy || 0.001, dx || 0.001);
+    for (let i = 0; i < (big ? 34 : 20); i++) { const a = ka + (Math.random() - 0.5) * 0.9, s = 60 + Math.random() * (big ? 200 : 150); this.P.add({ t: 'gib', x: cx, y: cy, z: 8 + Math.random() * 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, vz: 20 + Math.random() * 60, g: 360, life: 1.4 + Math.random(), col: e.D.gib[(Math.random() * e.D.gib.length) | 0], size: Math.random() < 0.4 ? 2 : 1, drag: 1.6 }); }
+    for (let i = 1; i <= (big ? 3 : 2); i++) { const sx = cx + Math.cos(ka) * i * 11 + (Math.random() - 0.5) * 6, sy = cy + Math.sin(ka) * i * 8; const sd = this.R.sprite(SP.splat(e.D.splat, (Math.random() * 999) | 0, 10 - i * 2, 5 - i), { kind: 2, x: sx, y: sy, ax: 5 - i, ay: 3 }); this.decals.push(sd); }
+    // anima souls rise from the kill and streak into the hero, refilling Anima
+    const souls = e.kind === 'alchemist' ? 14 : big ? 4 : 2;
+    for (let i = 0; i < souls; i++) this.P.soul(cx, cy, this.player, RGB.violet, () => { this.anima = Math.min(this.maxAnima, this.anima + 2); this.P.flash(this.player.x, this.player.y - 10, 3, 0.08, RGB.violet); this.P.sparks(this.player.x, this.player.y - 10, -Math.PI / 2, 3, RGB.violet, 60, 1.2); });
+    this.P.shock(cx, cy, 1, big ? 46 : 30, 0.22, [[40, 10, 10], [120, 30, 20], [255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 255, 255]], 6, big ? 3 : 2);
     this.pulse(cx, cy - 8, big ? 150 : 110, [1.0, 0.55, 0.25], 1.6, 5);
     const d = this.R.sprite(SP.splat(e.D.splat, (Math.random() * 999) | 0, big ? 24 : 18, big ? 11 : 9), { kind: 2, x: cx, y: cy + 2, ax: big ? 12 : 9, ay: big ? 6 : 5 });
-    this.decals.push(d); if (this.decals.length > 40) this.remove(this.decals.shift());
+    this.decals.push(d); while (this.decals.length > 48) this.remove(this.decals.shift());
   }
   hurtPlayer(dmg, dx, dy) {
     const p = this.player; if (p.iframes > 0 || p.dashT > 0 || p.dead) return;
@@ -426,7 +443,7 @@ export class Game {
     }
     // ---- melee: wide crescent slash, 3-hit combo (third swing is a heavy cleave)
     p.meleeCd = (p.meleeCd || 0) - dt;
-    if (!p.dead && this.mode !== 'town' && inp.melee() && p.meleeCd <= 0) {
+    if (!p.dead && inp.melee() && p.meleeCd <= 0) {
       p.combo = (p.comboT > 0 ? (p.combo || 0) + 1 : 0) % 3; p.comboT = 0.7; p.meleeCd = p.combo === 2 ? 0.42 : 0.26;
       const heavy = p.combo === 2, a = p.aim, dir = p.combo === 1 ? -1 : 1, reach = heavy ? 46 : 38, arc = heavy ? 3.4 : 2.6;
       const cx0 = p.x, cy0 = p.y - 10;
@@ -449,6 +466,7 @@ export class Game {
           hits++;
         }
       }
+      hits += hitBreakables(this, (b) => { const dx = b.x - p.x, dy = (b.y - 8) - cy0, dd = Math.hypot(dx, dy * 1.2); let da = Math.atan2(dy, dx) - a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2; return dd < reach + b.r + 4 && Math.abs(da) < arc / 2 + 0.3; }, Math.cos(a), Math.sin(a), heavy ? 2 : 1);
       if (hits) { this.stop(heavy ? 0.085 : 0.045); this.addTrauma(heavy ? 0.3 : 0.12); this.pulse(p.x + Math.cos(a) * 24, p.y - 10, heavy ? 170 : 110, heavy ? [1, 0.6, 0.3] : [0.8, 0.5, 1], heavy ? 1.8 : 1.1, 10); }
       if (heavy) P.shock(p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 14, 4, 40, 0.3, RGB.ember, 2, 3);
     }
@@ -467,6 +485,7 @@ export class Game {
           b.hitSet.add(e); if (b.pierce > 0) { b.pierce--; } else { hit = true; } break;
         }
       }
+      if (b.life > 0 && hitBreakables(this, (q) => Math.abs(b.x - q.x) < q.r + 3 && b.y + 12 > q.y - q.h * 0.75 && b.y + 12 < q.y + 3, Math.cos(b.a), Math.sin(b.a), 1)) { b.life = 0; P.star(b.x, b.y + 12, b.a + Math.PI, 6, RGB.violet); }
       P.add({ t: 'spark', x: b.x - b.vx * 0.012, y: b.y + 12 - b.vy * 0.012, z: 12, vx: b.vx * 0.05 + rnd(-8, 8), vy: b.vy * 0.05 + rnd(-8, 8), life: rnd(0.1, 0.2), ramp: RGB.violet, drag: 6 });
       b.life -= dt; if (hit) b.life = 0;
       b.L.x = b.x; b.L.y = b.y; this.R.place(b.m, b.x, b.y, b.y + 12, false, b.a);
@@ -518,6 +537,7 @@ export class Game {
     // ---- particles, numbers
     P.motes(this.cam.x, this.cam.y);
     if (this.S.water && this.S.water.length && Math.random() < dt * 25) { const [wx, wy] = this.S.water[(Math.random() * this.S.water.length) | 0]; P.add({ t: 'spark', x: wx * T + rnd(2, 14), y: wy * T + rnd(6, 14), z: 0, vx: rnd(-4, 4), vy: 0, life: rnd(0.4, 0.9), ramp: [[20, 40, 80], [40, 80, 140], [80, 140, 210], [140, 200, 245], [200, 235, 255], [255, 255, 255]], drag: 1 }); }
+    updateBreakables(this, dt);
     P.update(dt);
     for (const n of this.nums) n.t += rawDt;
     this.nums = this.nums.filter((n) => n.t < 0.8);
