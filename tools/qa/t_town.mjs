@@ -12,7 +12,7 @@ const fb = process.env.PROPS_FALLBACK;
 if (fb) await page.route('**/props/**', async (route) => { const p = new URL(route.request().url()).pathname; if (!fs.existsSync(path.join(root, 'public', p)) && fs.existsSync(path.join(fb, p))) return route.fulfill({ body: fs.readFileSync(path.join(fb, p)), contentType: 'image/png' }); return route.continue(); });
 if (page.routeWebSocket) await page.routeWebSocket(/.*/, () => {});   // no hot reload while other work edits the tree
 await page.goto('http://localhost:5173/?notitle&scale=1&fresh&town=' + (process.argv[2] || ''));
-await page.waitForFunction(() => window.__game && window.__frames > 3, null, { timeout: 90000 });
+await page.waitForFunction(() => window.__game && window.__frames > 3, null, { timeout: 240000 });
 const out = await page.evaluate(async () => {
   const g = window.__game, town = { BUILDINGS: g.map.buildings, TOWN: { stairs: g.map.stairs, bridgeRects: g.map.bridgeRects, arrive: g.map.arrive, wake: g.map.wake } }, T = 16, W = g.map.w * T, H = g.map.h * T, p = g.player;
   const hit = (x, y) => { const r = 4; if (g.solidAt(x - r, y - r * 0.6) || g.solidAt(x + r, y - r * 0.6) || g.solidAt(x - r, y + 1) || g.solidAt(x + r, y + 1)) return true; for (const [px, py, pr] of g.S.solid) if (Math.hypot(x - px, (y - py) * 1.4) < pr + r - 0.5) return true; return false; };

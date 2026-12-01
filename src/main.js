@@ -78,7 +78,7 @@ async function start() {
   const de = (o) => { if (!o) return null; const base = BASES.find((b) => b.name === o.b); return base ? { ...o, base, id: Math.random() } : null; };
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { saved = null; }
   if (params.has('fresh')) saved = null;
-  const fresh = () => ({ gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null, town: {}, rescued: 0, level: 1, xp: 0, perks: [], runs: 0 });
+  const fresh = () => ({ gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null, town: {}, rescued: 0, level: 1, xp: 0, perks: [], runs: 0, memories: [] });
   const profile = fresh();
   // a save is only trusted field by field: anything missing or malformed falls back to the default
   const num = (v, d, lo = 0, hi = 1e9) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
@@ -88,6 +88,7 @@ async function start() {
       const d = fresh();
       for (const k of ['gold', 'shards', 'rescued', 'xp', 'runs']) profile[k] = Math.floor(num(saved[k], d[k]));
       profile.potions = Math.floor(num(saved.potions, 3, 0, 9)); profile.level = Math.floor(num(saved.level, 1, 1, 999));
+      profile.memories = Array.isArray(saved.memories) ? saved.memories.filter((q) => Number.isInteger(q) && q >= 0 && q < 64).slice(0, 64) : [];
       profile.perks = Array.isArray(saved.perks) ? saved.perks.filter((q) => typeof q === 'string').slice(0, 999) : [];
       if (saved.town && typeof saved.town === 'object') for (const b of BUILDINGS) profile.town[b.id] = Math.floor(num(saved.town[b.id], 0, 0, 3));
       profile.inv = (Array.isArray(saved.inv) ? saved.inv : []).map(okItem).filter(Boolean).slice(0, 32);
@@ -252,6 +253,7 @@ async function start() {
     HUD_STATE.hp = game.player.hp / game.player.maxHp; glc.style.filter = (game.pause || game.paused || game.perkChoice) ? 'blur(2px) brightness(0.7) saturate(0.8)' : ''; HUD_STATE.ghost = Math.max(HUD_STATE.hp, (HUD_STATE.ghost ?? 1) - dt * 0.4); HUD_STATE.hpText = `${Math.ceil(game.player.hp)}/${game.player.maxHp}`;
     HUD_STATE.portrait = chars.hero.rot.south.img; HUD_STATE.map = game.map.rooms ? game.map : null; HUD_STATE.px = game.player.x; HUD_STATE.py = game.player.y; HUD_STATE.enemies = game.enemies; HUD_STATE.boss = game.boss && game.boss.spawnT <= 0 ? { name: 'The Alchemist', hp: Math.max(0, game.boss.hp / game.boss.maxHp), ghost: (HUD_STATE.bossGhost = Math.max(game.boss.hp / game.boss.maxHp, (HUD_STATE.bossGhost ?? 1) - dt * 0.25)) } : null; HUD_STATE.potions = profile.potions; HUD_STATE.gold = profile.gold; HUD_STATE.shards = profile.shards; HUD_STATE.iconCanvases = iconCanvases;
     HUD_STATE.en = game.anima / game.maxAnima; HUD_STATE.enText = `${Math.floor(game.anima)} / ${game.maxAnima}`; HUD_STATE.cds = [Math.max(0, game.player.dashCd) / 0.6, game.cds.nova / 6, game.cds.lance / 5, game.cds.orb / 8]; HUD_STATE.level = profile.level; HUD_STATE.xp = profile.xp / (40 * Math.pow(1.35, profile.level - 1));
+    HUD_STATE.objective = game.objectiveHud ? game.objectiveHud() : null;
     HUD_STATE.sub = game.mode === 'town' ? `Rootlings saved ${profile.rescued}` : game.mode === 'arena' ? `Wave ${game.wave + 1}  Kills ${game.kills}` : `Spire Floor ${game.floor}  Kills ${game.kills}`;
     if (title && !game.pause) { glc.style.filter = 'brightness(0.85) saturate(0.9)'; title.hover = drawTitle(hctx, NW, NH, title, input.mouse, title.t); }
     else if (title) { drawTitle(hctx, NW, NH, title, { x: -1, y: -1 }, title.t); game.drawOverlay(hctx); }
