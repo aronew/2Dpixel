@@ -1,6 +1,6 @@
 import { generateFloor } from '../../src/world/dungeon.js';
-const N = 3000; const T = 16;
-const stat = { fewCaptives: 0, captiveUnreachable: 0, noMemory: 0, memoryUnreachable: 0, noWokeVat: 0, roomsTotal: 0, ms: 0, portalInWall: 0, portalUnreachable: 0, exitUnreachable: 0, roomUnreachable: 0, arenaLeak: 0, treasureUnreach: 0, startInWall: 0, noArena: 0, bossSpawnSolid: 0, fewRooms: 0, exitIsCavern: 0, exitNoDoors: 0, arenaNoDoors:0 };
+const N = Number(process.argv[2]) || 3000; const T = 16;
+const stat = { noKey: 0, keyBehindOwnDoor: 0, noLocks: 0, spikesAvg: 0, arrowsAvg: 0, sectionsMissing: 0, fewCaptives: 0, captiveUnreachable: 0, noMemory: 0, memoryUnreachable: 0, noWokeVat: 0, roomsTotal: 0, ms: 0, portalInWall: 0, portalUnreachable: 0, exitUnreachable: 0, roomUnreachable: 0, arenaLeak: 0, treasureUnreach: 0, startInWall: 0, noArena: 0, bossSpawnSolid: 0, fewRooms: 0, exitIsCavern: 0, exitNoDoors: 0, arenaNoDoors:0 };
 const ex = {};
 const note = (k, s) => { stat[k]++; (ex[k] ||= []).length < 6 && ex[k].push(s); };
 for (let seed = 1; seed <= N; seed++) {
@@ -40,8 +40,13 @@ for (let seed = 1; seed <= N; seed++) {
   for (const cp of m.captives || []) if (!seen[(cp.ty + 1) * W + cp.tx] || !walk(cp.tx, cp.ty)) note('captiveUnreachable', seed);
   if (!m.memory) note('noMemory', seed); else if (!seen[m.memory.ty * W + m.memory.tx]) note('memoryUnreachable', seed);
   if (!m.wokeAt) note('noWokeVat', seed);
+  // lock and key: the key must be reachable from the start with every locked doorway treated as a wall
+  if (!(m.locks || []).length) note('noLocks', seed);
+  if (!m.key) note('noKey', seed); else { const lk = new Set(m.locks.map(([x, y]) => y * W + x)); const s2 = bfs(st.cx, st.cy, lk); if (!s2[m.key.ty * W + m.key.tx]) note('keyBehindOwnDoor', seed); }
+  stat.spikesAvg += (m.spikes || []).length; stat.arrowsAvg += (m.arrows || []).length;
+  if (new Set(m.rooms.map((r) => r.section)).size < 5) note('sectionsMissing', seed);
   // boss spawn point
   if (solidPx((e.cx + 0.5) * T, (e.y + 3.5) * T)) note('bossSpawnSolid', seed);
 }
-stat.roomsAvg = +(stat.roomsTotal / N).toFixed(1); stat.msAvg = +(stat.ms / N).toFixed(1); delete stat.roomsTotal; delete stat.ms;
+stat.spikesAvg = Math.round(stat.spikesAvg / N); stat.arrowsAvg = Math.round(stat.arrowsAvg / N); stat.roomsAvg = +(stat.roomsTotal / N).toFixed(1); stat.msAvg = +(stat.ms / N).toFixed(1); delete stat.roomsTotal; delete stat.ms;
 console.log(N, 'seeds'); console.log(stat); console.log(ex);

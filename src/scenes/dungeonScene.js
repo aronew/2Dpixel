@@ -56,6 +56,26 @@ export function stairSprite(open) {
   return (stairSprite[key] = { img, emi });
 }
 
+// floor spikes: [retracted holes, tips showing with a glint, fully risen]
+export function spikeFrames() {
+  if (spikeFrames.c) return spikeFrames.c;
+  const mk = (h) => { const H = 16 + Math.max(0, h - 4), img = new Img(16, H), oy = H - 16;
+    for (const [hx, hy] of [[3, 3], [11, 3], [7, 8], [3, 12], [11, 12]]) {
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 2; i++) img.set(hx + i, oy + hy + j, (i === -1 || i === 2 || j === -1) ? [58, 64, 82] : [8, 6, 12]);
+      for (let k = 0; k < h; k++) { const y = oy + hy - k, tip = k >= h - 2; img.set(hx, y, tip ? [236, 244, 250] : [150, 160, 178]); if (!tip) img.set(hx + 1, y, [84, 92, 112]); else if (k === h - 2) img.set(hx + 1, y, [150, 160, 178]); }
+    }
+    return { img, ax: 8, ay: H - 8 }; };
+  return (spikeFrames.c = [mk(0), mk(3), mk(11)]);
+}
+export function arrowSprites() {
+  if (arrowSprites.c) return arrowSprites.c;
+  const slot = new Img(8, 7); for (let y = 0; y < 7; y++) for (let x = 0; x < 8; x++) slot.set(x, y, x === 0 || y === 0 || x === 7 || y === 6 ? [96, 104, 124] : x === 1 || y === 1 ? [40, 44, 58] : [6, 5, 10]);
+  const arrow = new Img(3, 10), emi = new Img(3, 10); for (let y = 0; y < 10; y++) { arrow.set(1, y, y > 6 ? [226, 232, 240] : [150, 110, 70]); if (y > 6) emi.set(1, y, [200, 210, 230], 200); } arrow.set(0, 7, [200, 208, 220]); arrow.set(2, 7, [200, 208, 220]); arrow.set(0, 0, [190, 60, 50]); arrow.set(2, 0, [190, 60, 50]); arrow.set(0, 1, [190, 60, 50]); arrow.set(2, 1, [190, 60, 50]);
+  const key = new Img(7, 13), kemi = new Img(7, 13); const KR = ['.ooooo.', 'oYYYYYo', 'oYo.oYo', 'oYo.oYo', 'oYYYYYo', '.ooYoo.', '..oYo..', '..oYo..', '..oYoo.', '..oYYYo', '..oYoo.', '..oYYo.', '..ooo..'];
+  KR.forEach((r, y) => [...r].forEach((k, x) => { if (k === 'o') key.set(x, y, [60, 36, 14]); if (k === 'Y') { key.set(x, y, [248, 214, 120]); kemi.set(x, y, [230, 180, 80], 220); } }));
+  return (arrowSprites.c = { slot, arrow: { img: arrow, emi }, key: { img: key, emi: kemi } });
+}
+
 export function setupDungeonScene(R, map, PR = null) {
   const rand = mulberry32(map.seed * 7 + 3);
   const ri = (n) => Math.floor(rand() * n), pickOf = (a) => a[ri(a.length)];
@@ -217,6 +237,11 @@ export function setupDungeonScene(R, map, PR = null) {
       const cols = r.isExit ? [r.x + 3.5, r.x + r.w - 3.5] : [r.cx - 4.5, r.cx + 5.5];
       for (const cxT of cols) for (let ty = r.y + 4; ty < r.y + r.h - 2; ty += 2) put('pew', cxT * T, ty * T + 8);
       for (const i of [0, 1, 2, 3]) { const [x, y] = corner(i); cluster(x, y + (i < 2 ? 18 : 0), ['skullCandle', 'candles', 'bonePile', 'urn', 'bookPile'], 2); }
+    } else if (K === 'pens') {
+      // the holding pens: cages, hooks and chains, sacks of whatever they feed them
+      wallRun(['cage', 'hookRack', 'smallCage', 'barrelStack', 'cage', 'hangCage', 'crateStack', 'sacks'], 6, 0.9);
+      for (const fx of [0.27, 0.73]) { const x = (r.x + r.w * fx) * T, y = (r.y + r.h * 0.6) * T; if (put(rand() < 0.5 ? 'cage' : 'slab', x, y)) cluster(x + 24, y + 6, ['chainPile', 'bucket', 'bonePile', 'sack', 'skullCandle'], 3); }
+      for (const i of [0, 1, 2, 3]) { const [x, y] = corner(i); cluster(x, y + (i < 2 ? 20 : 0), ['smallCage', 'sack', 'chainPile', 'bucket', 'crate', 'bonePile', 'hangCage'], 3); }
     } else if (K === 'store') {
       wallRun(['barrelStack', 'crateStack', 'crates2', 'sacks', 'jarShelfS', 'webCrate', 'barrel', 'urn', 'crate', 'firewood'], 2);
       for (const i of [0, 1, 2, 3]) { const [x, y] = corner(i); cluster(x, y + (i < 2 ? 20 : 0), ['crates2', 'barrel', 'sack', 'crate', 'sacks', 'wheelbarrow', 'webCrate', 'coalPile'], 4); }
@@ -244,13 +269,17 @@ export function setupDungeonScene(R, map, PR = null) {
     const nP = 1 + ri(3);
     for (let i = 0; i < nP; i++) { const tx = r.x + 2 + ri(Math.max(1, r.w - 4)), ty = r.y + 3 + ri(Math.max(1, r.h - 5)); if (isFloor(tx, ty) && isFloor(tx + 1, ty) && isFloor(tx - 1, ty)) decal(K === 'vathall' || K === 'lab' || K === 'pump' ? spill(ri(999), 14 + ri(14), 6 + ri(4)) : SP.puddle(ri(999), 16 + ri(14), 7 + ri(4)), tx * T + 8, ty * T + 8); }
     if (rand() < 0.7) { const tx = r.x + 3 + ri(Math.max(1, r.w - 6)), ty = r.y + r.h - 3; if (isFloor(tx, ty) && isFloor(tx, ty + 1)) decal(SP.grate(), tx * T + 8, ty * T + 8); }
-    const loose = { vathall: ['shards', 'debris', 'bucket', 'chainPile'], lab: ['bookPile', 'shards', 'stool', 'debris'], chapel: ['bonePile', 'candles', 'debris'], store: ['sack', 'crate', 'debris', 'barrel'], pump: ['rubble', 'debris', 'chainPile', 'bucket'], memory: ['bookPile', 'candles'] }[K] || ['debris'];
+    const loose = { pens: ['chainPile', 'bonePile', 'debris', 'sack'], vathall: ['shards', 'debris', 'bucket', 'chainPile'], lab: ['bookPile', 'shards', 'stool', 'debris'], chapel: ['bonePile', 'candles', 'debris'], store: ['sack', 'crate', 'debris', 'barrel'], pump: ['rubble', 'debris', 'chainPile', 'bucket'], memory: ['bookPile', 'candles'] }[K] || ['debris'];
     for (let i = 0; i < 2 + ri(3); i++) { const x = (r.x + 1.5 + rand() * (r.w - 3)) * T, y = (rand() < 0.6 ? r.y + r.h - 1.4 - rand() * 1.5 : r.y + 2 + rand() * (r.h - 3)) * T; put(pickOf(loose), x, y); }
   }
 
+  // hazards: spike tiles (animated by the game) and arrow slots on the wall faces
+  const SF = spikeFrames(), AS = arrowSprites(), spikes = [], arrows = [];
+  for (const sp of map.spikes || []) { const x = sp.tx * T + 8, y = sp.ty * T + 8; const m = R.sprite(SF[0].img, { x, y, ax: SF[0].ax, ay: SF[0].ay, sortY: 2 }); meshes.push(m); spikes.push({ ...sp, x, y, mesh: m, st: 0 }); }
+  for (const a of map.arrows || []) { const x = a.tx * T + 8, y = a.ty * T - 9; meshes.push(R.sprite(AS.slot, { x, y, ax: 4, ay: 3, sortY: a.ty * T + 1 })); arrows.push({ ...a, x, y0: a.ty * T + 2, t: a.ph * 2.6 }); }
   let stair = null;
   if (map.stairAt) { const x = map.stairAt[0] * T + 8, y = map.stairAt[1] * T + 8, im = stairSprite(false); const m = R.sprite(im.img, { emi: im.emi, x, y, ax: 15, ay: 11, sortY: 2 }); meshes.push(m); stair = { x, y, mesh: m }; light(x, y - 6, 70, [0.7, 0.4, 1.0], 0.5, 0.1); }
   const water = []; for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.cells[y * map.w + x] === 2) water.push([x, y]);
   for (let k = 0; k < water.length; k += 6) { const [x, y] = water[k]; light(x * T + 8, y * T + 8, 40, [0.3, 0.9, 0.8], 0.25, 0.08); }
-  return { water, map, anim, lights, meshes, solid, breakables, interact, captives, stair, camX: 0, camY: 0, hud: drawHud };
+  return { water, map, anim, lights, meshes, solid, breakables, interact, captives, stair, spikes, arrows, camX: 0, camY: 0, hud: drawHud };
 }

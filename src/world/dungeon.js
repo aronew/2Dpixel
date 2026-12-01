@@ -7,7 +7,7 @@ import { mulberry32 } from '../art/rng.js';
 export function generateFloor(seed = 1, opts = {}) {
   const R = mulberry32(seed);
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
-  const W = opts.w || 172, H = opts.h || 124;
+  const W = opts.w || 208, H = opts.h || 150;
   const cells = new Uint8Array(W * H).fill(WALL);
   const set = (x, y, v) => { if (x > 1 && y > 2 && x < W - 2 && y < H - 2) cells[y * W + x] = v; };
   const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? WALL : cells[y * W + x]);
@@ -15,11 +15,11 @@ export function generateFloor(seed = 1, opts = {}) {
   // ---- rooms (rejection sampling with margins)
   const rooms = [];
   const want = opts.rooms || 19;
-  for (let tries = 0; tries < 900 && rooms.length < want; tries++) {
+  for (let tries = 0; tries < 1400 && rooms.length < want; tries++) {
     const cavern = rooms.length === 1 && tries < 400; // every floor gets one huge open cavern
     const big = cavern || (rooms.length === 0 ? false : R() < 0.35);
     const first = rooms.length === 0; // the vat hall the hero wakes in: wide enough for a row of vats
-    const w = cavern ? ri(36, 44) : big ? ri(22, 30) : first ? ri(19, 23) : ri(14, 20), h = cavern ? ri(26, 32) : big ? ri(15, 20) : first ? ri(13, 15) : ri(11, 15);
+    const w = cavern ? ri(42, 50) : big ? ri(27, 35) : first ? ri(22, 26) : ri(18, 24), h = cavern ? ri(28, 34) : big ? ri(18, 23) : first ? ri(15, 17) : ri(13, 18);
     const x = ri(3, W - w - 4), y = ri(4, H - h - 4);
     if (rooms.some((r) => x < r.x + r.w + 3 && x + w + 3 > r.x && y < r.y + r.h + 4 && y + h + 4 > r.y)) continue;
     rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), big, cavern, id: rooms.length });
@@ -48,7 +48,7 @@ export function generateFloor(seed = 1, opts = {}) {
     while (x !== x1) { stamp(); x += dx; } while (y !== y1) { stamp(); y += dy; } stamp();
   };
   for (const [a, b] of edges) {
-    const A = rooms[a], B = rooms[b], wid = R() < 0.5 ? 3 : 4;
+    const A = rooms[a], B = rooms[b], wid = R() < 0.5 ? 4 : 5;
     if (R() < 0.5) { carve(A.cx, A.cy, B.cx, A.cy, wid); carve(B.cx, A.cy, B.cx, B.cy, wid); }
     else { carve(A.cx, A.cy, A.cx, B.cy, wid); carve(A.cx, B.cy, B.cx, B.cy, wid); }
   }
@@ -187,9 +187,18 @@ export function generateFloor(seed = 1, opts = {}) {
   // every floor keeps one quiet room for the memory shard
   let memoryRoom = rooms.find((r) => r.role === 'quiet');
   if (!memoryRoom) { memoryRoom = rooms.filter((r) => r.role === 'roam' && !r.cavern && !r.big).sort((a, b) => a.w * a.h - b.w * b.h)[0] || rooms.find((r) => r.role === 'roam'); if (memoryRoom) memoryRoom.role = 'quiet'; }
+  // ---- the floor's story: named sections in a fixed order, laid out by distance from the start.
+  // The beats are always the same; which rooms carry them, and the route between, is the procedural part.
+  const SECTIONS = [['waking', 'The Waking Vats', 'vathall'], ['pens', 'The Holding Pens', 'store'], ['labs', 'The Laboratories', 'lab'], ['chapel', 'The Choir Chapel', 'chapel'], ['pump', 'The Pump Works', 'pump'], ['gate', "The Warden's Gate", 'chapel']];
+  const ranked = rooms.filter((r) => r !== start && r !== exit).sort((a, b) => a.depth - b.depth);
+  ranked.forEach((r, i) => { r.sec = i < 2 ? 0 : 1 + Math.min(3, Math.floor((i - 2) / Math.max(1, (ranked.length - 2) / 4))); });
+  start.sec = 0; exit.sec = 5;
   for (const r of rooms) {
-    r.kind = r === start ? 'vathall' : r === exit ? 'chapel' : r === memoryRoom ? 'memory' : r.role === 'treasure' ? 'store' : (r.cavern || hasWater(r)) ? 'pump' : r.role === 'arena' ? (R() < 0.6 ? 'vathall' : 'lab') : ['lab', 'lab', 'vathall', 'store', 'chapel'][Math.floor(R() * 5)];
+    const [id, name, kind] = SECTIONS[r.sec]; r.section = id; r.sectionName = name;
+    r.kind = r === memoryRoom ? 'memory' : r.role === 'treasure' ? 'store' : (r.cavern || hasWater(r)) && r !== start && r !== exit ? 'pump' : kind === 'store' && r.role !== 'treasure' ? 'pens' : kind;
   }
+  // lockdown set pieces belong to the Chapel where one exists
+  { const chap = rooms.filter((r) => r.section === 'chapel' && r.role === 'roam' && !r.cavern).sort((a, b) => b.w * b.h - a.w * a.h)[0]; if (chap && !rooms.some((r) => r.role === 'arena' && r.section === 'chapel')) { chap.role = 'arena'; chap.cleared = false; } }
   // ---- reachable ground (after every edit above), used to place objectives where the hero can stand
   const reach = new Uint8Array(W * H); { const q = [start.cy * W + start.cx]; reach[q[0]] = 1; for (let h = 0; h < q.length; h++) { const k = q[h], x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (y + dy) * W + x + dx; if (!reach[n] && get(x + dx, y + dy) === FLOOR) { reach[n] = 1; q.push(n); } } } }
   const ok = (x, y) => get(x, y) === FLOOR && reach[y * W + x];
@@ -205,11 +214,11 @@ export function generateFloor(seed = 1, opts = {}) {
   };
   // ---- the floor's objective: captives held in vats and cages, spread through the deeper rooms
   const captives = [];
-  const hosts = rooms.filter((r) => r !== start && r !== exit && r !== memoryRoom && r.role !== 'treasure').sort((a, b) => b.depth - a.depth);
+  const hosts = rooms.filter((r) => r !== start && r !== exit && r !== memoryRoom && r.role !== 'treasure').sort((a, b) => (a.section === 'pens' ? -1 : 0) - (b.section === 'pens' ? -1 : 0) || a.depth - b.depth);
   const wantC = hosts.length >= 8 ? 4 : 3;
   for (const r of hosts) {
     if (captives.length >= wantC) break;
-    if (captives.some((c) => Math.hypot(c.room.cx - r.cx, c.room.cy - r.cy) < 26)) continue;   // spread them out
+    if (captives.filter((c) => c.room.section === r.section).length >= 2) continue;   // spread them through the sections
     const at = wallSpot(r); if (!at) continue;
     r.captive = at; captives.push({ room: r, tx: at[0], ty: at[1], kind: captives.length % 2 ? 'cage' : 'vat' });
   }
@@ -221,10 +230,40 @@ export function generateFloor(seed = 1, opts = {}) {
   const wokeAt = wallSpot(start) || (() => { for (let d = 0; d < start.w; d++) for (const x of [start.cx + d, start.cx - d]) for (let y = start.y - 2; y < start.y + 4; y++) if (get(x, y - 1) === WALL && ok(x, y) && ok(x, y + 1)) return [x, y]; return [start.cx, start.cy - 2]; })();
   // the stair down: the reachable open tile nearest the exit room's centre (sealed until the floor's work is done)
   let stairAt = null; { let bd = 1e9; for (let y = exit.y + 1; y < exit.y + exit.h - 1; y++) for (let x = exit.x + 1; x < exit.x + exit.w - 1; x++) { if (!ok(x, y)) continue; const roomy = ok(x - 1, y) && ok(x + 1, y) && ok(x, y - 1) && ok(x, y + 1); const d = Math.hypot(x - exit.cx, y - exit.cy) + (roomy ? 0 : 4); if (d < bd) { bd = d; stairAt = [x, y]; } } }
+  // ---- the Warden's Gate is locked: every doorway of the exit room is barred until the gate key is found.
+  // The key lies in a room the hero can reach WITHOUT passing those bars (preferably in the Laboratories).
+  const locks = exit.doors.map(([x, y]) => [x, y]), lockSet = new Set(locks.map(([x, y]) => y * W + x));
+  const reach2 = new Uint8Array(W * H); { const q = [start.cy * W + start.cx]; reach2[q[0]] = 1; for (let h = 0; h < q.length; h++) { const k = q[h], x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (y + dy) * W + x + dx; if (!reach2[n] && !lockSet.has(n) && get(x + dx, y + dy) === FLOOR) { reach2[n] = 1; q.push(n); } } } }
+  const ok2 = (x, y) => ok(x, y) && reach2[y * W + x];
+  let key = null;
+  { const cand = rooms.filter((r) => r !== start && r !== exit && r !== memoryRoom).sort((a, b) => (b.section === 'labs') - (a.section === 'labs') || (b.role === 'arena') - (a.role === 'arena') || b.depth - a.depth);
+    for (const r of cand) { let best = null; for (let y = r.y + 2; y < r.y + r.h - 2; y++) for (let x = r.x + 2; x < r.x + r.w - 2; x++) { if (!ok2(x, y) || !ok2(x + 1, y) || !ok2(x - 1, y) || !ok2(x, y + 1)) continue; if (r.captive && Math.abs(r.captive[0] - x) < 4 && Math.abs(r.captive[1] - y) < 4) continue; const d = Math.hypot(x - (r.cx + 3), y - (r.cy - 2)); if (!best || d < best[2]) best = [x, y, d]; } if (best) { key = { room: r, tx: best[0], ty: best[1] }; r.hasKey = true; break; } } }
+  // ---- hazards. Floor spikes: bands across corridors and patterns in the deeper rooms, each with a phase so
+  // a row ripples. Arrow slots: launchers on north wall faces firing down a lane on a rhythm.
+  const inRoom = (x, y) => rooms.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
+  const spikes = [], arrows = [], spikeSet = new Set();
+  const addSpike = (x, y, ph) => { const k = y * W + x; if (spikeSet.has(k) || !ok(x, y) || lockSet.has(k)) return; if (captives.some((c) => Math.abs(c.tx - x) < 3 && Math.abs(c.ty - y) < 3) || (key && Math.abs(key.tx - x) < 2 && Math.abs(key.ty - y) < 2) || (stairAt && Math.abs(stairAt[0] - x) < 3 && Math.abs(stairAt[1] - y) < 3) || Math.hypot(x - start.cx, y - start.cy) < 14) return; spikeSet.add(k); spikes.push({ tx: x, ty: y, ph }); };
+  // corridor cells and the direction they run
+  for (let y = 4; y < H - 4; y += 1) for (let x = 3; x < W - 3; x++) {
+    if (get(x, y) !== FLOOR || inRoom(x, y) || rooms.some((r) => r.doors.some(([dx, dy]) => Math.abs(dx - x) < 3 && Math.abs(dy - y) < 3))) continue;
+    const horiz = get(x - 1, y) === FLOOR && get(x + 1, y) === FLOOR && get(x - 2, y) === FLOOR && get(x + 2, y) === FLOOR, vert = get(x, y - 1) === FLOOR && get(x, y + 1) === FLOOR && get(x, y - 2) === FLOOR && get(x, y + 2) === FLOOR;
+    // a band every so often, two tiles thick, rippling along the corridor's width
+    if (horiz && !vert && x % 13 < 2 && ((x / 13) | 0) % 2 === ((y / 9) | 0) % 2) addSpike(x, y, (y % 5) * 0.12 + (x % 13) * 0.5);
+    else if (vert && !horiz && y % 13 < 2 && ((y / 13) | 0) % 2 === 0) addSpike(x, y, (x % 5) * 0.12 + (y % 13) * 0.5);
+    // arrow gauntlets: a horizontal corridor with its north wall right above gets a run of slots
+    if (horiz && get(x, y - 1) === WALL && get(x, y - 2) === WALL && x % 3 === 0 && ((x / 30) | 0) % 2 === 1) { let len = 0; while (len < 7 && get(x, y + len) === FLOOR) len++; if (len >= 3) arrows.push({ tx: x, ty: y, len, ph: (x % 15) / 15 }); }
+  }
+  // spike patterns inside the Pump Works and the Chapel: checker fields flanking the centre
+  for (const r of rooms) {
+    if (r === start || r === memoryRoom || !(r.section === 'pump' || r.section === 'chapel' || r.section === 'gate')) continue;
+    for (const fx of [0.3, 0.7]) { const x0 = Math.floor(r.x + r.w * fx) - 2, y0 = r.cy - 1; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if ((i + j) % 2 === 0 || r.section === 'pump') addSpike(x0 + i, y0 + j, ((i + j) % 4) * 0.25); }
+    // and a few arrow slots watching the room from its north wall
+    if (r.section !== 'gate') for (let x = r.x + 3; x < r.x + r.w - 3; x += 5) { if (get(x, r.y - 1) === WALL && get(x, r.y - 2) === WALL && ok(x, r.y) && !nearDoor(r, x, r.y, 3) && R() < 0.5 && !(r.captive && Math.abs(r.captive[0] - x) < 4)) { let len = 0; while (len < 9 && get(x, r.y + len) === FLOOR) len++; arrows.push({ tx: x, ty: r.y, len, ph: R() }); } }
+  }
   // ---- floor material zones (the lab bake uses room kinds instead; kept for other biomes)
   const zones = [];
   for (const r of rooms) if (R() < 0.65) zones.push({ x: r.x + 2, y: r.y + 2, w: r.w - 4, h: r.h - 4, mat: 'flag' });
-  return { w: W, h: H, cells, seed, rooms, start, exit, zones, biome: 'vat', captives, memory, wokeAt, stairAt, reach };
+  return { w: W, h: H, cells, seed, rooms, start, exit, zones, biome: 'vat', captives, memory, wokeAt, stairAt, reach, locks, key, spikes, arrows, sections: SECTIONS.map(([id, name]) => ({ id, name })) };
 }
 
 // Is this wall cell's south face visible (wall above floor)? Used to mount torches/banners.
