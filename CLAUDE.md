@@ -122,6 +122,10 @@ log are in `docs/ROADMAP.md`.
   buildings, each building with its own character and a fenced yard that shows what it is (the
   reference has a house with a huge cauldron and pipes beside it), paved lanes between them. "Not
   a square with a bunch of random carts and boxes everywhere."
+- **The lab halls are liked as a deeper place** (1 Dec): the rebuilt Vat Depths rooms were "pretty
+  good" and should be "a place you go to when you reach deeper into a section". Keep both: the
+  open fallen district on the surface, the lab halls below it. Floor 1 is the district; floors 2
+  and 3 are the lab (`generateFloor(seed, { open })`).
 - They originally asked for a `/loop` workflow. Implement a roadmap item, then have a **harsh,
   separate critic subagent** blind-compare screenshots against Emberville, and repeat until the
   critic is wowed. See section 5.

@@ -122,7 +122,7 @@ async function start() {
     if (mode === 'arena') { S = setupTestScene(R, { dynamic: true }); }
     else if (mode === 'town' && interiorId) { S = setupInteriorScene(R, interiorId, FURN, profile); }
     else if (mode === 'town') { S = setupTownScene(R, buildTownMap(), townA, profile); }
-    else { const map = generateFloor(seed0 + profile.runs * 7919 + floorN * 977); S = setupDungeonScene(R, map, PR, townA); }
+    else { const map = generateFloor(seed0 + profile.runs * 7919 + floorN * 977, { open: floorN === 1 || params.has('open') }); S = setupDungeonScene(R, map, PR, townA); } // floor 1 is the open fallen district; below it lie the Vat Depths (the lab halls)
     R.lights = S.lights; atmosphere();
     const later = (fn) => (...a) => { pending = pending || (() => fn(...a)); };
     game = new Game(R, S, chars, input, NW, NH, { mode, floor: floorN, onExit: later(nextFloor), onDeath: later(onDeath), onDescend: later(onDescend), onSave: save, profile, icons, iconCanvases, spawn, forceBoss: params.has('boss'), settings });
@@ -136,7 +136,7 @@ async function start() {
     if (params.has('perk')) setTimeout(() => { game.gainXp(45); game.input.mouse.x = 320; game.input.mouse.y = 150; }, 1500);
     if (params.has('pause')) setTimeout(() => { game.pause = { sub: params.get('pause') || null, sel: 0 }; game.input.mouse.x = 320; game.input.mouse.y = 150; }, 1500);
     if (params.has('inv')) setTimeout(() => { game.paused = true; game.input.mouse.x = 300; game.input.mouse.y = 158; }, Number(params.get('inv')) || 1500);
-    HUD_STATE.area = interiorId ? THEMES[interiorId].name : mode === 'town' ? 'Vaelora' : 'Vat Depths';
+    HUD_STATE.area = interiorId ? THEMES[interiorId].name : mode === 'town' ? 'Vaelora' : (S && S.map && S.map.biome === 'ward') ? 'The Fallen Quarter' : 'Vat Depths';
   };
   const teardown = () => { for (const m of [...R.scene.children]) { R.scene.remove(m); m.geometry?.dispose(); m.material?.dispose(); } for (const t of R.texCache.values()) t.dispose(); R.texCache.clear(); };
   const toTown = (msg) => {
