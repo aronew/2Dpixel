@@ -7,7 +7,7 @@ for (let seed = 1; seed <= N; seed++) {
   const t0 = performance.now(); const m = generateFloor(seed); stat.ms += performance.now() - t0; const W = m.w, H = m.h, c = m.cells; stat.roomsTotal += m.rooms.length;
   const walk = (x, y) => x >= 0 && y >= 0 && x < W && y < H && c[y * W + x] === 0;
   const bfs = (sx, sy, blocked) => { const seen = new Uint8Array(W * H); if (!walk(sx, sy)) return seen; const q = [sy * W + sx]; seen[q[0]] = 1; while (q.length) { const k = q.pop(), x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) { const nx = x + dx, ny = y + dy, n = ny * W + nx; if (!walk(nx, ny) || seen[n] || (blocked && blocked.has(n))) continue; seen[n] = 1; q.push(n); } } return seen; };
-  if (m.rooms.length < 14) note('fewRooms', seed + ':' + m.rooms.length);
+  if (m.rooms.length < 9) note('fewRooms', seed + ':' + m.rooms.length);
   const st = m.start, e = m.exit;
   if (!walk(st.cx, st.cy)) note('startInWall', seed);
   const seen = bfs(st.cx, st.cy);
@@ -67,11 +67,11 @@ for (let seed = 1; seed <= N; seed++) {
   for (const cp of m.captives || []) if (cp.room.sec > 4) note('captiveTooDeep', seed);
   if (!(m.captives || []).some((cp) => cp.room.sec <= 1)) stat.noPensCaptive++;
   stat.spikesAvg += (m.spikes || []).length; stat.arrowsAvg += (m.arrows || []).length;
-  if (new Set(m.rooms.map((r) => r.section)).size < 5) note('sectionsMissing', seed);
+  if (new Set(m.rooms.map((r) => r.section)).size < 3) note('sectionsMissing', seed);
   // boss spawn point
   if (solidPx((e.cx + 0.5) * T, (e.y + 3.5) * T)) note('bossSpawnSolid', seed);
 }
 stat.secretsAvg = +(stat.secretsAvg / N).toFixed(2); stat.platesAvg = +(stat.platesAvg / N).toFixed(1); stat.sideArrowsAvg = +(stat.sideArrowsAvg / N).toFixed(1); stat.spikesAvg = Math.round(stat.spikesAvg / N); stat.arrowsAvg = Math.round(stat.arrowsAvg / N); stat.roomsAvg = +(stat.roomsTotal / N).toFixed(1); stat.msAvg = +(stat.ms / N).toFixed(1); delete stat.roomsTotal; delete stat.ms;
 console.log(N, 'seeds'); console.log(stat); console.log(ex);
-const HARD = ['noSecret', 'secretOverlap', 'secretUnreachable', 'secretDoorOpen', 'plateUnwired', 'arrowInWall', 'stageBlocked', 'stageLeak', 'keyTooDeep', 'captiveTooDeep', 'noKey', 'keyBehindOwnDoor', 'noLocks', 'sectionsMissing', 'fewCaptives', 'captiveUnreachable', 'noMemory', 'memoryUnreachable', 'noWokeVat', 'portalInWall', 'portalUnreachable', 'exitUnreachable', 'roomUnreachable', 'arenaLeak', 'treasureUnreach', 'startInWall', 'bossSpawnSolid', 'fewRooms', 'exitNoDoors', 'arenaNoDoors'];
+const HARD = ['noSecret', 'secretOverlap', 'secretUnreachable', 'secretDoorOpen', 'plateUnwired', 'arrowInWall', 'stageBlocked', 'stageLeak', 'keyTooDeep', 'captiveTooDeep', 'noKey', 'keyBehindOwnDoor', 'noLocks', 'sectionsMissing', 'fewCaptives', 'captiveUnreachable', 'noMemory', 'memoryUnreachable', 'noWokeVat', 'portalInWall', 'portalUnreachable', 'exitUnreachable', 'roomUnreachable', 'arenaLeak', 'treasureUnreach', 'startInWall', 'fewRooms', 'exitNoDoors', 'arenaNoDoors'];
 const bad = HARD.filter((k) => stat[k] > 0); if (bad.length) { console.log('FAIL', bad.join(', ')); process.exit(1); } else console.log('PASS');

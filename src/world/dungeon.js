@@ -55,21 +55,25 @@ export function placeHazardSet(map, kind, tx, ty, o = {}) {
 export function generateFloor(seed = 1, opts = {}) {
   const R = mulberry32(seed);
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
-  const W = opts.w || 208, H = opts.h || 150;
+  const OPEN = opts.open !== false;   // open district: a few very large organic grounds joined by broad passages
+  const W = opts.w || (OPEN ? 232 : 208), H = opts.h || (OPEN ? 168 : 150);
   const cells = new Uint8Array(W * H).fill(WALL);
   const set = (x, y, v) => { if (x > 1 && y > 2 && x < W - 2 && y < H - 2) cells[y * W + x] = v; };
   const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? WALL : cells[y * W + x]);
 
   // ---- rooms (rejection sampling with margins)
   const rooms = [];
-  const want = opts.rooms || 19;
-  for (let tries = 0; tries < 1400 && rooms.length < want; tries++) {
+  const want = opts.rooms || (OPEN ? 14 : 19);
+  for (let tries = 0; tries < (OPEN ? 5000 : 1400) && rooms.length < want; tries++) {
     const cavern = rooms.length === 1 && tries < 400; // every floor gets one huge open cavern
     const big = cavern || (rooms.length === 0 ? false : R() < 0.35);
     const first = rooms.length === 0; // the vat hall the hero wakes in: wide enough for a row of vats
-    const w = cavern ? ri(42, 50) : big ? ri(27, 35) : first ? ri(30, 34) : ri(18, 24), h = cavern ? ri(28, 34) : big ? ri(18, 23) : first ? ri(17, 19) : ri(13, 18);
+    const late = OPEN && tries > 2500;   // still short of grounds: fit smaller ones in the gaps
+    const w = OPEN ? (late ? ri(26, 34) : cavern ? ri(54, 62) : first ? ri(36, 42) : big ? ri(42, 52) : ri(32, 42)) : cavern ? ri(42, 50) : big ? ri(27, 35) : first ? ri(30, 34) : ri(18, 24);
+    const h = OPEN ? (late ? ri(18, 24) : cavern ? ri(36, 42) : first ? ri(22, 26) : big ? ri(28, 36) : ri(22, 30)) : cavern ? ri(28, 34) : big ? ri(18, 23) : first ? ri(17, 19) : ri(13, 18);
     const x = ri(3, W - w - 4), y = ri(4, H - h - 4);
-    if (rooms.some((r) => x < r.x + r.w + 3 && x + w + 3 > r.x && y < r.y + r.h + 4 && y + h + 4 > r.y)) continue;
+    const gapX = OPEN ? 2 : 3, gapY = OPEN ? 3 : 4;
+    if (rooms.some((r) => x < r.x + r.w + gapX && x + w + gapX > r.x && y < r.y + r.h + gapY && y + h + gapY > r.y)) continue;
     rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), big, cavern, id: rooms.length });
   }
   for (const r of rooms) for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) set(r.x + i, r.y + j, FLOOR);
@@ -91,15 +95,16 @@ export function generateFloor(seed = 1, opts = {}) {
   for (const e of extra.slice(0, Math.ceil(rooms.length * 0.25))) if (R() < 0.7) edges.push(e);
   const loopRuns = [];          // centre lines of the loop corridors: [{ pts: [[x, y]], horiz, wid }]
 
+  const keep = new Uint8Array(W * H);   // passage cells: later shaping never walls these in
   const carve = (x0, y0, x1, y1, wid, rec) => {
     const dx = Math.sign(x1 - x0), dy = Math.sign(y1 - y0);
     let x = x0, y = y0;
     const run = rec ? { pts: [], horiz: dx !== 0, wid } : null; if (run) loopRuns.push(run);
-    const stamp = () => { if (run) run.pts.push([x, y]); for (let j = 0; j < wid; j++) for (let i = 0; i < wid; i++) set(x + i - (wid >> 1), y + j - (wid >> 1), FLOOR); };
+    const stamp = () => { if (run) run.pts.push([x, y]); for (let j = 0; j < wid; j++) for (let i = 0; i < wid; i++) { const X = x + i - (wid >> 1), Y = y + j - (wid >> 1); set(X, Y, FLOOR); if (X >= 0 && Y >= 0 && X < W && Y < H) keep[Y * W + X] = 1; } };
     while (x !== x1) { stamp(); x += dx; } while (y !== y1) { stamp(); y += dy; } stamp();
   };
   edges.forEach(([a, b], ei) => {
-    const A = rooms[a], B = rooms[b], wid = R() < 0.5 ? 4 : 5, rec = ei >= nTree;
+    const A = rooms[a], B = rooms[b], wid = OPEN ? ri(10, 14) : R() < 0.5 ? 4 : 5, rec = ei >= nTree;
     if (R() < 0.5) { carve(A.cx, A.cy, B.cx, A.cy, wid, rec); carve(B.cx, A.cy, B.cx, B.cy, wid, rec); }
     else { carve(A.cx, A.cy, A.cx, B.cy, wid, rec); carve(A.cx, B.cy, B.cx, B.cy, wid, rec); }
   });
@@ -116,9 +121,38 @@ export function generateFloor(seed = 1, opts = {}) {
     for (let k = 0; k < na; k++) { const ax = r.x + 3 + Math.floor(R() * (r.w - 7)), aw = 2 + Math.floor(R() * 2), ad = 1 + Math.floor(R() * 2); for (let j = 1; j <= ad; j++) for (let i = 0; i < aw; i++) if (get(ax + i, r.y - j - 1) === WALL) set(ax + i, r.y - j, FLOOR); }
   }
 
+  // ---- open grounds: ragged, bitten edges and heavily rounded corners instead of straight walls, and
+  // a few organic raised islands standing in the open (never near an edge, so no way through is sealed)
+  const setW = (x, y) => { if (x >= 0 && y >= 0 && x < W && y < H && !keep[y * W + x]) set(x, y, WALL); };
+  if (OPEN) for (const r of rooms) {
+    const ph1 = R() * 9, ph2 = R() * 9, wallOut = (x, y) => get(x, y) === WALL;
+    const depth = (t, len, s) => { const e = Math.min(t, len - 1 - t), corner = Math.max(0, 7 - e); return Math.max(0, Math.round(1.6 + Math.sin(t * 0.33 + s) * 1.3 + Math.sin(t * 0.11 + s * 2) * 1.2 + corner * 0.9)); };
+    for (let i = 0; i < r.w; i++) {
+      const x = r.x + i;
+      // only bite where solid rock lies outside for three tiles each way (so passage mouths stay full width)
+      if ([-3, -2, -1, 0, 1, 2, 3].every((o) => wallOut(x + o, r.y - 1))) for (let j = 0; j < depth(i, r.w, ph1); j++) setW(x, r.y + j);
+      if ([-3, -2, -1, 0, 1, 2, 3].every((o) => wallOut(x + o, r.y + r.h))) for (let j = 0; j < depth(i, r.w, ph2); j++) setW(x, r.y + r.h - 1 - j);
+    }
+    for (let j = 0; j < r.h; j++) {
+      const y = r.y + j;
+      if ([-3, -2, -1, 0, 1, 2, 3].every((o) => wallOut(r.x - 1, y + o))) for (let i = 0; i < depth(j, r.h, ph1 + 4); i++) setW(r.x + i, y);
+      if ([-3, -2, -1, 0, 1, 2, 3].every((o) => wallOut(r.x + r.w, y + o))) for (let i = 0; i < depth(j, r.h, ph2 + 4); i++) setW(r.x + r.w - 1 - i, y);
+    }
+    if (r.id === 0) continue;
+    const n = r.cavern ? ri(3, 4) : r.big ? ri(1, 3) : ri(0, 2);
+    for (let k = 0; k < n; k++) {
+      const bx = r.x + 9 + Math.floor(R() * Math.max(1, r.w - 18)), by = r.y + 8 + Math.floor(R() * Math.max(1, r.h - 16));
+      if (Math.abs(bx - r.cx) < 7 && Math.abs(by - r.cy) < 6) continue;
+      const lobes = ri(2, 4);
+      for (let q = 0; q < lobes; q++) {
+        const ox = bx + ri(-3, 3), oy = by + ri(-2, 2), rx = ri(2, 4), ry = ri(1, 3);
+        for (let j = -ry; j <= ry; j++) for (let i = -rx; i <= rx; i++) { const X = ox + i, Y = oy + j; if ((i * i) / (rx * rx + 0.5) + (j * j) / (ry * ry + 0.5) <= 1 && X > r.x + 5 && X < r.x + r.w - 6 && Y > r.y + 5 && Y < r.y + r.h - 6 && !(Math.abs(X - r.cx) < 4 && Math.abs(Y - r.cy) < 3)) setW(X, Y); }
+      }
+    }
+  }
   // ---- caverns: huge open halls broken up by irregular raised plateaus (terraced islands)
   for (const r of rooms) {
-    if (!r.cavern) continue;
+    if (!r.cavern || OPEN) continue;
     const n = 3 + Math.floor(R() * 3);
     for (let k = 0; k < n; k++) {
       const pw = 4 + Math.floor(R() * 6), ph = 3 + Math.floor(R() * 4);
@@ -135,7 +169,7 @@ export function generateFloor(seed = 1, opts = {}) {
   const exit0 = rooms.reduce((a, r) => (Math.hypot(r.cx - rooms[0].cx, r.cy - rooms[0].cy) > Math.hypot(a.cx - rooms[0].cx, a.cy - rooms[0].cy) ? r : a), rooms[0]);
   // ---- interior features: raised blocks / pillar pairs in most rooms
   for (const r of rooms) {
-    if (r.id === 0 || r.cavern || r.w < 12 || (!r.big && R() < 0.4)) continue;
+    if (OPEN || r.id === 0 || r.cavern || r.w < 12 || (!r.big && R() < 0.4)) continue;
     const kind = R();
     if (kind < 0.5 && r !== exit0) { // central raised dais block
       const bw = ri(3, 5), bh = ri(2, 3), bx = r.cx - (bw >> 1), by = r.cy - (bh >> 1);
@@ -279,7 +313,7 @@ export function generateFloor(seed = 1, opts = {}) {
   // a spot against the north wall with open floor in front: where a captive's vat or cage stands
   const wallSpot = (r, avoid = []) => {
     const c = [];
-    for (let x = r.x + 2; x < r.x + r.w - 2; x++) for (let y = r.y; y < r.y + 4; y++) {
+    for (let x = r.x + 2; x < r.x + r.w - 2; x++) for (let y = r.y; y < r.y + (OPEN ? 14 : 4); y++) {
       if (get(x, y - 1) !== WALL || !ok(x, y) || !ok(x - 1, y) || !ok(x + 1, y) || !ok(x, y + 1) || !ok(x - 1, y + 1) || !ok(x + 1, y + 1) || !ok(x, y + 2)) continue;
       if (nearDoor(r, x, y, 3) || avoid.some(([ax, ay]) => Math.abs(ax - x) < 4 && Math.abs(ay - y) < 3)) continue;
       c.push([x, y, Math.abs(x - r.cx)]);
@@ -294,7 +328,9 @@ export function generateFloor(seed = 1, opts = {}) {
   // ---- the floor's first task: the captives. All of them are held in the Holding Pens, the first section
   // past the vat hall, in vats and cages against the back walls (two to a room where it has to be).
   const captives = [];
-  const hold = (r, req) => { const at = wallSpot(r, [...(r.captives || []), ...(r === start ? [wokeAt] : [])]); if (!at) return false; (r.captives || (r.captives = [])).push(at); r.captive = r.captives[0]; captives.push({ room: r, tx: at[0], ty: at[1], kind: captives.length % 2 ? 'cage' : 'vat', req }); return true; };
+  // a cage can also stand in the open when no stretch of back wall is free
+  const openSpot = (r, avoid) => { let best = null, bd = -1; for (let y = r.y + 3; y < r.y + r.h - 3; y++) for (let x = r.x + 3; x < r.x + r.w - 3; x++) { let clear = true; for (let j = -1; j <= 2 && clear; j++) for (let i = -1; i <= 1; i++) if (!ok(x + i, y + j)) { clear = false; break; } if (!clear || nearDoor(r, x, y, 4) || avoid.some(([ax, ay]) => Math.abs(ax - x) < 5 && Math.abs(ay - y) < 4)) continue; const d = Math.min(Math.hypot(x - r.cx, y - r.cy), 9) + ((x * 7 + y * 13) % 5) * 0.1; if (d > bd) { bd = d; best = [x, y]; } } return best; };
+  const hold = (r, req) => { const av = [...(r.captives || []), ...(r === start ? [wokeAt] : [])]; const at = wallSpot(r, av) || (OPEN ? openSpot(r, av) : null); if (!at) return false; (r.captives || (r.captives = [])).push(at); r.captive = r.captives[0]; captives.push({ room: r, tx: at[0], ty: at[1], kind: captives.length % 2 ? 'cage' : 'vat', req }); return true; };
   const pens = rooms.filter((r) => r.sec === 1 && r !== memoryRoom && r.role !== 'treasure').sort((a, b) => a.depth - b.depth);
   for (const r of pens) if (captives.length < 3) hold(r, true);
   for (const r of pens) if (captives.length < 3) hold(r, true);
