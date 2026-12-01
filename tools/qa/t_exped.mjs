@@ -12,7 +12,7 @@ await raf(); await raf();
 out.below = await page.evaluate(() => { const g = window.__game; return { floor: g.floor, outing: g.outing, biome: g.map.biome, goal: g.stageInfo().text, captives: g.obj.total }; });
 out.run = await page.evaluate((type) => { const g = window.__game, p = g.player, T = 16; p.iframes = 1e9; const r = {};
   if (type === 'vat') { window.__step(30); for (const c of g.S.captives) if (!c.freed && c.req !== false) g.freeCaptive(c); window.__step(30); r.goal = g.stageInfo().text; }
-  if (type === 'shrine') { const m = g.S.interact.find((i) => i.kind === 'memory'); p.x = m.x; p.y = m.y + 8; window.__step(3); g.input.pressed.add('KeyE'); window.__step(3); g.reading = null; window.__step(5); r.escape = g.escape && Math.round(g.escape.t); r.goal = g.stageInfo().text; }
+  if (type === 'shrine') { const m = g.S.interact.find((i) => i.kind === 'memory'); r.sealed = !!m.sealed; if (g.puz) for (const n of [1, 2, 3]) g.strikeStone(g.puz.stones.find((q) => q.n === n)); r.solved = g.puz && g.puz.solved; p.x = m.x; p.y = m.y + 8; window.__step(3); g.input.pressed.add('KeyE'); window.__step(3); g.reading = null; window.__step(5); r.escape = g.escape && Math.round(g.escape.t); r.goal = g.stageInfo().text; }
   if (type === 'cache') { r.goal = g.stageInfo().text; r.stage = g.stage; return r; }
   r.lift = !!(g.portal && g.portal.lift); if (g.portal) { p.x = g.portal.x; p.y = g.portal.y; window.__step(90); } return r; }, type);
 await raf(); await raf();

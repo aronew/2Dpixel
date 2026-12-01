@@ -79,7 +79,7 @@ async function start() {
   const de = (o) => { if (!o) return null; const base = BASES.find((b) => b.name === o.b); return base ? { ...o, base, id: Math.random() } : null; };
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { saved = null; }
   if (params.has('fresh')) saved = null;
-  const fresh = () => ({ gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null, town: {}, rescued: 0, level: 1, xp: 0, perks: [], runs: 0, memories: [], beats: 0 });
+  const fresh = () => ({ gold: 0, shards: 0, inv: [], equip: {}, potions: 2, hp: null, town: {}, rescued: 0, level: 1, xp: 0, perks: [], runs: 0, memories: [], beats: 0 });
   const profile = fresh();
   // a save is only trusted field by field: anything missing or malformed falls back to the default
   const num = (v, d, lo = 0, hi = 1e9) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);

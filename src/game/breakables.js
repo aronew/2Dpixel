@@ -57,7 +57,9 @@ export function hitBreakables(g, test, dirX, dirY, dmg = 1) {
   let n = 0;
   for (const b of g.breakables) {
     if (b.broken || !test(b)) continue;
-    n++; b.hp -= dmg;
+    n++;
+    if (b.onHit) { b.wob = 0.2; b.onHit(g, b, dirX, dirY); continue; }   // things that answer a blow without breaking (resonance stones)
+    b.hp -= dmg;
     const M = MAT[b.mat] || MAT.wood, cy = b.y - Math.min(14, b.h * 0.5);
     if (b.hp <= 0) shatterProp(g, b, dirX, dirY);
     else {

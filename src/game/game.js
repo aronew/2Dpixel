@@ -2,6 +2,7 @@
 // and the "juice" layer: hit-stop, trauma shake, particles, damage numbers, light pulses.
 import { hitBreakables, updateBreakables } from './breakables.js';
 import { T, WALL, cellAt } from '../art/terrain.js';
+import { Img } from '../art/img.js';
 import * as SP from '../art/sprites.js';
 import { RGB } from '../art/palette.js';
 import { framesFor } from '../art/sheets.js';
@@ -1013,6 +1014,44 @@ export class Game {
     o.beat = 1;
     const say = { district: ['The Fallen Quarter', 'The Choir holds it now. Cellar doors lead below: choose what you go down for.'], vat: ['The Holding Vats', 'They are kept on this level. Break them out and bring them back to the lift.'], cache: ["The Alchemist's Vault", 'A locked vault, a key somewhere on this level, and a keeper who will not hand it over.'], shrine: ['The Orun Shrine', 'A shard of your own Anima lies here. The Blight will not like you taking it.'] }[this.outing];
     this.banner = { text: say[0], sub: say[1], t: -0.6, col: '#3fe0c8', hold: 3.6, goal: true };
+    if (this.outing === 'shrine') this.setupStones();
+  }
+  // ---- the Orun seal: three resonance stones stand round the shard, marked one, two and three. Strike them
+  // in that order (with anything: bolt, blade, lance) and the seal breaks. Strike out of order and they fall
+  // silent, and the noise brings company.
+  setupStones() {
+    const mem = (this.S.interact || []).find((i) => i.kind === 'memory'); if (!mem) return;
+    const spots = [[-58, -6], [58, -6], [0, 46], [-44, 40], [44, 40], [-70, 26], [70, 26], [0, -52], [-30, 60], [30, 60]].map(([dx, dy]) => [mem.x + dx, mem.y + dy]).filter(([x, y]) => !this.solidAt(x, y) && !this.solidAt(x - 7, y) && !this.solidAt(x + 7, y) && !this.solidAt(x, y - 8)).slice(0, 3);
+    if (spots.length < 3) return;
+    const mk = (n, lit) => { const img = new Img(14, 26), emi = new Img(14, 26), S0 = lit ? [[40, 60, 66], [70, 104, 108], [104, 150, 150], [150, 204, 196]] : [[34, 36, 46], [56, 60, 74], [82, 88, 104], [116, 122, 138]];
+      for (let y = 2; y < 26; y++) { const half = y < 5 ? 3 + (y - 2) : y > 22 ? 6 : 5; for (let x = 7 - half; x < 7 + half; x++) { const edge = x === 7 - half || x === 7 + half - 1 || y === 2 || y === 25; img.set(x, y, edge ? S0[0] : x < 6 ? S0[2] : x > 8 ? S0[1] : (y % 7 === 0 ? S0[1] : S0[3 - (y > 18 ? 1 : 0)])); } }
+      for (let k = 0; k < n; k++) { const y = 8 + k * 5; for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const c = lit ? [200, 255, 240] : [60, 150, 150]; img.set(6 + dx, y + dy, c); emi.set(6 + dx, y + dy, lit ? [150, 255, 230] : [30, 90, 90]); } }
+      return { img, emi }; };
+    const order = [1, 2, 3].sort(() => Math.random() - 0.5);
+    this.puz = { next: 1, solved: false, stones: [] }; mem.sealed = true; mem.label0 = mem.label; mem.label = 'The shard is sealed';
+    spots.forEach(([x, y], i) => {
+      const n = order[i], dim = mk(n, false), lit = mk(n, true);
+      const mesh = this.R.sprite(dim.img, { emi: dim.emi, x, y, ax: 7, ay: 25 }), col = [x, y - 2, 6]; (this.S.solid || (this.S.solid = [])).push(col);
+      const L = { x, y: y - 14, r: 60, c: [0.3, 1, 0.85], i: 0.25, base: 0.25 }; this.S.lights.push(L);
+      const st = { name: 'stone', x, y, r: 7, h: 26, img: dim.img, ax: 7, ay: 25, mesh, col, hp: 1e9, mat: 'stone', wob: 0, n, lit: false, dim, litImg: lit, L };
+      st.onHit = (g, b) => g.strikeStone(b); this.puz.stones.push(st); (this.breakables || this.S.breakables || (this.S.breakables = [])).push(st);
+    });
+  }
+  strikeStone(st) {
+    const z = this.puz; if (!z || z.solved || st.lit) return; const P = this.P;
+    if (st.n === z.next) {
+      st.lit = true; this.R.setImage(st.mesh, st.litImg.img, st.litImg.emi); st.L.i = st.L.base = 1.3; z.next++;
+      audio.play('memory', { x: st.x, y: st.y, rate: 0.8 + st.n * 0.2 }); P.ring(st.x, st.y, 3, 26, 0.4, RGB.teal, 6); P.sparks(st.x, st.y - 14, -Math.PI / 2, 12, RGB.teal, 140, 1.4); this.pulse(st.x, st.y - 14, 150, [0.3, 1, 0.85], 1.6, 5);
+      if (z.next > 3) {
+        z.solved = true; const mem = (this.S.interact || []).find((i) => i.kind === 'memory'); if (mem) { mem.sealed = false; mem.label = mem.label0; P.shock(mem.x, mem.y, 4, 70, 0.5, RGB.violet, 4, 4); this.pulse(mem.x, mem.y - 10, 260, [0.8, 0.5, 1], 2.2, 3); }
+        this.stop(0.1); this.addTrauma(0.5); audio.play('item_rare'); this.banner = { text: 'The Seal Breaks', sub: 'The stones sing together. The shard is yours to take.', t: 0, col: '#d7b2f6', hold: 2.6 };
+      }
+    } else {
+      for (const q of z.stones) { q.lit = false; this.R.setImage(q.mesh, q.dim.img, q.dim.emi); q.L.i = q.L.base = 0.25; } z.next = 1;
+      audio.play('ui_back'); audio.play('hit_stone', { x: st.x, y: st.y }); this.addTrauma(0.3); P.smoke(st.x, st.y, 8, [60, 66, 80], 40);
+      let best = null, bd = 1e9; for (const e of this.enemies) if (e.dormant) { const d = Math.hypot(e.x - st.x, e.y - st.y); if (d < bd) { bd = d; best = e; } } if (best) this.wakePack(best);
+      this.banner = { text: 'The Stones Fall Silent', sub: 'Wrong order. Count their marks: one, two, three. Something heard that.', t: 0, col: '#c2664a', hold: 2.6 };
+    }
   }
   openLift() {
     if (this.portal) return; const sa = this.map.spawnAt || [this.map.start.cx, this.map.start.cy], x = (sa[0] + 0.5) * T, y = (sa[1] + 0.5) * T;
@@ -1183,6 +1222,7 @@ export class Game {
     if (this.dprompt && inp.pressed.has('KeyE')) {
       this.buf.lance = 0; const it = best;
       if (it.kind === 'descent') { this.profile.contract = it.type; this.leaving = 0.8; this.fadeDur = 0.8; this.dprompt = null; audio.play('gate_down'); this.P.smoke(p.x, p.y, 8, [40, 34, 44], 30); this.banner = { text: it.head, sub: 'You go down.', t: 0, col: it.col, hold: 1.2 }; }
+      else if (it.kind === 'memory' && it.sealed) { audio.play('ui_back'); this.banner = { text: 'Sealed', sub: 'Three Orun stones stand round it. Strike them in the order of their marks.', t: 0, col: '#3fe0c8', hold: 2.8 }; }
       else if (it.kind === 'memory') {
         it.used = true; o.memory = true; audio.play('memory'); if (it.mesh) it.mesh.visible = false; if (it.L) { it.L.i = it.L.base = 0.35; }
         const pr = this.profile; pr.memories = pr.memories || [];
