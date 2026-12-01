@@ -18,6 +18,22 @@ import { ALCHEMIST, bossUpdate, makeFlask, updateFlasks, clearBossEffects } from
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const LANCE = [[6, 40, 52], [10, 78, 92], [16, 128, 138], [28, 176, 172], [70, 226, 208], [225, 255, 248]];
+// Memory fragments recovered from Anima Shards (drawn from docs/LORE.md, told in the second person)
+const MEMORIES = [
+  ['Cold glass against your palms. Teal light. A tube in your chest.', 'A voice beyond the vat: "This one still fights. Drain it slowly."', 'You did not stop fighting. You are not stopping now.'],
+  ['Ash dunes at dusk. A caravan of grey wings folding against the wind.', 'Someone ties a horned war-helm to a saddle and says it will be yours.', 'You remember the weight of it. You remember being wanted.'],
+  ['Shepherds in pale masks walk the caravan line, counting heads.', 'They speak kindly. They speak of the mercy of the Prism.', 'By morning half the wagons are empty and no one says a name.'],
+  ['Three moons in a line. The elders will not look up.', "They say the Oru'Vex came down through fire on a night like this,", 'and that the Spire has been drinking the world ever since.'],
+  ['A thorned shape with one eye watches from far above the stone.', '"Climb, little Drifter," Morvath says. "Remember."', 'The word settles in you like a coal that will not go out.'],
+  ['A Rootling presses a warm bowl into your hands and sings while you eat.', 'Vaelora smelled of bread once, and wet earth, and lamp oil.', 'It can again.'],
+];
+const NOTES = [
+  ['Batch nine. The Rootlings yield little Anima, but they do not sour.', 'The Lirien yield more, and scream less each day. Curious.', 'The rot in us slows. It does not stop. Build more vats.'],
+  ['The Prism bleeds. What leaks from the cracks twists root and beast alike.', 'I have named it the Blight-Tide. I have also bottled it.', 'A weapon that grows itself is worth a hundred guards.'],
+  ['The Dusk-Drifter in the end vat will not go quiet.', 'Half its Anima gone and still the glass shakes.', 'If it wakes, seal the stair and send the Choir.'],
+  ['The Choir asks no questions. Hoods, censers, hymns: simple needs.', 'Tell a Lirien the Prism loves them and they carry the chains themselves.'],
+  ['The tether aches again. When my Orun half bleeds, I bleed.', 'Two bodies, one life. The Schism was no gift.'],
+];
 const SPLATS = new Map();
 const splatImg = (pal, w, h) => { const v = (Math.random() * 6) | 0, k = pal.join() + ':' + v + ':' + w + ':' + h; let s = SPLATS.get(k); if (!s) SPLATS.set(k, s = SP.splat(pal, v * 131 + 7, w, h)); return s; };
 
@@ -728,26 +744,51 @@ export class Game {
     const tx = x / T, ty = y / T;
     return (this.map.rooms || []).find((r) => tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h);
   }
-  // roaming packs placed through the open rooms at load; they idle around their camp until the hero
-  // comes close (or hits one), then the whole pack wakes with a "!" and gives chase
+  // ------------------------------------------------------------------ the floor's inhabitants
+  // Everyone who lives on this floor is placed at load and can be seen before the fight starts:
+  // roaming packs idle around their camps and wake when the hero comes close (or hits one);
+  // the defenders of lockdown rooms stand at their posts and wake when the hero steps inside.
   populateFloor() {
     if (!this.map.rooms) return;
+    const map = this.map, reach = map.reach, p = this.player;
+    const stand = (x, y) => !this.solidAt(x, y) && !this.solidAt(x - 5, y) && !this.solidAt(x + 5, y) && (!reach || reach[Math.floor(y / T) * map.w + Math.floor(x / T)]);
+    const post = (kind, x, y, room, pack) => { this.spawnEnemy(x, y, kind, true); const e = this.enemies[this.enemies.length - 1]; e.dormant = true; e.home = [x, y]; e.pack = pack; e.room = room; e.spawnT = 0; e.wt = Math.random() * 3; return e; };
     let pack = 0;
-    for (const r of this.map.rooms) {
-      if (r.role !== 'roam') continue;
-      const packs = r.cavern ? 4 + ((Math.random() * 2) | 0) : r.big ? 2 + ((Math.random() * 2) | 0) : 1 + (Math.random() < 0.5 ? 1 : 0);
-      for (let k = 0; k < packs; k++) {
-        let x, y, tries = 0;
-        do { x = (r.x + 2 + Math.random() * (r.w - 4)) * T; y = (r.y + 2.5 + Math.random() * (r.h - 4)) * T; tries++; } while (tries < 30 && (this.solidAt(x, y) || Math.hypot(x - this.player.x, y - this.player.y) < 200));
-        if (tries >= 30) continue;
-        pack++;
-        const roll = Math.random(), size = Math.min(6, 2 + ((Math.random() * 2) | 0) + Math.floor(((this.floor || 1) - 1) / 2));
-        const kinds = roll < 0.25 ? Array(size + 2).fill('biter') : roll < 0.45 ? ['spitter', 'spitter', 'biter', 'biter', 'imp'] : roll < 0.7 ? ['acolyte', 'acolyte', 'imp', 'acolyte', 'imp'] : ['penitent', 'acolyte', 'imp', 'acolyte', 'spitter'];
-        for (let i = 0; i < Math.min(kinds.length, roll < 0.25 ? size + 2 : size); i++) {
-          const a = Math.random() * 6.28, rr = 10 + Math.random() * 22, ex = x + Math.cos(a) * rr, ey = y + Math.sin(a) * rr * 0.7;
-          if (this.solidAt(ex, ey)) continue;
-          this.spawnEnemy(ex, ey, kinds[i], true);
-          const e = this.enemies[this.enemies.length - 1]; e.dormant = true; e.home = [x, y]; e.pack = pack; e.room = null; e.spawnT = 0; e.wt = Math.random() * 3;
+    for (const r of map.rooms) {
+      if (r.role === 'roam') {
+        const packs = r.cavern ? 4 + ((Math.random() * 2) | 0) : r.big ? 2 + ((Math.random() * 2) | 0) : 1 + (Math.random() < 0.5 ? 1 : 0);
+        for (let k = 0; k < packs; k++) {
+          let x, y, tries = 0;
+          do { x = (r.x + 2 + Math.random() * (r.w - 4)) * T; y = (r.y + 2.5 + Math.random() * (r.h - 4)) * T; tries++; } while (tries < 30 && (!stand(x, y) || Math.hypot(x - p.x, y - p.y) < 200));
+          if (tries >= 30) continue;
+          pack++;
+          const roll = Math.random(), size = Math.min(6, 2 + ((Math.random() * 2) | 0) + Math.floor(((this.floor || 1) - 1) / 2));
+          const kinds = roll < 0.25 ? Array(size + 2).fill('biter') : roll < 0.45 ? ['spitter', 'spitter', 'biter', 'biter', 'imp'] : roll < 0.7 ? ['acolyte', 'acolyte', 'imp', 'acolyte', 'imp'] : ['penitent', 'acolyte', 'imp', 'acolyte', 'spitter'];
+          for (let i = 0; i < Math.min(kinds.length, roll < 0.25 ? size + 2 : size); i++) {
+            const a = Math.random() * 6.28, rr = 10 + Math.random() * 22, ex = x + Math.cos(a) * rr, ey = y + Math.sin(a) * rr * 0.7;
+            if (stand(ex, ey)) post(kinds[i], ex, ey, null, pack);
+          }
+        }
+      } else if (r.role === 'arena' || r.role === 'exit') {
+        const tag = 'room' + r.id, bossRoom = r.isExit && this.chars.alchemist && (this.forceBoss || this.floor % 3 === 0);
+        const spot = (minDoor = 3) => { for (let k = 0; k < 60; k++) { const x = (r.x + 1.5 + Math.random() * (r.w - 3)) * T, y = (r.y + 2 + Math.random() * (r.h - 3.5)) * T; if (stand(x, y) && !(r.doors || []).some(([dx, dy]) => Math.hypot((dx + 0.5) * T - x, (dy + 0.5) * T - y) < minDoor * T)) return [x, y]; } return null; };
+        if (bossRoom) {
+          // the Alchemist waits at the head of the hall; its brood comes later
+          const at = stand((r.cx + 0.5) * T, (r.y + 3.5) * T) ? [(r.cx + 0.5) * T, (r.y + 3.5) * T] : spot();
+          if (at) { const b = post('alchemist', at[0], at[1], r, tag); b.guard = true; b.maxHp = b.hp = Math.round(ALCHEMIST.hp * (1 + (this.floor - 1) * 0.35)); r.boss = b; }
+          continue;
+        }
+        // defenders stand in two or three knots around the room, where they can be seen from the door
+        const n = Math.min(13, Math.round((r.big ? 6 : 4) + r.depth * 9 + (this.floor - 1) * 2));
+        const knots = []; for (let k = 0; k < (r.big ? 3 : 2); k++) { const q = spot(4); if (q) knots.push(q); }
+        for (let i = 0; i < n && knots.length; i++) {
+          const [kx, ky] = knots[i % knots.length], roll = Math.random();
+          const kind = roll < 0.2 ? 'biter' : roll < 0.36 ? 'spitter' : roll < 0.55 ? 'imp' : roll < 0.82 ? 'acolyte' : 'penitent';
+          for (let q = 0; q < (kind === 'biter' ? 2 : 1); q++) { const a = Math.random() * 6.28, rr = 8 + Math.random() * 26, x = kx + Math.cos(a) * rr, y = ky + Math.sin(a) * rr * 0.7; if (stand(x, y)) post(kind, x, y, r, tag).guard = true; }
+        }
+        if (this.chars.warden && (r.big || r.depth > 0.3 || r.isExit)) {
+          const at = stand((r.cx + 0.5) * T, (r.y + 3) * T) ? [(r.cx + 0.5) * T, (r.y + 3) * T] : spot();
+          if (at) post('warden', at[0], at[1], r, tag).guard = true;
         }
       }
     }
@@ -756,45 +797,52 @@ export class Game {
     if (!e.dormant) return; e.dormant = false; e.alerted = true; e.alertT = 0.55;
     for (const o of this.enemies) if (o.dormant && o.pack === e.pack) { o.dormant = false; o.alerted = true; o.alertT = 0.55 + Math.random() * 0.2; }
   }
+  // a second group walks in through the door farthest from the hero once the defenders are thinning
+  sendReinforcements(room) {
+    const p = this.player, doors = room.doors || []; if (!doors.length) return;
+    const far = doors.reduce((a, b) => (Math.hypot((b[0] + 0.5) * T - p.x, (b[1] + 0.5) * T - p.y) > Math.hypot((a[0] + 0.5) * T - p.x, (a[1] + 0.5) * T - p.y) ? b : a));
+    const [dx, dy] = far, ox = dx < room.x ? -1 : dx >= room.x + room.w ? 1 : 0, oy = ox ? 0 : dy < room.y ? -1 : 1;
+    // walk outward from the doorway to find where they are waiting
+    let steps = 0; for (let k = 1; k <= 6; k++) { if (this.wallAt((dx + ox * k + 0.5) * T, (dy + oy * k + 0.5) * T)) break; steps = k; }
+    if (steps < 2) return;
+    const inside = [(dx - ox * 3 + 0.5) * T, (dy - oy * 3 + 0.5) * T], mouth = [(dx + 0.5) * T, (dy + 0.5) * T];
+    const kinds = Math.random() < 0.5 ? ['acolyte', 'imp', 'imp', 'acolyte'] : ['penitent', 'biter', 'biter', 'spitter'];
+    for (let i = 0; i < 3 + (this.floor > 1 ? 1 : 0); i++) {
+      const k = Math.min(steps, 2 + (i >> 1)), x = (dx + ox * k + 0.5) * T + (oy ? (i % 2 ? 9 : -9) : 0), y = (dy + oy * k + 0.5) * T + (ox ? (i % 2 ? 7 : -7) : 0);
+      if (this.solidAt(x, y)) continue;
+      this.spawnEnemy(x, y, kinds[i % kinds.length], true); const e = this.enemies[this.enemies.length - 1];
+      e.room = null; e.spawnT = 0; e.alerted = true; e.alertT = 0.6; e.way = [mouth.slice(), inside.slice()];
+    }
+    // their door opens for them, then seals again
+    for (const q of this.gates || []) { const gx = q.cell % 10000, gy = (q.cell / 10000) | 0; if (Math.abs(gx - dx) + Math.abs(gy - dy) <= 3) { q.hold = 3.2; this.gateCells && this.gateCells.delete(q.cell); this.P.smoke(q.x, q.y, 4, [40, 34, 44], 30); } }
+    this.toast('More of the Choir pour in', '#c2664a'); this.addTrauma(0.2);
+  }
   updateEncounters(dt) {
     const p = this.player, room = this.roomAt(p.x, p.y);
-    // engage when the player is well inside an uncleared room
+    // engage when the hero is well inside a guarded room: the gates slam and its defenders turn
     if (room && !room.cleared && !room.active && p.x / T > room.x + 1 && p.x / T < room.x + room.w - 1 && p.y / T > room.y + 1 && p.y / T < room.y + room.h - 1) {
-      room.active = true; this.activeRoom = room; this.raiseGates(room); this.banner = room.isExit ? { text: 'Guardians of the Stair', sub: 'The way down is sealed', t: 0, col: '#c2664a' } : { text: 'Ambush', sub: 'The gates slam shut', t: 0, col: '#c2664a' };
-      const n = Math.round((room.big ? 7 : 4) + room.depth * 10 + (this.floor - 1) * 2);
-      for (let i = 0; i < n; i++) {
-        let x, y, k = 0;
-        do { x = (room.x + 1 + Math.random() * (room.w - 2)) * T; y = (room.y + 1.5 + Math.random() * (room.h - 2.5)) * T; k++; }
-        while (k < 40 && (this.solidAt(x, y) || Math.hypot(x - p.x, y - p.y) < 70));
-        const r = Math.random();
-        if (r < 0.22) { // biter pack
-          for (let q = 0; q < 3; q++) { const qx = x + rnd(-14, 14), qy = y + rnd(-10, 10); if (!this.solidAt(qx, qy)) { this.spawnEnemy(qx, qy, 'biter'); const bq = this.enemies[this.enemies.length - 1]; bq.room = room; bq.spawnT = 0.45 + i * 0.06; } }
-          continue;
+      const guards = this.enemies.filter((e) => e.room === room && !e.dead);
+      if (!guards.length) { room.cleared = true; if (room.isExit) this.tryOpenStair(true); }
+      else {
+        room.active = true; this.activeRoom = room; this.raiseGates(room); room.guards0 = guards.length; room.reinforced = !!room.boss;
+        this.banner = room.isExit ? { text: 'Guardians of the Stair', sub: 'The way down is sealed', t: 0, col: '#c2664a' } : { text: 'Ambush', sub: 'The gates slam shut', t: 0, col: '#c2664a' };
+        for (const e of guards) { e.guard = false; this.wakePack(e); e.dormant = false; e.alerted = true; e.alertT = 0.55 + Math.random() * 0.25; }
+        const b = room.boss;
+        if (b && !b.dead) {
+          this.boss = b; b.spawnT = 1.8; this.camFocus = { x: b.x, y: b.y - 30, t: 1.8 };
+          this.banner = { text: 'The Alchemist', sub: 'Vexari Shepherd of the Vats', t: -0.4, col: '#3fe0c8' };
+          this.P.ring(b.x, b.y, 4, 60, 0.8, RGB.teal, 0); this.pulse(b.x, b.y - 30, 300, [0.3, 1, 0.85], 2.5, 1.2);
         }
-        this.spawnEnemy(x, y, r < 0.36 ? 'spitter' : r < 0.55 ? 'imp' : r < 0.8 ? 'acolyte' : 'penitent');
-        this.enemies[this.enemies.length - 1].room = room;
-        this.enemies[this.enemies.length - 1].spawnT = 0.45 + i * 0.06;
+        this.addTrauma(0.15);
       }
-      if (room.isExit && this.chars.alchemist && (this.forceBoss || this.floor % 3 === 0)) {
-        const bx = (room.cx + 0.5) * T, by = (room.y + 3.5) * T;
-        this.spawnEnemy(bx, by, 'alchemist', true); const b = this.enemies[this.enemies.length - 1];
-        b.room = room; b.spawnT = 2.2; b.maxHp = b.hp = Math.round(ALCHEMIST.hp * (1 + (this.floor - 1) * 0.35)); this.boss = b;
-        this.camFocus = { x: bx, y: by - 30, t: 2.0 };
-        this.banner = { text: 'The Alchemist', sub: 'Vexari Shepherd of the Vats', t: -0.4, col: '#3fe0c8' };
-        this.P.ring(bx, by, 4, 60, 0.8, RGB.teal, 0); this.pulse(bx, by - 30, 300, [0.3, 1, 0.85], 2.5, 1.2);
-        // keep the opening fight readable: only the boss, adds come in phase 2
-        this.enemies.filter((q) => q !== b && q.room === room).forEach((q) => { q.dead = true; });
-      } else if (this.chars.carapax && (room.big || room.depth > 0.3 || room.isExit)) {
-        const [cx, cy] = [(room.cx + 0.5) * T, (room.y + 2.5) * T];
-        if (!this.solidAt(cx, cy)) { this.spawnEnemy(cx, cy, 'carapax'); const el = this.enemies[this.enemies.length - 1]; el.room = room; el.spawnT = 0.9; }
-      }
-      this.addTrauma(0.15);
     }
-    if (this.activeRoom && !this.enemies.some((e) => e.room === this.activeRoom)) {
-      const r = this.activeRoom; r.cleared = true; r.active = false; this.activeRoom = null; this.lowerGates();
+    const ar = this.activeRoom;
+    if (ar && !ar.reinforced && this.enemies.filter((e) => e.room === ar && !e.dead).length <= ar.guards0 * 0.5) { ar.reinforced = true; this.sendReinforcements(ar); }
+    if (ar && !this.enemies.some((e) => e.room === ar)) {
+      ar.cleared = true; ar.active = false; this.activeRoom = null; this.lowerGates();
       this.banner = { text: 'Room Cleared', sub: 'The Anima settles', t: 0 };
-      this.pulse((r.cx + 0.5) * T, (r.cy + 0.5) * T, 260, [0.75, 0.5, 1.0], 1.2, 1.5);
-      if (r.isExit) this.openPortal(r);
+      this.pulse((ar.cx + 0.5) * T, (ar.cy + 0.5) * T, 260, [0.75, 0.5, 1.0], 1.2, 1.5);
+      if (ar.isExit) this.tryOpenStair(true);
     }
     if (this.portal) {
       const q = this.portal; q.t += dt;
@@ -804,20 +852,101 @@ export class Game {
     }
     if (this.leaving) { this.leaving -= dt; if (this.leaving <= 0 && this.onExit) { this.leaving = 0; this.onExit(); } }
   }
+  // The stair opens only when its guardians are dead AND every captive on the floor is free.
+  tryOpenStair(say) {
+    const ex = this.map.exit, o = this.obj; if (this.portal || !ex) return;
+    const guarded = !ex.cleared, held = o && o.freed < o.total;
+    if (!guarded && !held) return this.openPortal(ex);
+    if (say && !guarded && held) this.banner = { text: 'The Stair Is Sealed', sub: `Captives still held on this floor: ${o.total - o.freed}`, t: 0, col: '#3fe0c8' };
+  }
   openPortal(r) {
-    // the stair opens on the open tile nearest the room's centre that the hero can actually walk to
-    const W = this.map.w, p = this.player, open = (tx, ty) => tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h && !this.solidAt((tx + 0.5) * T, (ty + 0.5) * T);
-    const s0 = [Math.floor(p.x / T), Math.floor(p.y / T)], seen = new Set([s0[1] * W + s0[0]]), q = [s0]; let best = null, bd = 1e9;
-    for (let h = 0; h < q.length; h++) {
-      const [tx, ty] = q[h], roomy = open(tx - 1, ty) && open(tx + 1, ty) && open(tx, ty - 1) && open(tx, ty + 1), d = Math.hypot(tx - r.cx, ty - r.cy) + (roomy ? 0 : 3);
-      if (open(tx, ty) && d < bd) { bd = d; best = [tx, ty]; }
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = tx + dx, ny = ty + dy, k = ny * W + nx; if (!seen.has(k) && open(nx, ny)) { seen.add(k); q.push([nx, ny]); } }
-    }
-    if (!best) for (let ty = r.y; ty < r.y + r.h; ty++) for (let tx = r.x; tx < r.x + r.w; tx++) { const d = Math.hypot(tx - r.cx, ty - r.cy); if (open(tx, ty) && d < bd) { bd = d; best = [tx, ty]; } }
-    const [bx, by] = best || [r.cx, r.cy], x = (bx + 0.5) * T, y = (by + 0.5) * T;
+    // the stair stands where the generator put it: the reachable open tile nearest the room's centre
+    const st = this.S.stair, x = st ? st.x : (r.cx + 0.5) * T, y = st ? st.y : (r.cy + 0.5) * T;
+    if (st) { const im = stairSprite(true); this.R.setImage(st.mesh, im.img, im.emi); }
     const L = { x, y: y - 10, r: 160, c: [0.75, 0.45, 1.0], i: 1.4, base: 1.4 }; this.S.lights.push(L);
     this.portal = { x, y, t: 0, L };
+    this.P.shock(x, y, 4, 60, 0.5, RGB.violet, 2, 4); this.P.sparks(x, y, -Math.PI / 2, 40, RGB.violet, 220, 1.6); this.pulse(x, y - 10, 300, [0.8, 0.5, 1.0], 2.4, 2); this.addTrauma(0.35);
     this.banner = { text: 'The Stair Opens', sub: 'Descend deeper into the Spire', t: 0 };
+  }
+
+  // ------------------------------------------------------------------ objectives and story beats
+  initObjectives() {
+    const S = this.S, caps = S.captives || [];
+    this.obj = { total: caps.length, freed: 0, t: 0, beat: 0, memory: !(S.interact || []).some((i) => i.kind === 'memory') };
+    this.rescues = []; this.reading = null; this.dprompt = null;
+    for (const c of caps) c.bk.onBreak = (g, b, dx, dy) => g.freeCaptive(c, dx, dy);
+  }
+  freeCaptive(c, dx = 0, dy = 1) {
+    if (c.freed) return; c.freed = true; const o = this.obj, P = this.P, pr = this.profile; o.freed++; pr.rescued = (pr.rescued || 0) + 1;
+    P.shock(c.x, c.y, 4, 54, 0.45, RGB.teal, 4, 4); P.ring(c.x, c.y, 3, 36, 0.5, RGB.fungus, 2); P.sparks(c.x, c.y - 14, -Math.PI / 2, 30, RGB.fungus, 200, 1.6); P.embers(c.x, c.y - 10, 16, RGB.teal);
+    this.pulse(c.x, c.y - 16, 220, [1.0, 0.85, 0.5], 2.0, 3); this.stop(0.08); this.addTrauma(0.3);
+    // the Rootling tumbles out, cheers, and makes a run for it
+    const ch = this.chars.rootling;
+    if (ch) { const f = ch.rot.south, x = c.x, y = c.y + 8; const n = { x, y, t: 0, face: Math.PI / 2, r: 4, vx: 0, vy: 0, ch };
+      n.shadow = this.R.sprite(this.shadow, { kind: 2, x, y, ax: this.shadow.w >> 1, ay: 3 }); n.mesh = this.R.sprite(f.img, { emi: f.emi, x, y, ax: f.ax ?? ch.ax, ay: f.ay ?? ch.ay, rim: 0.4, rimCol: [1, 0.9, 0.6] }); this.rescues.push(n); }
+    this.dropLoot(c.x, c.y + 6, 'shard'); this.dropLoot(c.x, c.y + 6, 'orb'); this.anima = Math.min(this.maxAnima, this.anima + 20);
+    this.toast(`Rootling freed  ${o.freed} / ${o.total}`, '#f2b154');
+    if (o.freed >= o.total) { this.banner = { text: 'The Captives Are Free', sub: this.map.exit && this.map.exit.cleared ? 'The seal on the stair breaks' : 'Now break the guard on the stair', t: 0, col: '#f2b154' }; this.tryOpenStair(false); }
+    this.onSave && this.onSave();
+  }
+  updateObjectives(dt, rawDt) {
+    const o = this.obj, p = this.player, S = this.S, inp = this.input; if (!o) return; o.t += rawDt;
+    // the floor's opening words, once the area card has gone
+    if (!o.beat && o.t > 2.6 && !this.banner) {
+      o.beat = 1;
+      this.banner = this.floor === 1 ? ((this.profile.runs || 0) === 0 ? { text: 'You Wake', sub: 'Broken glass, cold fluid, and half your Anima gone', t: 0, col: '#3fe0c8' } : { text: 'The Vat Hall', sub: 'Your vat still drips where you broke out of it', t: 0, col: '#3fe0c8' })
+        : { text: 'Spire Floor ' + this.floor, sub: 'Others are still held here. Free them.', t: 0, col: '#3fe0c8' };
+    }
+    for (const c of S.captives || []) if (!c.seen && Math.hypot(c.x - p.x, c.y - p.y) < 240) c.seen = true;
+    for (const it of S.interact || []) if (!it.seen && Math.hypot(it.x - p.x, it.y - p.y) < 200) it.seen = true;
+    // freed Rootlings: a cheer, then a dash for the way out
+    for (const n of this.rescues) {
+      n.t += dt; let hop = 0, moving = false;
+      if (n.t < 1.1) { hop = Math.abs(Math.sin(n.t * 11)) * 5; if (Math.random() < dt * 20) this.P.add({ t: 'spark', x: n.x + rnd(-6, 6), y: n.y, z: rnd(8, 26), vx: 0, vy: 0, vz: rnd(20, 50), g: 0, life: 0.4, ramp: RGB.fungus, drag: 1 }); }
+      else {
+        if (!n.dir) { const st = this.map.start, ax = (st.cx + 0.5) * T - n.x, ay = (st.cy + 0.5) * T - n.y, l = Math.hypot(ax, ay) || 1; n.dir = [ax / l, ay / l]; }
+        n.vx = n.dir[0] * 86; n.vy = n.dir[1] * 86; this.collide(n, n.x + n.vx * dt, n.y + n.vy * dt); n.face = Math.atan2(n.dir[1], n.dir[0]); moving = true;
+        if (n.t > 2.7) { n.gone = true; this.P.ring(n.x, n.y, 2, 18, 0.35, RGB.violet, 4); this.P.smoke(n.x, n.y, 8, [70, 50, 96], 30); this.P.sparks(n.x, n.y - 8, -Math.PI / 2, 10, RGB.violet, 120, 1.4); }
+      }
+      const { frames, flip } = framesFor(n.ch, moving ? 'walk' : 'idle', n.face), f = frames[Math.floor(n.t * 10) % frames.length];
+      this.R.setImage(n.mesh, f.img, f.emi); this.R.setPivot(n.mesh, f); this.R.place(n.mesh, n.x, n.y - Math.round(hop), n.y, flip); this.R.place(n.shadow, n.x, n.y - 1, n.y);
+    }
+    for (const n of this.rescues) if (n.gone) { this.remove(n.mesh); this.remove(n.shadow); }
+    this.rescues = this.rescues.filter((n) => !n.gone);
+    // things to read or touch; E belongs to them while the hero stands close
+    let best = null, bd = 1e9;
+    for (const it of S.interact || []) { if (it.used) continue; const d = Math.hypot(p.x - it.x, (p.y - it.y) * 1.3); if (d < it.r && d < bd) { bd = d; best = it; } }
+    this.dprompt = p.dead ? null : best;
+    if (this.dprompt && inp.pressed.has('KeyE')) {
+      this.buf.lance = 0; const it = best;
+      if (it.kind === 'memory') {
+        it.used = true; o.memory = true; if (it.mesh) it.mesh.visible = false; if (it.L) { it.L.i = it.L.base = 0.35; }
+        const pr = this.profile; pr.memories = pr.memories || [];
+        let id = MEMORIES.findIndex((_, i) => !pr.memories.includes(i)); const fresh = id >= 0; if (!fresh) id = (this.floor + (pr.runs || 0)) % MEMORIES.length; else pr.memories.push(id);
+        this.reading = { title: 'A Memory Returns', lines: MEMORIES[id], t: 0, col: '#d7b2f6' };
+        const n = fresh ? 3 : 1; for (let i = 0; i < n; i++) this.dropLoot(it.x, it.y - 6, 'shard');
+        for (let i = 0; i < 8; i++) this.P.soul(it.x, it.y - 20, p, RGB.violet, () => { this.anima = Math.min(this.maxAnima, this.anima + 6); });
+        this.P.shock(it.x, it.y - 10, 3, 50, 0.5, RGB.violet, 6, 3); this.pulse(it.x, it.y - 20, 240, [0.8, 0.5, 1.0], 2.2, 2); this.gainXp(20 + this.floor * 10);
+        this.onSave && this.onSave();
+      } else if (it.kind === 'note') { this.reading = { title: "The Alchemist's Journal", lines: NOTES[(this.floor * 3 + it.id + (this.profile.runs || 0)) % NOTES.length], t: 0, col: '#8fe07f' }; }
+    }
+  }
+  drawObjectives(ctx, cx, cy) {
+    const it = this.dprompt;
+    if (it && !this.reading && !this.pause && !this.paused) drawPrompt(ctx, Math.round(it.x - cx), Math.round(it.y - cy) - (it.kind === 'memory' ? 62 : 52), it.label);
+    if (this.reading) drawReading(ctx, this.NW, this.NH, this.reading);
+  }
+  // what the HUD tracker and the minimap show
+  objectiveHud() {
+    const o = this.obj; if (!o || this.mode !== 'dungeon') return null;
+    const ex = this.map.exit, guard = ex && !ex.cleared;
+    const lines = [{ text: `Free the captives  ${o.freed}/${o.total}`, done: o.freed >= o.total }];
+    if ((this.S.interact || []).some((i) => i.kind === 'memory')) lines.push({ text: 'Find the memory shard', done: o.memory, optional: true });
+    lines.push({ text: this.portal ? 'Take the stair down' : guard ? (ex.boss ? 'Slay the Alchemist' : 'Break the guard on the stair') : 'The stair is sealed', done: false, hot: !!this.portal });
+    const marks = [];
+    for (const c of this.S.captives || []) if (c.seen && !c.freed) marks.push({ x: c.x / T, y: c.y / T, c: '#f2b154' });
+    for (const i of this.S.interact || []) if (i.kind === 'memory' && i.seen && !i.used) marks.push({ x: i.x / T, y: i.y / T, c: '#d7b2f6' });
+    return { title: 'Objectives', lines, marks };
   }
 
   spawnGhost() {

@@ -1,7 +1,7 @@
 // Vaelora HUD: liquid health/Anima orbs in horned PixelLab rings, three-slice ornate bars,
 // skill and quick slots with keybinds and radial cooldowns, area plate, minimap, boss bar,
 // and the slash-in stinger banner. Everything is drawn at native 640x360 resolution.
-import { T, TW, PAL, plate, barFrame, barFill, orb, slot, divider, rect as R, uiReady } from './ui.js';
+import { T, TW, PAL, plate, panel, wrap, barFrame, barFill, orb, slot, divider, rect as R, uiReady } from './ui.js';
 
 // legacy helpers (kept for older call sites); now render with the Silkscreen pixel font
 export function text(ctx, s, x, y, col, shadow = '#0b080d') { return T(ctx, s, x, y - 1, { c: col, o: shadow ? PAL.ink : null, sh: !!shadow }); }
@@ -33,6 +33,7 @@ function minimap(ctx, map, st, x, y, w, h) {
     miniCache = { map, c };
   }
   plate(ctx, x - 4, y - 4, w + 8, h + 8);
+  const blinkM = Math.floor(performance.now() / 400) % 2;
   const ptx = Math.floor(st.px / 16), pty = Math.floor(st.py / 16);
   const ox = Math.max(0, Math.min(map.w - w, ptx - (w >> 1))), oy = Math.max(0, Math.min(map.h - h, pty - (h >> 1)));
   R(ctx, '#07050a', x, y, w, h);
@@ -43,6 +44,7 @@ function minimap(ctx, map, st, x, y, w, h) {
     if (r.isExit) { R(ctx, PAL.ink, r.cx - ox + x - 2, r.cy - oy + y - 2, 5, 5); R(ctx, r.cleared ? PAL.violet : PAL.red, r.cx - ox + x - 1, r.cy - oy + y - 1, 3, 3); }
   }
   for (const e of st.enemies || []) R(ctx, '#ec6a4c', Math.floor(e.x / 16) - ox + x, Math.floor(e.y / 16) - oy + y, 1, 1);
+  for (const mk of (st.objective && st.objective.marks) || []) { const mx = Math.floor(mk.x) - ox + x, my = Math.floor(mk.y) - oy + y; R(ctx, PAL.ink, mx - 2, my - 2, 5, 5); R(ctx, mk.c, mx - 1, my - 1, 3, 3); if (blinkM) R(ctx, '#ffffff', mx, my, 1, 1); }
   ctx.restore();
   const blink = Math.floor(performance.now() / 300) % 2;
   R(ctx, PAL.ink, ptx - ox + x - 1, pty - oy + y - 1, 3, 3); R(ctx, blink ? '#ffffff' : PAL.violet, ptx - ox + x, pty - oy + y, 1, 1);
@@ -80,6 +82,12 @@ export function drawHud(ctx, W, H, st = {}) {
     T(ctx, t1, x0 + pw - 10, 10, { a: 'r', f: 'b', c: PAL.violet });
     T(ctx, t2, x0 + pw - 10, 21, { a: 'r', c: PAL.dim, sh: false });
     if (st.map) minimap(ctx, st.map, st, W - 8 - 76, 44, 72, 48);
+    // objective tracker under the minimap: what the floor asks of you, ticked off as you go
+    const ob = st.objective;
+    if (ob) {
+      let y = st.map ? 104 : 40; T(ctx, ob.title, W - 10, y, { a: 'r', f: 'b', c: PAL.gold }); y += 11;
+      for (const l of ob.lines) { const c = l.done ? '#6f8f6a' : l.hot ? '#f0dcff' : l.optional ? PAL.dim : PAL.text; T(ctx, l.text, W - 20, y, { a: 'r', c }); R(ctx, PAL.ink, W - 17, y, 7, 7); R(ctx, l.done ? '#8fe07f' : l.hot ? '#bd8af0' : '#3a3344', W - 16, y + 1, 5, 5); if (l.done) { R(ctx, PAL.ink, W - 15, y + 3, 1, 2); R(ctx, PAL.ink, W - 14, y + 4, 1, 1); R(ctx, PAL.ink, W - 13, y + 2, 1, 2); } y += 10; }
+    }
   }
   // ---- TOP CENTRE: boss bar
   if (st.boss) {
@@ -89,6 +97,18 @@ export function drawHud(ctx, W, H, st = {}) {
     T(ctx, st.boss.name, W / 2, 5, { a: 'c', f: 'b', c: PAL.violet });
   }
   if (st.buffs) st.buffs.forEach((b, i) => T(ctx, b.name, 12, 44 + i * 12, { c: PAL.text }));
+}
+
+// A memory or a journal page: an ornate panel with a few lines, held until dismissed.
+export function drawReading(ctx, W, H, rd) {
+  if (!uiReady()) return;
+  ctx.fillStyle = `rgba(6,3,9,${Math.min(0.6, rd.t * 2)})`; ctx.fillRect(0, 0, W, H);
+  const lines = rd.lines.flatMap((l) => wrap(l, 300)), pw = 360, ph = 78 + lines.length * 12, x = Math.round(W / 2 - pw / 2), y = Math.round(H / 2 - ph / 2) - 10;
+  const inn = panel(ctx, x, y, pw, ph, { skull: false });
+  T(ctx, rd.title, W / 2, inn.iy - 2, { a: 'c', f: 'b', c: rd.col || PAL.gold }); divider(ctx, W / 2 - 60, inn.iy + 10, 120, rd.col || PAL.violet);
+  const shown = Math.floor(rd.t * 60);  let n = 0;
+  lines.forEach((l, i) => { const part = l.slice(0, Math.max(0, shown - n)); n += l.length; if (part) T(ctx, part, W / 2 - Math.round(TW(l) / 2), inn.iy + 20 + i * 12, { c: PAL.text, sh: false }); });
+  if (rd.t > 0.5 && Math.floor(rd.t * 2) % 2) T(ctx, 'E to continue', W / 2, y + ph - 26, { a: 'c', c: PAL.dim, sh: false });
 }
 
 // Stinger banner: an ornate plate slashes open from the centre with title + subtitle.

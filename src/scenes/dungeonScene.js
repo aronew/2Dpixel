@@ -42,6 +42,20 @@ function shardFrames() {
   });
 }
 
+// the stair down: a stone hatch, sealed under a violet ward until the floor's work is done
+export function stairSprite(open) {
+  const key = open ? 'o' : 's'; if (stairSprite[key]) return stairSprite[key];
+  const w = 30, h = 22, img = new Img(w, h), emi = new Img(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const rim = x < 2 || y < 2 || x >= w - 2 || y >= h - 2, edge = x === 0 || y === 0 || x === w - 1 || y === h - 1;
+    if (edge) { img.set(x, y, [14, 12, 20]); continue; }
+    if (rim) { img.set(x, y, (x + y) % 8 === 0 ? [40, 44, 58] : y < 2 || x < 2 ? [112, 124, 140] : [70, 80, 98]); continue; }
+    if (open) { const step = Math.floor((y - 2) / 3), d = step / 6; let c = (y - 2) % 3 === 0 ? [96 - d * 70, 100 - d * 70, 122 - d * 76] : [60 - d * 50, 62 - d * 50, 84 - d * 60]; if (step >= 4) { c = [50 + (step - 4) * 26, 22 + (step - 4) * 10, 90 + (step - 4) * 40]; emi.set(x, y, c, 200); } img.set(x, y, c); }
+    else { let c = (x + (y >> 2) * 5) % 10 === 0 || y % 4 === 1 ? [30, 32, 44] : [58, 64, 82]; const dx = x - w / 2 + 0.5, dy = (y - h / 2 + 0.5) * 1.3, r = Math.hypot(dx, dy); if (Math.abs(r - 6) < 0.8 || (Math.abs(dx) < 0.8 && Math.abs(dy) < 5) || (Math.abs(dy) < 0.8 && Math.abs(dx) < 5)) { c = [170, 110, 230]; emi.set(x, y, [120, 70, 180], 220); } img.set(x, y, c); }
+  }
+  return (stairSprite[key] = { img, emi });
+}
+
 export function setupDungeonScene(R, map, PR = null) {
   const rand = mulberry32(map.seed * 7 + 3);
   const ri = (n) => Math.floor(rand() * n), pickOf = (a) => a[ri(a.length)];
@@ -100,6 +114,7 @@ export function setupDungeonScene(R, map, PR = null) {
     if (map.memory && map.memory.room === r) keepOut.push([map.memory.tx, map.memory.ty, 2, 2]);
     if (r === map.start && map.wokeAt) keepOut.push([map.wokeAt[0], map.wokeAt[1], 2, 2]);
     keepOut.push([r.cx, r.cy, r.isExit ? 4 : 2, r.isExit ? 3 : 2]);              // the centre lane stays open
+    if (r.isExit && map.stairAt) keepOut.push([map.stairAt[0], map.stairAt[1], 2, 2]);
     const free = (x, y, hw) => {
       const tx = Math.floor(x / T), ty = Math.floor((y - 3) / T);
       if (!floorPx(x, y - 3) || !floorPx(x - hw, y - 3) || !floorPx(x + hw, y - 3) || !floorPx(x, y + 2)) return false;
@@ -233,7 +248,9 @@ export function setupDungeonScene(R, map, PR = null) {
     for (let i = 0; i < 2 + ri(3); i++) { const x = (r.x + 1.5 + rand() * (r.w - 3)) * T, y = (rand() < 0.6 ? r.y + r.h - 1.4 - rand() * 1.5 : r.y + 2 + rand() * (r.h - 3)) * T; put(pickOf(loose), x, y); }
   }
 
+  let stair = null;
+  if (map.stairAt) { const x = map.stairAt[0] * T + 8, y = map.stairAt[1] * T + 8, im = stairSprite(false); const m = R.sprite(im.img, { emi: im.emi, x, y, ax: 15, ay: 11, sortY: 2 }); meshes.push(m); stair = { x, y, mesh: m }; light(x, y - 6, 70, [0.7, 0.4, 1.0], 0.5, 0.1); }
   const water = []; for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.cells[y * map.w + x] === 2) water.push([x, y]);
   for (let k = 0; k < water.length; k += 6) { const [x, y] = water[k]; light(x * T + 8, y * T + 8, 40, [0.3, 0.9, 0.8], 0.25, 0.08); }
-  return { water, map, anim, lights, meshes, solid, breakables, interact, captives, camX: 0, camY: 0, hud: drawHud };
+  return { water, map, anim, lights, meshes, solid, breakables, interact, captives, stair, camX: 0, camY: 0, hud: drawHud };
 }
