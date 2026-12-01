@@ -41,8 +41,8 @@ const GOALS = [
 ];
 // How tough the Spire's creatures are: base hit points (ENEMIES[kind].hp) times this. Raise ENEMY_TOUGHNESS to
 // make every fight longer; the second term is the climb per floor.
-export const ENEMY_TOUGHNESS = 3.4;
-export const enemyHpScale = (floor = 1) => ENEMY_TOUGHNESS * (1 + 0.28 * (floor - 1));
+export const ENEMY_TOUGHNESS = 2.6;
+export const enemyHpScale = (floor = 1) => ENEMY_TOUGHNESS * (1 + 0.28 * Math.max(0, floor - 2));   // the Quarter and the level below it are one outing: no climb between them
 const SECTION_SUB = { waking: 'Where they drained you', pens: 'Cages for those awaiting the vats', labs: "The Alchemist's benches. Its key is kept here.", chapel: 'The Choir sings the Shepherds\' lie', pump: 'Flooded works. Mind the floor.', gate: 'Beyond it, the stair' };
 const NOTES = [
   ['Batch nine. The Rootlings yield little Anima, but they do not sour.', 'The Lirien yield more, and scream less each day. Curious.', 'The rot in us slows. It does not stop. Build more vats.'],
@@ -119,7 +119,7 @@ export class Game {
   // the hero cannot be hurt once the stair has taken hold (the floor change is already committed)
   get onStair() { return this.mode === 'dungeon' && this.leaving > 0; }
   // how hard the Spire hits: a careless hero should die on floor 1, and each floor bites harder
-  get dangerK() { return this.mode === 'dungeon' ? 1.6 * (1 + 0.22 * ((this.floor || 1) - 1)) : 1; }
+  get dangerK() { return this.mode === 'dungeon' ? 1.3 * (1 + 0.22 * Math.max(0, (this.floor || 1) - 2)) : 1; }
   get gold() { return this.profile.gold; } set gold(v) { this.profile.gold = v; }
   get shards() { return this.profile.shards; } set shards(v) { this.profile.shards = v; }
   get inv() { return this.profile.inv; } get equip() { return this.profile.equip; }
@@ -463,7 +463,7 @@ export class Game {
   siphon(e) {
     const p = this.player, P = this.P, dx = p.dashDir ? p.dashDir[0] : 1, dy = p.dashDir ? p.dashDir[1] : 0;
     e.stagT = 0; e.stagCd = e.D.boss ? 6 : 3;
-    const heal = Math.round(p.maxHp * (e.D.boss || e.D.big ? 0.22 : 0.14) * (1 + (this.stats.siphon || 0)));
+    const heal = Math.round(p.maxHp * (e.D.boss || e.D.big ? 0.25 : 0.18) * (1 + (this.stats.siphon || 0)));
     if (this.stats.siphonNova) { for (const o of this.enemies) { const d = Math.hypot(o.x - e.x, o.y - e.y); if (o !== e && !o.dead && d < 60) this.hurtEnemy(o, Math.round(20 * (1 + this.stats.dmg)), (o.x - e.x) / (d || 1), (o.y - e.y) / (d || 1), false); } P.shock(e.x, e.y, 4, 60, 0.3, RGB.ember, 4, 3); } p.hp = Math.min(p.maxHp, p.hp + heal); this.anima = Math.min(this.maxAnima, this.anima + 14);
     this.num(p.x, p.y - 34, '+' + heal, false, '#7fe07f');
     P.slash(e.x, e.y + 2, Math.atan2(dy, dx), 1, 6, 30, 3.0, [RGB.teal[1], RGB.teal[2], RGB.teal[3], RGB.teal[4], RGB.teal[5], [255, 255, 255]], 0.22);
@@ -478,9 +478,9 @@ export class Game {
     if (e.dormant) this.wakePack(e);
     if (e.stagT > 0 && this.stats.stagDmg) dmg = Math.round(dmg * (1 + this.stats.stagDmg));
     // a Cantor's ward soaks most of a blow; a Penitent's plate turns blows that land on its front
-    if (e.ward > 0) { dmg = Math.max(1, Math.round(dmg * 0.3)); if (Math.random() < 0.5) this.P.star(e.x, e.y - 12, Math.atan2(dirY, dirX) + Math.PI, 5, RGB.violet); }
-    else if (e.kind === 'penitent' && !(e.stagT > 0) && e.state !== 'recover' && (dirX || dirY) && dirX * Math.cos(e.face) + dirY * Math.sin(e.face) < -0.35) {
-      dmg = Math.max(1, Math.round(dmg * 0.25)); this.P.sparks(e.x, e.y - 12, Math.atan2(dirY, dirX) + Math.PI, 6, RGB.metal, 150, 0.9); audio.play('hit_stone', e);
+    if (e.ward > 0) { dmg = Math.max(1, Math.round(dmg * 0.5)); if (Math.random() < 0.5) this.P.star(e.x, e.y - 12, Math.atan2(dirY, dirX) + Math.PI, 5, RGB.violet); }
+    else if (e.kind === 'penitent' && !(e.stagT > 0) && e.state === 'move' && (dirX || dirY) && dirX * Math.cos(e.face) + dirY * Math.sin(e.face) < -0.35) {
+      dmg = Math.max(1, Math.round(dmg * 0.5)); this.P.sparks(e.x, e.y - 12, Math.atan2(dirY, dirX) + Math.PI, 6, RGB.metal, 150, 0.9); audio.play('hit_stone', e);
       if (!this.profile.tutPlate) { this.profile.tutPlate = 1; this.toast('Its plate turns blows from the front: get behind it', '#c4c0bf'); }
     }
     e.hp -= dmg; e.flash = 0.06; e.squash = 0.08; e.vx += dirX * (crit ? 110 : 60) / heavy; e.vy += dirY * (crit ? 110 : 60) / heavy;
@@ -489,7 +489,7 @@ export class Game {
     // stagger: sustained punishment makes an enemy reel, open to an Anima Siphon (dash into it)
     if (e.hp > 0 && !(e.stagT > 0) && !(e.stagCd > 0)) {
       e.stag = (e.stag || 0) + dmg * (crit ? 1.5 : 1) * (1 + (this.stats.stagger || 0));
-      if (e.stag >= e.maxHp * (e.D.boss ? 0.16 : e.D.big ? 0.3 : 0.42)) {
+      if (e.stag >= e.maxHp * (e.D.boss ? 0.16 : e.D.big ? 0.28 : 0.36)) {
         e.stag = 0; e.stagT = e.D.boss ? 1.0 : 1.6; e.vx *= 0.3; e.vy *= 0.3;
         this.P.ring(e.x, e.y, 3, 22, 0.3, RGB.teal, 6); this.P.star(e.x, e.y - 14, -Math.PI / 2, 9, RGB.teal); this.P.sparks(e.x, e.y - 10, -Math.PI / 2, 10, RGB.teal, 120, 1.6);
         this.stop(0.05); this.addTrauma(0.15); audio.play('crit', e);
@@ -686,7 +686,7 @@ export class Game {
         b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
         if (this.wallAt(b.x, b.y + 12)) { hit = true; hitBreakables(this, (q) => q.secret && Math.abs(b.x - q.x) < 17 && Math.abs(b.y + 12 - q.y) < 26, Math.cos(b.a), Math.sin(b.a), 1); audio.play('hit_stone', b); P.sparks(b.x, b.y + 12, b.a + Math.PI, 6, RGB.violet, 110, 1.0); P.star(b.x, b.y + 12, b.a + Math.PI, 5, RGB.violet); this.pulse(b.x, b.y, 50, [0.75, 0.45, 1.0], 0.6, 16); P.smoke(b.x, b.y + 12, 2, [50, 44, 60], 12); }
         for (const e of this.enemies) if (!e.dead && !b.hitSet.has(e) && Math.abs(b.x - e.x) < e.r + 3 && b.y + 12 > e.y - (e.kind === 'alchemist' ? 70 : e.D.big ? 46 : e.kind === 'penitent' ? 30 : 22) && b.y + 12 < e.y + 3) {
-          const ST = this.stats, crit = Math.random() < ST.crit; const dmg = Math.round(rnd(6, 9) * (b.mul || 1) * (1 + ST.dmg) * (crit ? 1 + ST.critDmg : 1));
+          const ST = this.stats, crit = Math.random() < ST.crit; const dmg = Math.round(rnd(7, 10.5) * (b.mul || 1) * (1 + ST.dmg) * (crit ? 1 + ST.critDmg : 1));
           if (Math.random() < ST.burn) { e.burn = 3; }
           const l = Math.hypot(b.vx, b.vy); this.hurtEnemy(e, dmg, b.vx / l, b.vy / l, crit); audio.play('hit_flesh', e);
           if (b.arc || (crit && ST.critArc)) this.chain(e, Math.round(dmg * 0.6), (b.arc || 0) + (crit ? ST.critArc || 0 : 0));
@@ -1015,6 +1015,7 @@ export class Game {
     const say = { district: ['The Fallen Quarter', 'The Choir holds it now. Cellar doors lead below: choose what you go down for.'], vat: ['The Holding Vats', 'They are kept on this level. Break them out and bring them back to the lift.'], cache: ["The Alchemist's Vault", 'A locked vault, a key somewhere on this level, and a keeper who will not hand it over.'], shrine: ['The Orun Shrine', 'A shard of your own Anima lies here. The Blight will not like you taking it.'] }[this.outing];
     this.banner = { text: say[0], sub: say[1], t: -0.6, col: '#3fe0c8', hold: 3.6, goal: true };
     if (this.outing === 'shrine') this.setupStones();
+    if (this.outing !== 'district') this.cardDue = 1.6;   // a card on the way down: every outing begins with a choice
   }
   // ---- the Orun seal: three resonance stones stand round the shard, marked one, two and three. Strike them
   // in that order (with anything: bolt, blade, lance) and the seal breaks. Strike out of order and they fall
@@ -1061,6 +1062,7 @@ export class Game {
   }
   updateOuting() {
     const o = this.obj, p = this.player, m = this.outing;
+    if (this.cardDue > 0) { this.cardDue -= 1 / 60; if (this.cardDue <= 0) this.grantCard(); }
     if (m === 'district') { if (this.map.exit && this.map.exit.cleared) this.tryOpenStair(); return true; }
     if (m === 'cache' && this.map.exit && this.map.exit.cleared && !o.paid) {
       o.paid = true; const ex = this.map.exit, x = (ex.cx + 0.5) * T, y = (ex.cy + 2.5) * T, have = (this.equip.weapon && this.equip.weapon.base.gun) || 'repeater';
@@ -1396,8 +1398,8 @@ export class Game {
         speed = 0; tint = Math.floor(e.st * 12) % 2; e.light.i = 0.4 + (0.8 - e.st) * 2;
         if (Math.random() < dt * 40) P.add({ t: 'spark', x: e.x + rnd(-8, 8), y: e.y, z: rnd(2, 26), vx: 0, vy: 0, vz: rnd(20, 50), g: 0, life: 0.4, ramp: RGB.violet, drag: 1 });
         if (e.st <= 0) {
-          e.state = 'move'; e.cd = rnd(5.5, 7); e.light.i = 0.35; let n = 0;
-          for (const o of this.enemies) if (o !== e && !o.dead && !o.dormant && o.kind !== 'cantor' && !o.D.boss && Math.hypot(o.x - e.x, o.y - e.y) < 150) { o.ward = 3.2; o.hasteT = 3.2; n++; P.add({ t: 'arc', x: e.x, y: e.y - 16, x1: o.x, y1: o.y - 12, ramp: RGB.violet, life: 0.2 }); }
+          e.state = 'move'; e.cd = rnd(7, 9); e.light.i = 0.35; let n = 0;
+          for (const o of this.enemies) if (o !== e && !o.dead && !o.dormant && o.kind !== 'cantor' && !o.D.boss && Math.hypot(o.x - e.x, o.y - e.y) < 150) { o.ward = 2.4; o.hasteT = 2.4; n++; P.add({ t: 'arc', x: e.x, y: e.y - 16, x1: o.x, y1: o.y - 12, ramp: RGB.violet, life: 0.2 }); }
           P.shock(e.x, e.y, 6, 150, 0.45, RGB.violet, 4, 2); P.ring(e.x, e.y, 4, 40, 0.4, RGB.violet, 0); this.pulse(e.x, e.y - 12, 200, [0.75, 0.45, 1], 1.4, 5);
           if (n && !this.profile.tutCantor) { this.profile.tutCantor = 1; this.toast('A Cantor wards the pack: kill it first', '#d7b2f6'); }
         }
