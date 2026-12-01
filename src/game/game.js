@@ -68,10 +68,11 @@ export class Game {
     const st = scene.map.start;
     const p = this.player = { x: opts.spawn ? opts.spawn[0] : st ? (st.cx + 0.5) * T : 18 * T, y: opts.spawn ? opts.spawn[1] : st ? (st.cy + 0.5) * T : 14 * T, vx: 0, vy: 0, aim: 0, face: Math.PI / 2, dashT: 0, dashCd: 0, fireCd: 0, moving: false, animT: 0, r: 4, hp: 240, maxHp: 240, iframes: 0, ghostT: 0, dead: 0 };
     p.shadow = R.sprite(SP.shadowBlob(14, 6), { kind: 2, x: p.x, y: p.y, ax: 7, ay: 3 });
-    p.ring = R.sprite(SP.footRing(18, 7), { kind: 1, x: p.x, y: p.y, ax: 9, ay: 3, alpha: 0.55 });
+    // a soft halo instead of a drawn foot ring: it fades to nothing, so no circle shows on the floor
+    p.ring = R.sprite(SP.softGlow(46, 42), { kind: 1, x: p.x, y: p.y, ax: 23, ay: 33, alpha: 0.36 });
     const f0 = chars.hero.rot.south;
     p.mesh = R.sprite(f0.img, { emi: f0.emi, x: p.x, y: p.y, ax: f0.ax ?? chars.hero.ax, ay: f0.ay ?? chars.hero.ay, rim: 0.7, outl: 0.34, rimE: 0.13, lift: 0.14, selfE: 0.05, rimCol: [0.8, 0.74, 1.0] });
-    p.light = { x: p.x, y: p.y, r: 76, c: [0.86, 0.78, 1.0], i: 0.46, base: 0.46 };
+    p.light = { x: p.x, y: p.y, r: 104, c: [0.86, 0.78, 1.0], i: 0.3, base: 0.3 };   // wide and gentle, so its banded falloff never reads as a ring
     scene.lights.push(p.light);
     this.bolts = []; this.enemies = []; this.eshots = []; this.ghosts = []; this.nums = []; this.pulses = []; this.decals = [];
     this.kills = 0; this.wave = 0;
@@ -568,8 +569,8 @@ export class Game {
       this.bolts.push({ x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.85, m, L, a, pierce: Math.round(ST.pierce), hitSet: new Set() });
       }
       const a = p.aim, mx = p.x + Math.cos(a) * 10, my = p.y - 12 + Math.sin(a) * 7;
-      P.muzzle(mx, my + 12, a, 11, RGB.violet); P.sparks(mx, my + 12, a, 5, RGB.violet, 150, 0.4); P.add({ t: 'gib', x: p.x, y: p.y, z: 12, vx: -Math.sin(a) * 40 + rnd(-10, 10), vy: Math.cos(a) * 20, vz: 60, g: 300, life: 0.6, col: RGB.violet[2], size: 1, drag: 2 });
-      this.pulse(mx, my, 70, [0.75, 0.45, 1.0], 0.5, 14);
+      P.muzzle(mx, my + 12, a, 21, RGB.violet, 12, true); P.sparks(mx, my + 12, a, 9, RGB.violet, 230, 0.55); P.add({ t: 'gib', x: p.x, y: p.y, z: 12, vx: -Math.sin(a) * 40 + rnd(-10, 10), vy: Math.cos(a) * 20, vz: 60, g: 300, life: 0.6, col: RGB.violet[2], size: 1, drag: 2 });
+      this.pulse(mx, my, 110, [0.85, 0.6, 1.0], 1.1, 16);
       p.vx -= Math.cos(a) * 8; p.vy -= Math.sin(a) * 8; this.addTrauma(0.035);
     }
     // ---- melee: wide crescent slash, 3-hit combo (third swing is a heavy cleave)

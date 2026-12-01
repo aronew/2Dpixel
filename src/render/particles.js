@@ -42,7 +42,7 @@ export class Particles {
   // melee crescent: sweeps from (ang - arc/2) to (ang + arc/2) in `dir`, thick white-hot edge
   slash(x, y, ang, dir, r0, r1, arc, ramp, life = 0.2, z = 12) { return this.add({ t: 'slash', x, y, z, ang, dir, r0, r1, arc, ramp, life }); }
   // big muzzle flash: forward spike + side petals + hot core, 3 beats
-  muzzle(x, y, ang, size, ramp, z = 12) { this.add({ t: 'muzzle', x, y, z, ang, size, ramp, life: 0.09 }); }
+  muzzle(x, y, ang, size, ramp, z = 12, big = false) { this.add({ t: 'muzzle', x, y, z, ang, size, ramp, big, seed: Math.random() * 100, life: big ? 0.11 : 0.09 }); }
   // thick expanding shockwave band
   shock(x, y, r0, r1, life, ramp, z = 6, thick = 3) { this.add({ t: 'shock', x, y, z, r0, r1, life, ramp, thick }); }
   // directional impact star: a 3-beat burst (pip -> star -> scattered pixels) oriented along `ang`
@@ -169,6 +169,18 @@ export class Particles {
         for (let a = -2; a <= L; a++) { const wdt = Math.max(0, Math.round((1 - a / L) * (beat === 2 ? 1 : 2.5))); for (let b = -wdt; b <= wdt; b++) put(a, b, p.ramp[Math.abs(b) < wdt * 0.5 && a < L * 0.6 ? 5 : a < L * 0.75 ? 4 : 3]); }
         if (beat < 2) for (const sgn of [-1, 1]) for (let i = 1; i <= L * 0.45; i++) put(i * 0.6, sgn * i * 0.75, p.ramp[i < 3 ? 5 : 3]);
         for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (a * a + b * b <= (beat === 0 ? 9 : 4)) put(a, b, p.ramp[a * a + b * b < 3 ? 5 : 4]);
+        if (p.big) {
+          // big gun flash: a fan of long tapering blades around the barrel line, white-hot at the root,
+          // re-rolled per shot (p.seed) so every flash has its own shape, plus a hot bloom at the muzzle
+          const W = [255, 255, 255], k = beat === 0 ? 1 : beat === 1 ? 0.8 : 0.4, sd = p.seed || 0;
+          const blades = [[0, 2.1, 2], [0.42, 1.25, 1], [-0.42, 1.25, 1], [0.9, 0.85, 1], [-0.9, 0.85, 1], [1.5, 0.5, 0], [-1.5, 0.5, 0], [2.5, 0.35, 0], [-2.5, 0.35, 0]];
+          blades.forEach(([off, len, wd], bi) => {
+            const j = Math.sin(sd * 12.9898 + bi * 78.233) * 43758.5453, r = j - Math.floor(j), an = off + (r - 0.5) * 0.22, ln = p.size * len * (0.75 + r * 0.5) * k;
+            const ca = Math.cos(an), sa = Math.sin(an);
+            for (let d = 2; d <= ln; d += 0.5) { const u = d / ln, w = Math.max(0, wd * (1 - u)); for (let o = -w; o <= w; o += 0.5) put(d * ca - o * sa, d * sa + o * ca, u < 0.35 ? W : u < 0.6 ? p.ramp[5] : u < 0.85 ? p.ramp[4] : p.ramp[3]); }
+          });
+          const R = beat === 0 ? 5 : beat === 1 ? 4 : 2; for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const d2 = a * a + b * b; if (d2 <= R * R) put(a + 1, b, d2 < R * R * 0.45 ? W : p.ramp[5]); }
+        }
       } else if (p.t === 'shock') {
         const r = p.r0 + (p.r1 - p.r0) * (1 - Math.pow(1 - t, 3)), th = Math.max(1, p.thick * (1 - t)), n = Math.ceil(r * 7);
         for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; for (let d = 0; d < th; d++) { const rr = r - d, k = d === 0 ? 5 : d < th * 0.5 ? 4 : 2; G.set(Math.round(sx + Math.cos(a) * rr), Math.round(sy + Math.sin(a) * rr * 0.7), p.ramp[Math.max(1, Math.round(k - t * 3))]); } }
