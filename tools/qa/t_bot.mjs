@@ -3,8 +3,8 @@
 // Reports, per door and seed: how far it got, deaths (where), damage taken per minute on each level,
 // siphons used and kills. It is a tuning aid, not a pass/fail test.
 import { browser, open } from './h.mjs';
-const secs = Number(process.argv[2]) || 150, seeds = (process.argv[3] || '5,21').split(',').map(Number), out = [];
-for (const door of ['vat', 'cache', 'shrine']) for (const seed of seeds) {
+const secs = Number(process.argv[2]) || 150, seeds = (process.argv[3] || '5,21').split(',').map(Number), only = process.argv[4], out = [];
+for (const door of ['vat', 'cache', 'shrine']) for (const seed of seeds) { if (only && only !== door) continue;
   const { page, logs, ctx } = await open(`/?scene=dungeon&scale=1&fresh&seed=${seed}&sim=2&door=${door}`);
   const lv = {}; let end = 'time ran out', prev = null;
   for (let k = 0; k < secs / 3; k++) {

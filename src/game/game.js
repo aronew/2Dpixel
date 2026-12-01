@@ -1077,7 +1077,7 @@ export class Game {
     }
     if (m === 'shrine') {
       if (o.memory && !this.escape && !this.reading) {
-        this.escape = { t: 75 }; this.openLift(); o.goalT = 0;
+        this.openLift(); this.escape = { t: Math.round(Math.min(150, Math.max(75, 30 + Math.hypot(this.portal.x - p.x, this.portal.y - p.y) / 12))) }; o.goalT = 0;
         for (const e of this.enemies) if (e.dormant) this.wakePack(e);
         this.banner = { text: 'The Blight Rises', sub: 'The shrine is dying around you. Run for the lift.', t: 0, col: '#c2664a', hold: 3.2, goal: true }; this.addTrauma(0.6); audio.play('boss_phase');
       }
@@ -1377,10 +1377,10 @@ export class Game {
       } else if (e.state === 'dash') {
         e.vx = e.dashDir[0] * 340; e.vy = e.dashDir[1] * 340; speed = -1; e.anim = 'slash'; e.animI = 3 + Math.min(4, Math.floor((1 - e.st / 0.26) * 5)); e.tintC = [0.8, 1.5, 1.4];
         if (Math.random() < dt * 70) this.spawnAfterimage(e);
-        if (!e.hitP && d < 17) { e.hitP = true; this.hurtPlayer(30, ux, uy); }
+        if (!e.hitP && d < 17) { e.hitP = true; this.hurtPlayer(23, ux, uy); }
         if (e.st <= 0) {
           P.slash(e.x, e.y + 2, Math.atan2(e.dashDir[1], e.dashDir[0]), 1, 12, 30, 2.8, [RGB.teal[1], RGB.teal[2], RGB.teal[3], RGB.teal[4], RGB.teal[5], [255, 255, 255]], 0.2);
-          if (!e.hitP && d < 30) { e.hitP = true; this.hurtPlayer(30, ux, uy); }
+          if (!e.hitP && d < 30) { e.hitP = true; this.hurtPlayer(23, ux, uy); }
           e.vx *= 0.2; e.vy *= 0.2; e.light.i = 0.9;
           if (e.combo < 1) { e.combo++; e.state = 'wind'; e.st = 0.3; } else { e.state = 'recover'; e.st = 0.6; e.cd = rnd(1.0, 1.6); }
         }
@@ -1433,7 +1433,7 @@ export class Game {
       } else if (e.state === 'charge') {
         e.vx = e.chargeDir[0] * 290; e.vy = e.chargeDir[1] * 290; speed = -1;
         if (Math.random() < dt * 40) P.smoke(e.x, e.y, 1, [50, 40, 40], 10);
-        if (d < 13) this.hurtPlayer(32, ux, uy);
+        if (d < 13) this.hurtPlayer(24, ux, uy);
         if (e.st <= 0) { e.state = 'move'; e.cd = rnd(1.0, 1.7); }
       }
     } else if (e.D.big) {
@@ -1449,7 +1449,7 @@ export class Game {
           P.ring(e.x, e.y, 4, 40, 0.4, RGB.ember, 0); P.ring(e.x, e.y, 2, 28, 0.3, RGB.rust, 0);
           P.smoke(e.x, e.y, 14, [46, 38, 36], 60); P.gibs(e.x, e.y, 14, [RGB.stone[2], RGB.stone[3], RGB.dirt[2]], 120);
           this.pulse(e.x, e.y - 10, 160, [1, 0.5, 0.2], 1.8, 6);
-          if (Math.hypot(dx, dy * 1.4) < 36) this.hurtPlayer(34, ux, uy);
+          if (Math.hypot(dx, dy * 1.4) < 36) this.hurtPlayer(26, ux, uy);
         }
       } else if (e.state === 'recover') { speed = 0; if (e.st <= 0) e.state = 'move'; }
     } else if (e.kind === 'biter') {

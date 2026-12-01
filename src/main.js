@@ -213,7 +213,7 @@ async function start() {
     let mx = 0, my = 0;
     // a fight that goes nowhere (something behind a ward or a wall) is dropped for a while
     if (game.kills !== apKills || !best) { apKills = game.kills; fightT = 0; }
-    if (best && bd < 260 && (!best.dormant || bd < 150) && giveUp <= 0) { fightT += dt; if (fightT > 14) { giveUp = 6; fightT = 0; } } else giveUp -= dt;
+    if (best && bd < (game.escape ? 70 : 260) && (!best.dormant || bd < 150) && giveUp <= 0) { fightT += dt; if (fightT > 14) { giveUp = 6; fightT = 0; } } else giveUp -= dt;
     if (game.reading) { if (game.reading.t > 0.6) input.pressed.add('KeyE'); input.mouse.down = false; return; }
     const reel = game.enemies.filter((e) => !e.dead && e.stagT > 0.25).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
     if (reel && Math.hypot(reel.x - p.x, reel.y - p.y) < 150 && p.hp < p.maxHp * 0.95) {
@@ -221,7 +221,7 @@ async function start() {
       const dx = reel.x - p.x, dy = reel.y - p.y, d = Math.hypot(dx, dy) || 1; mx = dx / d; my = dy / d;
       input.mouse.x = reel.x - game.cam.x; input.mouse.y = reel.y - 12 - game.cam.y; input.mouse.down = true;
       if (d < 85 && p.dashCd <= 0) input.pressed.add('Space');
-    } else if (best && bd < 260 && (!best.dormant || bd < 150) && giveUp <= 0) {
+    } else if (best && bd < (game.escape ? 70 : 260) && (!best.dormant || bd < 150) && giveUp <= 0) {
       input.mouse.x = best.x - game.cam.x; input.mouse.y = best.y - 12 - game.cam.y; input.mouse.down = true;
       const a = game.t * 0.9; mx = Math.cos(a) * 0.7 - (best.x - p.x) / bd * (bd < 60 ? 1 : 0); my = Math.sin(a) * 0.7 - (best.y - p.y) / bd * (bd < 60 ? 1 : 0);
       if (Math.floor(game.t * 0.7) !== Math.floor((game.t - dt) * 0.7)) input.pressed.add('Space');
