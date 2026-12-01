@@ -106,7 +106,7 @@ async function start() {
   if (params.has('rich')) { profile.gold = 2000; profile.shards = 80; }
   if (params.has('town')) params.get('town').split(',').forEach((kv) => { const [k, v] = kv.split(':'); profile.town[k] = Number(v); });
   if (params.has('loot')) { const { rollItem } = await import('./game/loot.js'); for (let i = 0; i < 14; i++) profile.inv.push(rollItem(3, i % 5)); profile.gold = 412; profile.shards = 23; }
-  let S, game, pending = null, floorN = 1, interiorId = null, mode = sceneName === 'arena' ? 'arena' : sceneName === 'dungeon' ? 'dungeon' : 'town';
+  let S, game, pending = null, floorN = Math.max(1, Number(params.get('floor')) || 1), interiorId = null, mode = sceneName === 'arena' ? 'arena' : sceneName === 'dungeon' ? 'dungeon' : 'town';
   const seed0 = Number(params.get('seed')) || ((Math.random() * 1e6) | 0);
   const atmosphere = () => {
     const u = R.compMat.uniforms;
@@ -131,7 +131,8 @@ async function start() {
     if (interiorId) spawnKeeper();
     window.__game = game;
     if (params.get('sim') === '2' && !params.has('manual')) game.autoPick = true;
-    if (params.has('boss') && game.map.exit) { const ex = game.map.exit; game.player.x = (ex.cx + 0.5) * 16; game.player.y = (ex.y + ex.h - 2.5) * 16; game.cam.x = game.player.x - NW / 2; game.cam.y = game.player.y - NH / 2; for (const r of game.map.rooms) if (r !== ex) r.cleared = true; }
+    if (params.has('boss') && params.get('boss') !== 'run' && game.map.exit) {   // ?boss=run forces the boss but leaves the hero at the start, to play the floor through
+ const ex = game.map.exit; game.player.x = (ex.cx + 0.5) * 16; game.player.y = (ex.y + ex.h - 2.5) * 16; game.cam.x = game.player.x - NW / 2; game.cam.y = game.player.y - NH / 2; for (const r of game.map.rooms) if (r !== ex) r.cleared = true; }
     if (params.has('perk')) setTimeout(() => { game.gainXp(45); game.input.mouse.x = 320; game.input.mouse.y = 150; }, 1500);
     if (params.has('pause')) setTimeout(() => { game.pause = { sub: params.get('pause') || null, sel: 0 }; game.input.mouse.x = 320; game.input.mouse.y = 150; }, 1500);
     if (params.has('inv')) setTimeout(() => { game.paused = true; game.input.mouse.x = 300; game.input.mouse.y = 158; }, Number(params.get('inv')) || 1500);
@@ -177,11 +178,11 @@ async function start() {
   if (params.has('sim')) { input.mouse.x = 470; input.mouse.y = 215; input.mouse.down = true; }
   // auto-pilot for screenshots/critic captures: path to the nearest uncleared room (BFS on tiles),
   // aim at the nearest enemy, strafe while fighting, dash now and then.
-  let path = [], pathT = 0;
+  let path = [], pathT = 0, apCap = null, apKills = 0, fightT = 0, giveUp = 0, stuckT = 0, stuckAt = [0, 0];
   const bfs = (sx, sy, goal) => {
     const map = game.map, W = map.w, prev = new Int32Array(W * map.h).fill(-1), q = [sy * W + sx]; prev[q[0]] = q[0];
     while (q.length) { const c = q.shift(); const x = c % W, y = (c / W) | 0; if (goal(x, y)) { const out = []; let k = c; while (k !== prev[k]) { out.push([k % W, (k / W) | 0]); k = prev[k]; } return out.reverse(); }
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, n = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= map.h || prev[n] >= 0 || map.cells[n]) continue; prev[n] = c; q.push(n); } }
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, n = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= map.h || prev[n] >= 0 || map.cells[n] || game.solidAt(nx * 16 + 8, ny * 16 + 8)) continue; /* wards, bars, gates and water count as walls */ prev[n] = c; q.push(n); } }
     return [];
   };
   const autopilot = (dt) => {
@@ -189,7 +190,11 @@ async function start() {
     for (const e of game.enemies) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < bd) { bd = d; best = e; } }
     input.keys.clear();
     let mx = 0, my = 0;
-    if (best && bd < 260) {
+    // a fight that goes nowhere (something behind a ward or a wall) is dropped for a while
+    if (game.kills !== apKills || !best) { apKills = game.kills; fightT = 0; }
+    if (best && bd < 260 && (!best.dormant || bd < 150) && giveUp <= 0) { fightT += dt; if (fightT > 14) { giveUp = 6; fightT = 0; } } else giveUp -= dt;
+    if (game.reading) { if (game.reading.t > 0.6) input.pressed.add('KeyE'); input.mouse.down = false; return; }
+    if (best && bd < 260 && (!best.dormant || bd < 150) && giveUp <= 0) {
       input.mouse.x = best.x - game.cam.x; input.mouse.y = best.y - 12 - game.cam.y; input.mouse.down = true;
       const a = game.t * 0.9; mx = Math.cos(a) * 0.7 - (best.x - p.x) / bd * (bd < 60 ? 1 : 0); my = Math.sin(a) * 0.7 - (best.y - p.y) / bd * (bd < 60 ? 1 : 0);
       if (Math.floor(game.t * 0.7) !== Math.floor((game.t - dt) * 0.7)) input.pressed.add('Space');
@@ -200,14 +205,32 @@ async function start() {
       pathT -= dt;
       if (pathT <= 0 || !path.length) {
         pathT = 0.6; const tx = Math.floor(p.x / 16), ty = Math.floor(p.y / 16);
-        const target = game.map.rooms.find((r) => !r.cleared) || (game.portal ? null : null);
-        path = target ? bfs(tx, ty, (x, y) => x > target.x + 2 && x < target.x + target.w - 3 && y > target.y + 2 && y < target.y + target.h - 3) : (game.portal ? bfs(tx, ty, (x, y) => x === Math.floor(game.portal.x / 16) && y === Math.floor(game.portal.y / 16)) : []);
+        // follow the floor's story: the beat the wards are waiting on, then the key, the gate, the guard, the stair
+        const near = (px, py, rad = 1) => { const gx = Math.floor(px / 16), gy = Math.floor(py / 16); return bfs(tx, ty, (x, y) => Math.abs(x - gx) <= rad && Math.abs(y - gy) <= rad); };
+        const inRoom = (r) => bfs(tx, ty, (x, y) => x > r.x + 2 && x < r.x + r.w - 3 && y > r.y + 2 && y < r.y + r.h - 3);
+        const rooms = game.map.rooms, caps = (S.captives || []).filter((c) => !c.freed), st = game.obj ? game.stage : 0, info = st && st < 5 ? game.stageInfo(st) : null;
+        apCap = null; path = [];
+        if (game.portal) path = near(game.portal.x, game.portal.y, 0);
+        else if (!game.obj) { const target = rooms.find((r) => !r.cleared); if (target) path = inRoom(target); }
+        else if (info && info.visit !== undefined) { const r = rooms.find((q) => q.sec === info.visit && q !== game.map.exit); if (r) path = inRoom(r); }
+        else if (st === 1 || st === 4) { const mine = caps.filter((c) => st === 4 || c.room.sec <= 1).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)); for (const c of mine) { path = near(c.x, c.y + 20, 1); if (path.length || Math.hypot(c.x - p.x, c.y + 20 - p.y) < 30) { apCap = c; break; } } }
+        else if (st === 2 && game.keyObj) path = near(game.keyObj.x, game.keyObj.y, 0);
+        else if (st === 3) { const r = rooms.find((q) => q.sec === 3 && q.role === 'arena' && !q.cleared); if (r) path = inRoom(r); }
+        else if (game.lockCells && !game.hasKey && game.keyObj) path = near(game.keyObj.x, game.keyObj.y, 0);
+        else if (game.lockCells && game.locks.length) { for (const L of game.locks) { path = near(L.x, L.y - 8, 1); if (path.length) break; } }
+        else if (game.map.exit && !game.map.exit.cleared) path = inRoom(game.map.exit);
+        if (!path.length && !apCap && !game.portal) { const target = rooms.find((r) => !r.cleared && bfs(tx, ty, (x, y) => x === r.cx && y === r.cy).length); if (target) path = inRoom(target); }
       }
+      // at a cage: swing at it until the captive is out
+      if (apCap && !apCap.freed && Math.hypot(apCap.x - p.x, apCap.y + 20 - p.y) < 34) { input.mouse.x = apCap.x - game.cam.x; input.mouse.y = apCap.y - 16 - game.cam.y; if (Math.floor(game.t * 4) !== Math.floor((game.t - dt) * 4)) input.pressed.add('KeyV'); }
+      // wedged on a prop: break it, sidestep, dash
+      stuckT += dt; if (stuckT > 1.2) { const moved = Math.hypot(p.x - stuckAt[0], p.y - stuckAt[1]); stuckAt = [p.x, p.y]; stuckT = 0; if (moved < 6 && path.length) { input.pressed.add('KeyV'); input.pressed.add('Space'); pathT = 0; } }
       const nxt = path.find(([x, y]) => Math.hypot((x + 0.5) * 16 - p.x, (y + 0.5) * 16 - p.y) > 10);
       if (nxt) { const dx = (nxt[0] + 0.5) * 16 - p.x, dy = (nxt[1] + 0.5) * 16 - p.y, l = Math.hypot(dx, dy); mx = dx / l; my = dy / l; input.mouse.x = p.x + dx / l * 60 - game.cam.x; input.mouse.y = p.y - 12 + dy / l * 60 - game.cam.y; }
     }
     if (mx > 0.35) input.keys.add('KeyD'); if (mx < -0.35) input.keys.add('KeyA'); if (my > 0.35) input.keys.add('KeyS'); if (my < -0.35) input.keys.add('KeyW');
   };
+  window.__autopilot = autopilot;   // test aid: tools/qa/t_boss.mjs steps it by hand
   let last = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);

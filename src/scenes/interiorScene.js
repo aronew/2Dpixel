@@ -61,7 +61,7 @@ const WALLP = { wall_shelf: 14, antlers: 16, shield_swords: 14, tool_board: 12, 
 export const THEMES = {
   tavern: {
     name: 'The Rootling Hearth', ambient: [0.34, 0.29, 0.33], light: WARM, plain: 112, windows: [80, 144],
-    wings: { L: { w: 9, h: 9, dy: 2, sx: 4 }, R: { w: 9, h: 9, dy: 2, sx: 1 } },
+    wings: { L: { w: 9, h: 11, dy: 1, sx: 4 }, R: { w: 9, h: 11, dy: 1, sx: 1 } },
     keeper: [150, 30], talk: [150, 74], wander: [64, 200, 92, 108],
     rugs: [['H', 8, 16, 60, 34, 0], ['H', 22, 134, 92, 46, 0], ['R', 20, 62, 70, 44, 0]],
     props: [
@@ -77,18 +77,19 @@ export const THEMES = {
       ['p:candelabra stand', 'H', 212, 110], ['s_fern', 'H', 10, 184], ['s_barrel', 'H', 212, 186], ['s_crate', 'H', 196, 188],
       // kitchen and pantry
       ['f_cauldron', 'L', 72, 34], ['cupboard', 'L', 22, 7], ['wall_shelf', 'L', 112, 0], ['s_ham', 'L', 54, 0], ['s_ham', 'L', 90, 0],
-      ['feast_table', 'L', 104, 78], ['s_stool', 'L', 132, 70], ['s_bread', 'L', 76, 82], ['p:large crate', 'L', 22, 110], ['p:crate with bread (bottom left)', 'L', 14, 136],
-      ['p:grain sack', 'L', 44, 138], ['p:small crate (center)', 'L', 46, 114], ['s_apples', 'L', 70, 138], ['s_pumpkins', 'L', 128, 136], ['s_cheese', 'L', 104, 138],
+      ['feast_table', 'L', 104, 78], ['s_stool', 'L', 132, 70], ['s_bread', 'L', 76, 82], ['p:large crate', 'L', 22, 142], ['p:crate with bread (bottom left)', 'L', 14, 168],
+      ['p:grain sack', 'L', 44, 170], ['p:small crate (center)', 'L', 46, 146], ['s_apples', 'L', 70, 170], ['s_pumpkins', 'L', 128, 168], ['s_cheese', 'L', 104, 170],
       ['s_bucket', 'L', 12, 64], ['s_barrel', 'L', 132, 22], ['s_keg', 'L', 12, 36],
       // the snug: beds for rescued Rootlings, a card table, a book corner
       ['bed', 'R', 24, 14], ['bed', 'R', 72, 14], ['s_side_table', 'R', 48, 10], ['bookshelf', 'R', 122, 7], ['shield_swords', 'R', 98, 0],
-      ['round_table', 'R', 54, 92], ['s_stool', 'R', 26, 88], ['s_stool', 'R', 82, 88], ['s_chair_b', 'R', 54, 112], ['s_wine_rack', 'R', 130, 60],
-      ['s_fern', 'R', 132, 136], ['s_sack', 'R', 14, 138], ['s_jug', 'R', 110, 136], ['s_candle_stand', 'R', 12, 60],
+      ['round_table', 'R', 54, 92], ['s_stool', 'R', 26, 88], ['s_stool', 'R', 82, 88], ['s_chair_b', 'R', 54, 144], ['s_wine_rack', 'R', 130, 60],
+      ['s_fern', 'R', 132, 168], ['s_sack', 'R', 14, 170], ['s_jug', 'R', 110, 168], ['s_candle_stand', 'R', 12, 60],
+      ['candelabra', 'R', 128, 104], ['s_barrel', 'R', 60, 168], ['s_crate', 'R', 80, 170], ['candelabra', 'L', 12, 104], ['s_candle_stand', 'L', 134, 112], ['s_stool', 'L', 84, 124], ['s_keg', 'L', 132, 150],
     ],
   },
   forge: {
     name: 'Ironbark Forge', ambient: [0.37, 0.33, 0.37], wingLight: 0.62, light: [1.0, 0.55, 0.25], plain: 22, windows: [80, 144],
-    wings: { L: { w: 8, h: 9, dy: 1, sx: 0 }, R: { w: 9, h: 10, dy: 1, sx: 5 } },
+    wings: { L: { w: 8, h: 11, dy: 0, sx: 0 }, R: { w: 9, h: 12, dy: 0, sx: 5 } },
     keeper: [112, 58], talk: [112, 84], wander: [24, 200, 100, 150],
     rugs: [['R', 34, 70, 76, 40, 3]],
     props: [
@@ -100,15 +101,15 @@ export const THEMES = {
       ['brazier', 'H', 14, 60], ['brazier', 'H', 210, 60], ['s_horseshoes', 'H', 60, 186], ['s_chain', 'H', 84, 150], ['sword_barrel', 'H', 14, 110],
       // store room: ore, coal, crates
       ['f_storage', 'L', 34, 14], ['p:cluster of four barrels', 'L', 96, 22], ['p:pile of sacks', 'L', 22, 60], ['s_crate', 'L', 110, 62], ['s_crate', 'L', 96, 70],
-      ['s_coal_scuttle', 'L', 16, 104], ['s_ingots', 'L', 40, 136], ['s_barrel', 'L', 112, 132], ['s_barrel_side', 'L', 84, 138], ['s_bucket', 'L', 14, 136], ['s_whetstone', 'L', 64, 104], ['s_candle_stand', 'L', 66, 40], ['s_brazier', 'L', 104, 102],
+      ['s_coal_scuttle', 'L', 16, 136], ['s_ingots', 'L', 40, 168], ['s_barrel', 'L', 112, 164], ['s_barrel_side', 'L', 84, 170], ['s_bucket', 'L', 14, 168], ['s_whetstone', 'L', 64, 136], ['s_candle_stand', 'L', 66, 40], ['s_brazier', 'L', 104, 134],
       // armoury and showroom
-      ['f_weapons', 'R', 38, 7], ['shield_rack', 'R', 98, 8], ['s_shield', 'R', 132, 0], ['armor_stand', 'R', 18, 70], ['armor_stand', 'R', 126, 70], ['spear_rack', 'R', 126, 124],
-      ['round_table', 'R', 72, 100], ['s_helmet', 'R', 44, 106], ['s_sword_rack', 'R', 100, 110], ['s_tool_chest', 'R', 18, 150], ['p:weapon rack with swords and axe', 'R', 62, 150], ['s_candle_stand', 'R', 100, 152],
+      ['f_weapons', 'R', 38, 7], ['shield_rack', 'R', 98, 8], ['s_shield', 'R', 132, 0], ['armor_stand', 'R', 18, 70], ['armor_stand', 'R', 126, 70], ['spear_rack', 'R', 126, 156],
+      ['round_table', 'R', 72, 100], ['s_helmet', 'R', 44, 106], ['s_sword_rack', 'R', 100, 110], ['s_tool_chest', 'R', 18, 182], ['p:weapon rack with swords and axe', 'R', 62, 182], ['s_candle_stand', 'R', 100, 184],
     ],
   },
   apothecary: {
     name: 'Deep-Glow Apothecary', ambient: [0.27, 0.3, 0.36], light: [0.45, 1.0, 0.8], plain: 18, windows: [],
-    wings: { L: { w: 9, h: 9, dy: 2, sx: 0 }, R: { w: 8, h: 9, dy: 2, sx: 6 } },
+    wings: { L: { w: 9, h: 11, dy: 1, sx: 0 }, R: { w: 8, h: 11, dy: 1, sx: 6 } },
     keeper: [112, 40], talk: [112, 80], wander: [24, 200, 100, 150],
     rugs: [['H', 60, 96, 104, 50, 2], ['R', 22, 60, 84, 44, 2]],
     props: [
@@ -119,16 +120,16 @@ export const THEMES = {
       ['herb_table', 'H', 40, 150], ['s_herb_basket', 'H', 74, 156], ['potion_crate', 'H', 190, 150], ['s_vials', 'H', 160, 158], ['s_stool3', 'H', 112, 128], ['s_books', 'H', 138, 132],
       ['s_mush_blue', 'H', 212, 186], ['s_herb_pot', 'H', 10, 186], ['s_scroll_pot', 'H', 196, 186], ['water_barrel', 'H', 16, 110], ['s_jar_green', 'H', 214, 110],
       // mushroom garden
-      ['f_mushbed', 'L', 40, 16], ['mush_planter', 'L', 110, 12], ['herb_rack', 'L', 76, 0], ['mush_planter', 'L', 30, 80], ['mush_planter', 'L', 30, 124], ['f_mushbed', 'L', 108, 132],
-      ['s_bucket', 'L', 72, 60], ['s_mush_blue', 'L', 76, 100], ['mush_pot', 'L', 130, 70], ['s_herb_pot', 'L', 12, 40], ['s_herb_pot', 'L', 132, 100], ['s_sack', 'L', 70, 138],
+      ['f_mushbed', 'L', 40, 16], ['mush_planter', 'L', 110, 12], ['herb_rack', 'L', 76, 0], ['mush_planter', 'L', 30, 80], ['mush_planter', 'L', 30, 156], ['f_mushbed', 'L', 108, 164],
+      ['s_bucket', 'L', 72, 60], ['s_mush_blue', 'L', 76, 132], ['mush_pot', 'L', 130, 70], ['s_herb_pot', 'L', 12, 40], ['s_herb_pot', 'L', 132, 132], ['s_sack', 'L', 70, 170],
       // laboratory
-      ['f_still', 'R', 44, 8], ['f_vat', 'R', 102, 12], ['s_herbs_hang', 'R', 74, 0], ['alch_table', 'R', 30, 72], ['cauldron_green', 'R', 96, 96], ['bookshelf', 'R', 24, 134],
-      ['books_candle', 'R', 62, 134], ['s_spellbook', 'R', 112, 60], ['s_skull_candle', 'R', 14, 100], ['s_jar_green', 'R', 114, 136], ['s_potions', 'R', 92, 138],
+      ['f_still', 'R', 44, 8], ['f_vat', 'R', 102, 12], ['s_herbs_hang', 'R', 74, 0], ['alch_table', 'R', 30, 72], ['cauldron_green', 'R', 96, 96], ['bookshelf', 'R', 24, 166],
+      ['books_candle', 'R', 62, 166], ['s_spellbook', 'R', 112, 60], ['s_skull_candle', 'R', 14, 132], ['s_jar_green', 'R', 114, 168], ['s_potions', 'R', 92, 170],
     ],
   },
   shrine: {
     name: 'Hall of Memories', ambient: [0.27, 0.25, 0.36], light: [0.75, 0.5, 1.0], plain: 20, windows: [],
-    wings: { L: { w: 7, h: 8, dy: 3, sx: 0 }, R: { w: 7, h: 8, dy: 3, sx: 7 } },
+    wings: { L: { w: 7, h: 10, dy: 2, sx: 0 }, R: { w: 7, h: 10, dy: 2, sx: 7 } },
     keeper: [112, 70], talk: [112, 104], wander: [24, 200, 100, 150],
     rugs: [['H', 92, 96, 40, 96, 1], ['L', 20, 50, 72, 40, 1], ['R', 20, 50, 72, 40, 1]],
     props: [
@@ -139,9 +140,9 @@ export const THEMES = {
       ['pew', 'H', 44, 130], ['pew', 'H', 180, 130], ['pew', 'H', 44, 166], ['pew', 'H', 180, 166], ['s_cushion', 'H', 112, 122],
       ['candles', 'H', 14, 96], ['candles', 'H', 210, 96], ['s_candles', 'H', 14, 186], ['s_candles', 'H', 210, 186], ['s_urn', 'H', 12, 44], ['s_urn', 'H', 212, 44], ['s_wreath', 'H', 112, 0],
       // archive of recovered memories
-      ['scroll_rack', 'L', 26, 7], ['bookshelf', 'L', 76, 7], ['lectern', 'L', 54, 68], ['s_scroll_pot', 'L', 12, 110], ['s_books', 'L', 34, 114], ['s_candle_v', 'L', 98, 60], ['tablet', 'L', 92, 112],
+      ['scroll_rack', 'L', 26, 7], ['bookshelf', 'L', 76, 7], ['lectern', 'L', 54, 68], ['s_scroll_pot', 'L', 12, 142], ['s_books', 'L', 34, 146], ['s_candle_v', 'L', 98, 60], ['tablet', 'L', 92, 144],
       // reliquary chapel
-      ['altar', 'R', 56, 10], ['s_lantern_v', 'R', 18, 16], ['s_lantern_v', 'R', 94, 16], ['reliquary', 'R', 56, 76], ['crystals', 'R', 96, 110], ['urn', 'R', 16, 108], ['s_cushion', 'R', 56, 104], ['column', 'R', 16, 60],
+      ['altar', 'R', 56, 10], ['s_lantern_v', 'R', 18, 16], ['s_lantern_v', 'R', 94, 16], ['reliquary', 'R', 56, 76], ['crystals', 'R', 96, 142], ['urn', 'R', 16, 140], ['s_cushion', 'R', 56, 136], ['column', 'R', 16, 60],
     ],
   },
 };
@@ -173,13 +174,14 @@ export async function loadFurniture() {
 // entry corridor running south out of the hall. Returns the map plus each room's floor rect (tiles).
 export function buildInteriorMap(id) {
   const th = THEMES[id], WL = th.wings.L, WR = th.wings.R;
-  const hx = MX0 + WL.w + 2, w = hx + HALL_W + 2 + WR.w + MX0, h = 23, cells = new Uint8Array(w * h).fill(WALL);
-  const rooms = { H: { x: hx, y: HYF, w: HALL_W, h: HALL_H, sx: 0 }, L: { x: MX0, y: HYF + WL.dy, w: WL.w, h: WL.h, sx: WL.sx }, R: { x: hx + HALL_W + 2, y: HYF + WR.dy, w: WR.w, h: WR.h, sx: WR.sx } };
+  const pad = Math.max(0, 40 - (2 * MX0 + WL.w + WR.w + HALL_W + 4)), mx = MX0 + (pad >> 1);   // narrower buildings sit centred on the 640px screen
+  const hx = mx + WL.w + 2, w = Math.max(40, hx + HALL_W + 2 + WR.w + MX0), h = 23, cells = new Uint8Array(w * h).fill(WALL);
+  const rooms = { H: { x: hx, y: HYF, w: HALL_W, h: HALL_H, sx: 0 }, L: { x: mx, y: HYF + WL.dy, w: WL.w, h: WL.h, sx: WL.sx }, R: { x: hx + HALL_W + 2, y: HYF + WR.dy, w: WR.w, h: WR.h, sx: WR.sx } };
   const open = (x0, y0, ww, hh) => { for (let y = y0; y < y0 + hh; y++) for (let x = x0; x < x0 + ww; x++) cells[y * w + x] = FLOOR; };
   for (const r of Object.values(rooms)) open(r.x, r.y, r.w, r.h);
   open(hx - 2, HYF + DOOR_ROW, 2, 2); open(hx + HALL_W, HYF + DOOR_ROW, 2, 2); // doorways through the partitions
   open(hx + 6, HYF + HALL_H, 2, 3); // entry corridor
-  return { w, h, cells, seed: 31 + id.length * 7, interior: id, rooms: null, irooms: rooms, start: { cx: hx + 6.5, cy: HYF + HALL_H + 1.4 } };
+  return { w, h, cells, seed: 31 + id.length * 7, interior: id, rooms: null, irooms: rooms, start: { cx: hx + 6.5, cy: HYF + HALL_H + 0.25 } };
 }
 
 function bake(map, th, shell) {
@@ -205,16 +207,33 @@ function bake(map, th, shell) {
       const r = rooms.find((q) => tx >= q.x && tx < q.x + q.w && ty >= q.y && ty < q.y + q.h);
       if (r) col = S(FX + r.sx * T + (x - r.x * T), FY + (y - r.y * T));
       else col = S(FX + mod(x - Hr.x * T, FW), FY + mod(y - Hr.y * T, FHT)); // doorways and the corridor continue the hall's floor
+      // lift the boards a step so furniture legs and dark armour separate from them
+      col = [Math.min(255, col[0] * 1.2 + 9), Math.min(255, col[1] * 1.2 + 7), Math.min(255, col[2] * 1.2 + 8)];
+      if (!r && ty < HYF + HALL_H) {
+        // a doorway threshold: short boards laid across the opening between two worn sill beams
+        const lx = mod(x - Hr.x * T, 2 * T), dw = C(x - 1, y) !== 2 || C(x + 1, y) !== 2, edge = lx < 2 || lx >= 2 * T - 2, pl = Math.floor(y / 5), sh = 0.9 + 0.1 * ((pl * 7 + tx * 3) % 3) / 2;
+        col = edge ? (lx === 0 || lx === 2 * T - 1 ? BEAM[1] : BEAM[3]) : y % 5 === 0 ? [44, 26, 18] : (lx * 3 + pl * 5) % 23 === 0 ? [70, 42, 26] : [116 * sh, 72 * sh, 42 * sh];
+        if (dw) col = BEAM[0];
+      }
       // contact shade where the floor meets our own walls
       let ao = 1;
       for (let k = 1; k <= 5; k++) if (C(x - k, y) === 0 || C(x + k, y) === 0) { ao = Math.min(ao, 0.62 + k * 0.075); break; }
       for (let k = 1; k <= 4; k++) if (C(x, y + k) === 0) { ao = Math.min(ao, 0.7 + k * 0.07); break; }
-      if (!r) for (let k = 1; k <= 9; k++) if (C(x, y - k) === 1) { ao = Math.min(ao, 0.5 + k * 0.055); break; }
+      if (!r) for (let k = 1; k <= 6; k++) if (C(x, y - k) === 1) { ao = Math.min(ao, 0.6 + k * 0.07); break; }
       if (ao < 1) col = [col[0] * ao, col[1] * ao, col[2] * ao];
     } else if (c === 1) {
       const fy = frow[ty * map.w + tx] * T + (y % T);
       const r = rooms.find((q) => tx >= q.x && tx < q.x + q.w && ty >= q.y - 3 && ty < q.y);
-      col = r ? S(FX + r.sx * T + (x - r.x * T), fy) : S(th.plain + mod(x, 32), fy); // lintels over doorways reuse a plain stretch of the wall
+      if (r) col = S(FX + r.sx * T + (x - r.x * T), fy);
+      else {
+        // over a doorway: a panelled timber lintel (dark boards, a rail, and a heavy header beam on the opening)
+        const lx = mod(x - Hr.x * T, 2 * T), bd = lx % 8, sh = 0.85 + 0.15 * ((Math.floor(x / 8) * 5) % 3) / 2;
+        col = fy >= FACE - 7 ? BEAM[fy === FACE - 7 ? 4 : fy >= FACE - 2 ? 1 : fy === FACE - 4 ? 2 : 3]
+          : lx < 3 || lx >= 2 * T - 3 ? BEAM[lx === 0 || lx === 2 * T - 1 ? 0 : 2]
+          : fy === 22 || fy === 23 ? BEAM[fy === 22 ? 2 : 0]
+          : bd === 0 ? [30, 16, 12] : bd === 1 ? [88 * sh, 50 * sh, 30 * sh] : [66 * sh, 36 * sh, 22 * sh];
+        if (fy >= FACE - 7 && (lx === 5 || lx === 2 * T - 6) && fy > FACE - 6 && fy < FACE - 2) col = [226, 170, 104]; // peg heads
+      }
       if (r && glow(col)) emi.set(x, y, col, 220);
       if (fy < 3) col = BEAM[fy === 0 ? 1 : fy === 1 ? 4 : 3];           // the timber beam that caps every wall face
       else if (fy === 3) col = [col[0] * 0.55, col[1] * 0.55, col[2] * 0.55];
@@ -288,13 +307,13 @@ export function setupInteriorScene(R, id, F, profile) {
   // light: a soft pool in each room, glowing windows on the hall's back wall, a warm spill at the door
   const Hr = rm.H;
   light((Hr.x + Hr.w / 2) * T, (Hr.y + Hr.h * 0.55) * T, 200, th.light, 0.34, 0.03);
-  for (const k of ['L', 'R']) light((rm[k].x + rm[k].w / 2) * T, (rm[k].y + rm[k].h * 0.5) * T, 140, th.light, th.wingLight || 0.36, 0.03);
+  for (const k of ['L', 'R']) light((rm[k].x + rm[k].w / 2) * T, (rm[k].y + rm[k].h * 0.5) * T, 170, th.light, (th.wingLight || 0.36) + 0.16, 0.03);
   for (const r of Object.values(rm)) for (const wx of th.windows || []) { const lx = wx - r.sx * T; if (lx > 4 && lx < r.w * T - 4) light(r.x * T + lx, r.y * T - 22, 64, th.light, 0.7, 0.04); }
   const ex = (Hr.x + 7) * T, ey = (HYF + HALL_H + 2.4) * T;
   light(ex, ey - 8, 90, [1.0, 0.74, 0.5], 0.85, 0.03);
   const kx = ox('H') + th.keeper[0], ky = oy('H') + th.keeper[1];
   interact.push({ kind: 'building', id, x: ox('H') + th.talk[0], y: oy('H') + th.talk[1], r: 28, label: id === 'shrine' ? 'Commune' : 'Talk', keeper: true });
-  interact.push({ kind: 'exit', x: ex, y: ey, r: 22, label: 'Leave' });
+  interact.push({ kind: 'exit', x: ex, y: ey + 2, r: 20, label: 'Leave' });
   const wd = th.wander;
   return { map, anim, lights, meshes, solid, interact, breakables, camX: 0, camY: 0, hud: drawHud, town: true, interior: id, ambient: th.ambient,
     keeperAt: [kx, ky], wander: [ox('H') + wd[0], ox('H') + wd[1], oy('H') + wd[2], oy('H') + wd[3]], buildings: {} };

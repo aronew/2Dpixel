@@ -44,6 +44,9 @@ function minimap(ctx, map, st, x, y, w, h) {
     if (r.isExit) { R(ctx, PAL.ink, r.cx - ox + x - 2, r.cy - oy + y - 2, 5, 5); R(ctx, r.cleared ? PAL.violet : PAL.red, r.cx - ox + x - 1, r.cy - oy + y - 1, 3, 3); }
   }
   for (const e of st.enemies || []) R(ctx, '#ec6a4c', Math.floor(e.x / 16) - ox + x, Math.floor(e.y / 16) - oy + y, 1, 1);
+  // wards that still hold: a teal bar across the doorway; the ones the current beat will bring down blink
+  if (st.objective) for (const w of st.objective.wards || []) { const wx = Math.floor(w.x / 16) - ox + x, wy = Math.floor((w.y - 4) / 16) - oy + y, nx = w.sec === st.objective.wardNext; R(ctx, PAL.ink, wx - 1, wy - 1, 3, 3); }
+  if (st.objective) for (const w of st.objective.wards || []) { const wx = Math.floor(w.x / 16) - ox + x, wy = Math.floor((w.y - 4) / 16) - oy + y, nx = w.sec === st.objective.wardNext; R(ctx, nx ? (blinkM ? '#eafffb' : '#3fe0c8') : '#1f8f8a', wx, wy, 1, 1); }
   for (const mk of (st.objective && st.objective.marks) || []) { const mx = Math.floor(mk.x) - ox + x, my = Math.floor(mk.y) - oy + y; R(ctx, PAL.ink, mx - 2, my - 2, 5, 5); R(ctx, mk.c, mx - 1, my - 1, 3, 3); if (blinkM) R(ctx, '#ffffff', mx, my, 1, 1); }
   ctx.restore();
   const blink = Math.floor(performance.now() / 300) % 2;
@@ -85,10 +88,30 @@ export function drawHud(ctx, W, H, st = {}) {
     // objective tracker under the minimap: what the floor asks of you, ticked off as you go
     const ob = st.objective;
     if (ob) {
-      let y = st.map ? 104 : 40; const bw = Math.max(...ob.lines.map((l) => TW(l.text)), TW(ob.section || ''), 60) + 26; ctx.fillStyle = 'rgba(8,5,12,0.62)'; ctx.fillRect(W - 6 - bw, y - 3, bw, 16 + ob.lines.length * 10 + (ob.section ? 10 : 0)); R(ctx, '#3a2c44', W - 6 - bw, y - 3, bw, 1);
-      T(ctx, ob.title, W - 10, y, { a: 'r', f: 'b', c: PAL.gold }); y += 11;
-      if (ob.section) { T(ctx, ob.section, W - 10, y, { a: 'r', c: '#3fe0c8' }); y += 10; }
-      for (const l of ob.lines) { const c = l.done ? '#6f8f6a' : l.hot ? '#f0dcff' : l.optional ? PAL.dim : PAL.text; T(ctx, l.text, W - 20, y, { a: 'r', c }); R(ctx, PAL.ink, W - 17, y, 7, 7); R(ctx, l.done ? '#8fe07f' : l.hot ? '#bd8af0' : '#3a3344', W - 16, y + 1, 5, 5); if (l.done) { R(ctx, PAL.ink, W - 15, y + 3, 1, 2); R(ctx, PAL.ink, W - 14, y + 4, 1, 1); R(ctx, PAL.ink, W - 13, y + 2, 1, 2); } y += 10; }
+      // a compact framed plate: the section as its header, the current beat picked out on a bronze band
+      // with a blinking pip, the standing goals dim below it with tick boxes
+      const MAXW = 132, rows = [];
+      for (const l of ob.lines) wrap(l.text, l.hot ? MAXW - 8 : MAXW, 's').forEach((t, i) => rows.push({ t, l, first: i === 0 }));
+      const hasHot = rows.some((r) => r.l.hot), head = ob.section || ob.title;
+      const bw = Math.max(...rows.map((r) => TW(r.t) + (r.l.hot ? 8 : 0)), TW(head, 'b') - 12, 62) + 24, bh = 19 + rows.length * 9 + (hasHot ? 4 : 0);
+      const x0 = W - 8 - bw, y0 = st.map ? 101 : 38;
+      plate(ctx, x0, y0, bw, bh, { rivets: false });
+      T(ctx, head, x0 + bw - 7, y0 + 4, { a: 'r', f: 'b', c: '#3fe0c8' });
+      R(ctx, PAL.bronze1, x0 + 6, y0 + 14, bw - 12, 1);
+      let y = y0 + 17, band = false;
+      for (const r of rows) {
+        const l = r.l;
+        if (l.hot) {
+          if (!band) { band = true; const n = rows.filter((q) => q.l === l).length; R(ctx, '#3a2414', x0 + 4, y - 1, bw - 8, n * 9 + 2); R(ctx, PAL.bronze2, x0 + 4, y - 1, 1, n * 9 + 2); R(ctx, PAL.bronze1, x0 + 5, y - 1, bw - 9, 1); }
+          T(ctx, r.t, x0 + bw - 16, y, { a: 'r', c: '#fff3c4' });
+          if (r.first) { const bl = Math.floor(time * 2.5) % 2; R(ctx, PAL.ink, x0 + bw - 13, y, 7, 7); R(ctx, bl ? '#fff3c4' : PAL.gold, x0 + bw - 12, y + 1, 5, 5); R(ctx, PAL.ink, x0 + bw - 10, y + 3, 1, 1); }
+          y += 9; if (rows[rows.indexOf(r) + 1]?.l !== l) y += 4;
+        } else {
+          T(ctx, r.t, x0 + bw - 16, y, { a: 'r', c: l.done ? '#5f7f5c' : l.optional ? '#6f6878' : PAL.dim, sh: false });
+          if (r.first) { R(ctx, PAL.ink, x0 + bw - 13, y, 7, 7); R(ctx, l.done ? '#8fe07f' : '#3a3344', x0 + bw - 12, y + 1, 5, 5); if (l.done) { R(ctx, PAL.ink, x0 + bw - 11, y + 3, 1, 2); R(ctx, PAL.ink, x0 + bw - 10, y + 4, 1, 1); R(ctx, PAL.ink, x0 + bw - 9, y + 2, 1, 2); } }
+          y += 9;
+        }
+      }
     }
   }
   // ---- TOP CENTRE: boss bar

@@ -70,8 +70,8 @@ export class Game {
     p.shadow = R.sprite(SP.shadowBlob(14, 6), { kind: 2, x: p.x, y: p.y, ax: 7, ay: 3 });
     p.ring = R.sprite(SP.footRing(18, 7), { kind: 1, x: p.x, y: p.y, ax: 9, ay: 3, alpha: 0.55 });
     const f0 = chars.hero.rot.south;
-    p.mesh = R.sprite(f0.img, { emi: f0.emi, x: p.x, y: p.y, ax: f0.ax ?? chars.hero.ax, ay: f0.ay ?? chars.hero.ay, rim: 0.45, rimCol: [0.85, 0.7, 1.0] });
-    p.light = { x: p.x, y: p.y, r: 60, c: [0.8, 0.7, 1.0], i: 0.3, base: 0.3 };
+    p.mesh = R.sprite(f0.img, { emi: f0.emi, x: p.x, y: p.y, ax: f0.ax ?? chars.hero.ax, ay: f0.ay ?? chars.hero.ay, rim: 0.7, outl: 0.34, rimE: 0.13, lift: 0.14, selfE: 0.05, rimCol: [0.8, 0.74, 1.0] });
+    p.light = { x: p.x, y: p.y, r: 76, c: [0.86, 0.78, 1.0], i: 0.46, base: 0.46 };
     scene.lights.push(p.light);
     this.bolts = []; this.enemies = []; this.eshots = []; this.ghosts = []; this.nums = []; this.pulses = []; this.decals = [];
     this.kills = 0; this.wave = 0;
@@ -330,7 +330,7 @@ export class Game {
     const shImg = kind === 'alchemist' ? (this.shadowB || (this.shadowB = SP.shadowBlob(38, 11))) : D.big ? (kind === 'warden' ? (this.shadowW || (this.shadowW = SP.shadowBlob(22, 7))) : (this.shadowXL || (this.shadowXL = SP.shadowBlob(30, 9)))) : kind === 'penitent' ? this.shadowL : this.shadow;
     e.shadow = this.R.sprite(shImg, { kind: 2, x, y, ax: shImg.w >> 1, ay: Math.round(shImg.h * 0.6) });
     const f = ch.rot.south;
-    e.mesh = this.R.sprite(f.img, { emi: f.emi, x, y, ax: f.ax ?? ch.ax, ay: f.ay ?? ch.ay, rim: kind === 'imp' ? 0.55 : 0.35, rimCol: D.rim });
+    e.mesh = this.R.sprite(f.img, { emi: f.emi, x, y, ax: f.ax ?? ch.ax, ay: f.ay ?? ch.ay, rim: kind === 'imp' ? 0.65 : 0.55, outl: 0.22, rimE: 0.1, lift: 0.18, selfE: 0.04, rimCol: D.rim });
     e.light = { x, y: y - 10, r: kind === 'alchemist' ? 130 : D.big ? 80 : 34, c: D.glow, i: D.big ? 0.9 : 0.35, base: D.big ? 0.9 : 0.35 };
     this.S.lights.push(e.light);
     this.enemies.push(e);
@@ -904,9 +904,21 @@ export class Game {
     // and each section's ward falls when the beat of the one before it is done (see stageDone)
     this.stage = 1; this.wards = []; this.wardCells = new Set();
     { const g = this.gateImg || (this.gateImg = SP.gate());
-      for (const r of map.rooms || []) { if (!(r.sec >= 2) || r === map.exit) continue;
-        for (const [x, y] of r.doors || []) { const k = y * 10000 + x; if (this.wardCells.has(k) || (this.lockCells && this.lockCells.has(k))) continue; this.wardCells.add(k);
-          const gx = x * T + 8, gy = (y + 1) * T - 1, m = this.R.sprite(g.img, { emi: g.emi, x: gx, y: gy, ax: 8, ay: g.img.h - 1, sortY: gy }); m.material.uniforms.tint.value.setRGB(0.55, 1.5, 1.4); this.wards.push({ m, x: gx, y: gy, sec: r.sec, cell: k }); } } }
+      // only the doorways that matter are warded: for each stage, walk the floor from the start with every
+      // later section's doorways shut, and ward just the shut doorways that walk can touch. Doorways between
+      // two sealed sections stay bare, so a ward always stands between open ground and sealed ground.
+      const W = map.w, H = map.h, sealed = (map.rooms || []).filter((r) => r.sec >= 2 && r !== map.exit), need = new Map();
+      for (let s = 1; s <= 4 && map.start; s++) {
+        const shut = new Map(); for (const r of sealed) if (r.sec > s) for (const [x, y] of r.doors || []) if (!shut.has(y * W + x)) shut.set(y * W + x, r.sec);
+        const seen = new Uint8Array(W * H), q = [map.start.cy * W + map.start.cx]; seen[q[0]] = 1;
+        for (let h = 0; h < q.length; h++) { const c = q[h], cx = c % W, cy = (c / W) | 0;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = cx + dx, Y = cy + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const j = Y * W + X; if (seen[j] || map.cells[j] === WALL || (this.lockCells && this.lockCells.has(Y * 10000 + X))) continue; seen[j] = 1;
+            if (shut.has(j)) { if (!need.has(j)) need.set(j, shut.get(j)); continue; } q.push(j); } }
+        // a doorway is a row of cells: the cells beside a touched one are warded with it
+        let grew = true; while (grew) { grew = false; for (const [j, sec] of shut) if (!need.has(j) && [1, -1, W, -W].some((d) => need.has(j + d) && shut.get(j + d) === sec)) { need.set(j, sec); grew = true; } }
+      }
+      for (const [j, sec] of need) { const x = j % W, y = (j / W) | 0, k = y * 10000 + x; if (this.lockCells && this.lockCells.has(k)) continue; this.wardCells.add(k);
+        const gx = x * T + 8, gy = (y + 1) * T - 1, m = this.R.sprite(g.img, { emi: g.emi, x: gx, y: gy, ax: 8, ay: g.img.h - 1, sortY: gy }); m.material.uniforms.tint.value.setRGB(0.55, 1.5, 1.4); this.wards.push({ m, x: gx, y: gy, sec, cell: k }); } }
     // secret rooms open when their cracked wall is broken
     for (const q of S.secrets || []) if (q.bk) q.bk.onBreak = (g2, b, dx, dy) => g2.openSecret(q, dx, dy);
   }
@@ -934,7 +946,9 @@ export class Game {
       else if (sec) this.toast(s === 5 ? "The way to the Warden's Gate opens" : sec.name + ' unsealed', '#3fe0c8');
     }
     // walking up to a ward that still holds says what it is waiting for
-    if (this.wards.length && !this.banner) for (const w of this.wards) if (Math.abs(w.x - p.x) < 30 && Math.abs(w.y - 8 - p.y) < 30) { if ((o.wardTold || 0) < this.t) { o.wardTold = this.t + 6; this.banner = { text: 'Warded', sub: this.stageInfo(this.stage).text + ' first', t: 0, col: '#3fe0c8' }; } break; }
+    if (this.wards.length && !this.banner) for (const w of this.wards) if (Math.abs(w.x - p.x) < 30 && Math.abs(w.y - 8 - p.y) < 30) { if ((o.wardTold || 0) < this.t) { o.wardTold = this.t + 6; const sec = (this.map.sections || [])[w.sec], now = this.stageInfo(this.stage).text, lc = (s) => s[0].toLowerCase() + s.slice(1);
+      // say what lies behind it and exactly what will bring it down
+      this.banner = { text: 'Warded: ' + (sec ? sec.name : 'The Way On'), sub: w.sec - 1 <= this.stage ? 'The ward falls when you ' + lc(now) : 'Sealed until later. For now, ' + lc(now), t: 0, col: '#3fe0c8' }; } break; }
   }
   openSecret(q, dx = 0, dy = -1) {
     if (q.open) return; const made = this.S.openSecret(q, this.breakables), P = this.P, x = (q.dx + 1) * T, y = q.dy * T, o = this.obj;
@@ -1101,7 +1115,7 @@ export class Game {
     for (const c of this.S.captives || []) if (c.seen && !c.freed) marks.push({ x: c.x / T, y: c.y / T, c: '#f2b154' });
     for (const i of this.S.interact || []) if (i.kind === 'memory' && i.seen && !i.used) marks.push({ x: i.x / T, y: i.y / T, c: '#d7b2f6' });
     if (this.keyObj && this.keyObj.seen) marks.push({ x: this.keyObj.x / T, y: this.keyObj.y / T, c: '#f3d7a4' });
-    return { title: 'Objectives', section: this.sectionName, lines, marks };
+    return { title: 'Objectives', section: this.sectionName, lines, marks, wards: this.wards, wardNext: this.stage + 1 };
   }
 
   spawnGhost() {

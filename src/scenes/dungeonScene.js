@@ -45,10 +45,10 @@ function papers(seed) {
 function crackOverlay(seed) {
   const img = new Img(32, 44), rnd = mulberry32(seed * 31 + 9), D = [10, 10, 18], H = [150, 164, 176];
   let x = 13 + rnd() * 6, y = 4;
-  const walk = (x0, y0, len, drift) => { let cx = x0, cy = y0; for (let i = 0; i < len && cy < 40; i++) { img.set(Math.round(cx), Math.round(cy), D); if (rnd() < 0.3) img.set(Math.round(cx) + 1, Math.round(cy), H); cy += 1; cx += drift + (rnd() - 0.5) * 1.8; cx = Math.max(2, Math.min(29, cx)); if (i > 4 && rnd() < 0.09) walk(cx, cy, len * 0.4, rnd() < 0.5 ? -0.9 : 0.9); } };
+  const walk = (x0, y0, len, drift) => { let cx = x0, cy = y0; for (let i = 0; i < len && cy < 40; i++) { img.set(Math.round(cx), Math.round(cy), D); if (len > 30 && i > 3 && i < 30 && i % 3) img.set(Math.round(cx) - 1, Math.round(cy), D); /* the main crack gapes a little */ if (rnd() < 0.3) img.set(Math.round(cx) + 1, Math.round(cy), H); cy += 1; cx += drift + (rnd() - 0.5) * 1.8; cx = Math.max(2, Math.min(29, cx)); if (i > 4 && rnd() < 0.09) walk(cx, cy, len * 0.4, rnd() < 0.5 ? -0.9 : 0.9); } };
   walk(x, y, 36, 0.1); walk(6 + rnd() * 4, 12, 16, 0.5); walk(24 + rnd() * 4, 9, 20, -0.4);
   for (const [bx, by] of [[4 + ((rnd() * 5) | 0), 15], [19 + ((rnd() * 5) | 0), 20]]) for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) img.set(bx + i, by + j, j === 3 || i === 7 ? D : j === 0 ? [122, 138, 156] : [88, 104, 126]);
-  for (let i = 0; i < 9; i++) img.set(3 + ((rnd() * 26) | 0), 40 + ((rnd() * 2) | 0), [96, 100, 112]);
+  for (let i = 0; i < 16; i++) img.set(3 + ((rnd() * 26) | 0), 39 + ((rnd() * 3) | 0), i % 3 ? [96, 100, 112] : [134, 150, 164]);
   return img;
 }
 // spilled vat fluid: a ragged teal pool with a bright rim and a few glass glints
@@ -376,12 +376,16 @@ export function setupDungeonScene(R, map, PR = null) {
     if (row) for (let j = 0; j < LAB_FACE_H; j++) for (let i = 0; i < 32; i++) { const c = row.img.get(q.dx * T + i, j); if (c && c[3]) face.set(i, j, c); }
     face.blit(crack, 0, 0);
     const m2 = R.sprite(crack, { x, y: y - 10, ax: 16, ay: 32, sortY: y + 1 }); meshes.push(m2);
+    // the tell, kept quiet: fallen chips of mortar on the floor under the crack and a breath of violet light through it
+    { const chips = new Img(30, 9), cr = mulberry32(map.seed * 7 + q.id * 5 + 3); for (let i = 0; i < 13; i++) { const cx = 2 + ((cr() * 25) | 0), cy = (cr() * cr() * 8) | 0, big = cr() < 0.4; chips.set(cx, cy, [122, 138, 156]); if (big) { chips.set(cx + 1, cy, [88, 104, 126]); chips.set(cx, cy + 1, [50, 60, 82]); } }
+      const cm = R.sprite(chips, { x, y: y + 1, ax: 15, ay: 0, sortY: 1 }); meshes.push(cm); q.tell = { chips: cm, L: light(x, y - 8, 30, [0.72, 0.46, 1.0], 0.55, 0.12) }; }
     // the hit point sits inside the wall face, so a swing lands whether the hero stands back or hugs the wall
     const bk = makeBreakable('crackedWall', { img: face, ax: 16, ay: 32, h: 42, w: 32 }, x, y - 10, m2, null, null, false);
     if (bk) { bk.r = 15; bk.h = 34; bk.secret = q; bk.sortY = y + 1; bk.pname = 'crackedWall'; breakables.push(bk); q.bk = bk; emit.push({ k: 'draught', x, y: y + 3, bk }); }
   }
   const openSecret = (q, liveBreakables) => {
     if (q.open) return; q.open = true; setSecret(q, FLOOR); map.rev = (map.rev || 0) + 1;
+    if (q.tell) { const i = lights.indexOf(q.tell.L); if (i >= 0) lights.splice(i, 1); q.tell.L = null; }
     const rect = { x0: Math.max(0, q.x - 4), y0: Math.max(0, q.y - 5), x1: Math.min(map.w - 1, q.x + q.w + 3), y1: q.dy };
     const fresh = new Map(bakeWalls(map, rect).map((rw) => [rw.ty, rw.img]));
     for (let ty = rect.y0; ty <= rect.y1; ty++) {
@@ -412,5 +416,56 @@ export function setupDungeonScene(R, map, PR = null) {
   if (map.stairAt) { const x = map.stairAt[0] * T + 8, y = map.stairAt[1] * T + 8, im = stairSprite(false); const m = R.sprite(im.img, { emi: im.emi, x, y, ax: 15, ay: 11, sortY: 2 }); meshes.push(m); stair = { x, y, mesh: m }; light(x, y - 6, 70, [0.7, 0.4, 1.0], 0.5, 0.1); }
   const water = []; for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.cells[y * map.w + x] === 2) water.push([x, y]);
   for (let k = 0; k < water.length; k += 6) { const [x, y] = water[k]; light(x * T + 8, y * T + 8, 40, [0.3, 0.9, 0.8], 0.25, 0.08); }
+  // ---- corridors. The walls either side are black tops, so the passage itself carries the dressing: bracket
+  // lanterns on the side walls throwing amber pools, copper pipe runs along the foot of the wall, and rubble,
+  // crates and sacks pushed against the edges (all breakable, none ever narrowing the way below three tiles)
+  {
+    const inRoom = (x, y) => map.rooms.some((r) => x >= r.x - 1 && x <= r.x + r.w && y >= r.y - 1 && y <= r.y + r.h);
+    const corr = (x, y) => isFloor(x, y) && !inRoom(x, y);
+    const bad = new Set(), mark = (x, y, d) => { for (let j = -d; j <= d; j++) for (let i = -d; i <= d; i++) bad.add((y + j) * 4096 + x + i); };
+    for (const sp of map.spikes || []) mark(sp.tx, sp.ty, 1);
+    for (const pl of map.plates || []) for (const [x, y] of pl.cells) mark(x, y, 1);
+    for (const a of map.arrows || []) { const dx = a.dir === 'E' ? 1 : a.dir === 'W' ? -1 : 0, dy = dx ? 0 : 1; for (let k = 0; k <= (a.len || 6); k++) mark(a.tx + dx * k, a.ty + dy * k, 1); }
+    for (const r of map.rooms) for (const [x, y] of r.doors || []) mark(x, y, 2);
+    for (const [x, y] of map.locks || []) mark(x, y, 2);
+    for (const q of map.secrets || []) mark(q.dx, q.dy, 3);
+    const ok = (x, y) => corr(x, y) && !bad.has(y * 4096 + x);
+    const lan = wallLantern(1), put = [], lastLan = new Map(), LOOSE = ['rubble', 'crate', 'sack', 'bucket', 'bonePile', 'coalPile', 'webCrate', 'firewood', 'rubble', 'sacks', 'spilledBarrel'];
+    const pipeImg = (len) => { const im = new Img(5, len); for (let y = 0; y < len; y++) { const br = y % 16 === 7 || y % 16 === 8, st = (y * 7) % 23 < 3;
+      const cols = br ? [[40, 44, 58], [96, 104, 124], [134, 150, 164], [70, 80, 98], [40, 44, 58]] : [[22, 16, 22], st ? [64, 96, 76] : [124, 78, 56], [168, 112, 78], st ? [50, 74, 60] : [92, 56, 42], [22, 16, 22]];
+      for (let x = 0; x < 5; x++) im.set(x, y, cols[x]); } for (let x = 0; x < 5; x++) { im.set(x, 0, [22, 16, 22]); im.set(x, len - 1, [22, 16, 22]); } return im; };
+    const loose = (x, y, flip) => { if (put.some(([px, py]) => Math.abs(px - x) < 44 && Math.abs(py - y) < 44)) return; const name = pickOf(LOOSE); if (!PR || !PR[name]) return; prop(PR[name], x, y, { flip }); put.push([x, y]); };
+    const runs = new Map();   // side walls: 'W12' -> consecutive rows
+    for (let y = 2; y < map.h - 2; y++) for (let x = 2; x < map.w - 2; x++) {
+      if (!corr(x, y)) continue;
+      const vert = isFloor(x, y - 1) && isFloor(x, y + 1), horiz = isFloor(x - 1, y) && isFloor(x + 1, y);
+      for (const [side, sx] of [['W', -1], ['E', 1]]) {
+        if (isFloor(x + sx, y) || !vert || !isFloor(x - sx, y) || !isFloor(x - 2 * sx, y) || !isFloor(x - 3 * sx, y)) continue;
+        const key = side + x; (runs.get(key) || runs.set(key, []).get(key)).push(y);
+        if (!ok(x, y)) continue;
+        const prev = lastLan.get(key) ?? -99, any = [...lastLan.entries()].some(([k, v]) => k !== key && Math.abs(Number(k.slice(1)) - x) < 9 && Math.abs(v - y) < 5);
+        if (y - prev >= 6 && !any && rand() < 0.6) {
+          lastLan.set(key, y); const lx = sx < 0 ? x * T + 9 : (x + 1) * T - 10, ly = y * T + 12;
+          // an iron bracket out of the wall, the lantern hanging from it
+          const bkt = new Img(11, 2); for (let i = 0; i < 11; i++) { bkt.set(i, 0, [96, 104, 124]); bkt.set(i, 1, [40, 44, 58]); }
+          meshes.push(R.sprite(bkt, { x: sx < 0 ? x * T : (x + 1) * T - 11, y: ly - lan.ay - 2, ax: 0, ay: 0, sortY: ly }));
+          meshes.push(R.sprite(lan.img, { emi: lan.emi, x: lx, y: ly, ax: lan.ax, ay: lan.ay, sortY: ly }));
+          light(lx - sx * 12, ly + 2, 150, [1.0, 0.62, 0.26], 1.7, 0.06);
+        } else if (rand() < 0.3) loose(sx < 0 ? x * T + 9 : x * T + 7, y * T + 12, sx > 0);
+      }
+      // the south edge of a passage running east-west, and the foot of its north face
+      if (horiz && ok(x, y) && !isFloor(x, y + 1) && isFloor(x, y - 1) && isFloor(x, y - 2) && isFloor(x, y - 3) && rand() < 0.16) loose(x * T + 8, y * T + 13, rand() < 0.5);
+      else if (horiz && ok(x, y) && !isFloor(x, y - 1) && isFloor(x, y + 1) && isFloor(x, y + 2) && isFloor(x, y + 3) && rand() < 0.1) loose(x * T + 8, y * T + 9, rand() < 0.5);
+    }
+    // pipe runs down the foot of the longer side walls
+    for (const [key, ys] of runs) {
+      let a = 0;
+      for (let i = 1; i <= ys.length; i++) if (i === ys.length || ys[i] !== ys[i - 1] + 1) {
+        const n = i - a; if (n >= 4 && rand() < 0.7) { const x = Number(key.slice(1)), y0 = ys[a], len = n * T - 6, im = pipeImg(len);
+          meshes.push(R.sprite(im, { x: key[0] === 'W' ? x * T + 1 : (x + 1) * T - 6, y: y0 * T + 3, ax: 0, ay: 0, sortY: y0 * T + 4 })); }
+        a = i;
+      }
+    }
+  }
   return { water, map, anim, lights, meshes, solid, breakables, interact, captives, stair, spikes, arrows, plates, emit, secrets: secretList, openSecret, camX: 0, camY: 0, hud: drawHud };
 }

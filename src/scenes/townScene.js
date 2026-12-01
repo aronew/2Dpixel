@@ -22,7 +22,7 @@ const MINI = { 0: 'hen', 1: 'henPeck', 2: 'henBrown', 3: 'chick', 4: 'crow', 5: 
 // The light sits near the FOOT of the prop so the pool lies on the ground around it. Colours are deep amber
 // (little blue) so a pool reads warm against the cool dusk ambient instead of washing out to pale.
 const WARM = [1.0, 0.6, 0.22], EMBER = [1.0, 0.46, 0.14], VIOLET = [0.72, 0.42, 1.0];
-const GLOW = { lamp: [6, -6, 136, WARM, 1.45, 0.04], slantern: [0, -8, 128, WARM, 1.5, 0.05], oillamp: [0, -4, 72, WARM, 0.95, 0.08], firepit: [0, -4, 128, EMBER, 1.5, 0.16], kettle: [0, -4, 96, EMBER, 1.15, 0.16],
+const GLOW = { lamp: [6, -4, 156, WARM, 2.0, 0.05], slantern: [0, -8, 128, WARM, 1.5, 0.05], oillamp: [0, -4, 72, WARM, 0.95, 0.08], firepit: [0, -4, 128, EMBER, 1.5, 0.16], kettle: [0, -4, 96, EMBER, 1.15, 0.16],
   cauldron: [0, -4, 104, EMBER, 1.15, 0.14], candles: [0, -4, 64, WARM, 0.8, 0.12], totem: [0, -18, 84, VIOLET, 0.95, 0.07], campfire: [0, -4, 168, EMBER, 1.8, 0.15] };
 // small standing things placed with {flat} that still need a contact shadow (true ground decals do not)
 const STANDS = new Set(['apples', 'fishbasket', 'bucket', 'jug', 'oillamp', 'candles', 'frog', 'kindling', 'fishing', 'herbs', 'pumpkins', 'shroomB', 'shroomR', 'mallet', 'wheel', 'coal']);
@@ -136,11 +136,19 @@ export function setupTownScene(R, map, A, profile) {
   };
   // place a named prop at tile coordinates (fractions allowed); glow, collision and breakability come from the tables above
   const dressed = [], dressedAll = [];
+  const lampGlow = new Img(6, 7);
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 6; i++) { const e = i === 0 || i === 5 || j === 0 || j === 6; if (e && (i === 0 || i === 5) && (j === 0 || j === 6)) continue; lampGlow.set(i, j, e ? [255, 150, 60] : j < 3 ? [255, 206, 120] : [255, 240, 190], e ? 200 : 255); }
   const P = (name, tx, ty, o = {}) => {
     const s = D[name]; if (!s) return null; if (s.h > 20) dressed.push([tx, ty]); dressedAll.push([tx, ty]);
     const x = Math.round(tx * T), y = Math.round(ty * T), g = GLOW[name];
     const m = put(s, x, y, { collide: SOLID[name] || 0, brk: BREAK.has(name) ? name : null, noShadow: (o.flat && !STANDS.has(name)) || s.h < 9, shadowScale: SHSCALE[name] || 0.9, shadowMax: s.h < 34 ? 7 : 99, thin: name === 'fence' || name === 'fence2', ...o, ...(name === 'fence' || name === 'fence2' ? { noShadow: false } : null) });
     if (g && !o.dark) light(x + g[0] * (o.flip ? -1 : 1), y + g[1], g[2], g[3], g[4], g[5]);
+    if (name === 'lamp' && !o.dark) {
+      // the hanging lantern burns: a lit pane (emissive, so it blooms) and a small light on the housing and post
+      const gx = x + (o.flip ? -6 : 6), gy = y - 36;
+      meshes.push(R.sprite(lampGlow, { kind: 1, x: gx, y: gy, ax: 3, ay: 6, sortY: y + 0.5 }));
+      light(gx, gy - 2, 46, WARM, 1.1, 0.08);
+    }
     return m;
   };
   const restored = BUILDINGS.filter((b) => (profile.town[b.id] || 0) > 0).length, ruinRatio = 1 - restored / BUILDINGS.length;
