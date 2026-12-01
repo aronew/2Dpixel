@@ -50,7 +50,7 @@ export function setupTownScene(R, map, A, profile) {
     const m = put(s, x, y, { shadowScale: 0.8 });
     const L = light(x, y - 30, 120, [1.0, 0.7, 0.4], lvl > 0 ? 0.9 : 0, 0.05);
     buildings[b.id] = { b, mesh: m, x, y, L };
-    interact.push({ kind: 'building', id: b.id, x, y: y + 10, r: 30, label: lvl > 0 ? b.name : `Ruined ${b.name.split(' ').slice(-1)[0]}` });
+    interact.push({ kind: lvl > 0 ? 'door' : 'building', id: b.id, x, y: y + 10, r: 30, label: lvl > 0 ? 'Enter ' + b.name : `Ruined ${b.name.split(' ').slice(-1)[0]}` });
   }
   // ---- the Spire gate
   const gx = 32 * T, gy = 8 * T + 4;

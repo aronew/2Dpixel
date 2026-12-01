@@ -5,8 +5,10 @@ import { generateFloor } from './world/dungeon.js';
 import { loadProps } from './art/props.js';
 import { buildTownMap, BUILDINGS } from './world/town.js';
 import { setupTownScene, loadTownAssets } from './scenes/townScene.js';
+import { setupInteriorScene, loadFurniture, THEMES } from './scenes/interiorScene.js';
 import { BASES } from './game/loot.js';
 import { loadUI } from './render/ui.js';
+import { drawTitle, titleItems } from './render/title.js';
 import { loadCharacter } from './art/sheets.js';
 import { Input } from './game/input.js';
 import { Game } from './game/game.js';
@@ -49,6 +51,7 @@ async function start() {
     loadCharacter({ name: 'apothecary', anims: { idle: { folder: 'idle', n: 8 } }, emissive: ([r, g, b]) => g > 170 && b > 150 && r < 150 }).catch(() => null),
   ]);
   const townA = await loadTownAssets();
+  const FURN = await loadFurniture();
   const critter = async (name, glow) => { const { loadImg: li, opaqueBounds: ob, emissiveFrom: ef } = await import('./art/sheets.js'); const img = await li(`/sprites/critters/${name}.png`); const b = ob(img); const f = { img, emi: glow ? ef(img, glow) : null, ax: Math.round((b.x0 + b.x1 + 1) / 2), ay: b.y1 }; return { rot: { south: f }, anims: {}, ax: f.ax, ay: f.ay }; };
   const biter = await critter('biter', ([r, g, b]) => r > 200 && g > 150 && b < 100);
   const spitter = await critter('spitter', ([r, g, b]) => g > 200 && r > 120 && b < 120);
@@ -74,10 +77,11 @@ async function start() {
   if (params.has('rich')) { profile.gold = 2000; profile.shards = 80; }
   if (params.has('town')) params.get('town').split(',').forEach((kv) => { const [k, v] = kv.split(':'); profile.town[k] = Number(v); });
   if (params.has('loot')) { const { rollItem } = await import('./game/loot.js'); for (let i = 0; i < 14; i++) profile.inv.push(rollItem(3, i % 5)); profile.gold = 412; profile.shards = 23; }
-  let S, game, floorN = 1, mode = sceneName === 'arena' ? 'arena' : sceneName === 'dungeon' ? 'dungeon' : 'town';
+  let S, game, floorN = 1, interiorId = null, mode = sceneName === 'arena' ? 'arena' : sceneName === 'dungeon' ? 'dungeon' : 'town';
   const seed0 = Number(params.get('seed')) || ((Math.random() * 1e6) | 0);
   const atmosphere = () => {
     const u = R.compMat.uniforms;
+    if (interiorId) { R.ambient.setRGB(0.62, 0.55, 0.6); u.fogAmt.value = 0.05; u.vign.value = 0.55; return; }
     if (mode === 'town') {
       // the more of Vaelora is restored, the brighter and clearer the town
       const k = BUILDINGS.filter((b) => (profile.town[b.id] || 0) > 0).length / BUILDINGS.length;
@@ -87,23 +91,25 @@ async function start() {
   };
   const build = (spawn) => {
     if (mode === 'arena') { S = setupTestScene(R, { dynamic: true }); }
+    else if (mode === 'town' && interiorId) { S = setupInteriorScene(R, interiorId, FURN, profile); }
     else if (mode === 'town') { S = setupTownScene(R, buildTownMap(), townA, profile); }
     else { const map = generateFloor(seed0 + profile.runs * 7919 + floorN * 977); S = setupDungeonScene(R, map, PR); }
     R.lights = S.lights; atmosphere();
     game = new Game(R, S, chars, input, NW, NH, { mode, floor: floorN, onExit: nextFloor, onDeath, onDescend, onSave: save, profile, icons, iconCanvases, spawn, forceBoss: params.has('boss'), settings });
-    game.onSettings = saveSettings; game.chars = chars;
-    if (mode === 'town') spawnTownNpcs();
+    game.onSettings = saveSettings; game.chars = chars; game.onEnter = enterBuilding; game.onLeaveInterior = leaveBuilding;
+    if (mode === 'town' && !interiorId) spawnTownNpcs();
+    if (interiorId) spawnKeeper();
     window.__game = game;
     if (params.get('sim') === '2' && !params.has('manual')) game.autoPick = true;
     if (params.has('boss') && game.map.exit) { const ex = game.map.exit; game.player.x = (ex.cx + 0.5) * 16; game.player.y = (ex.y + ex.h - 2.5) * 16; game.cam.x = game.player.x - NW / 2; game.cam.y = game.player.y - NH / 2; for (const r of game.map.rooms) if (r !== ex) r.cleared = true; }
     if (params.has('perk')) setTimeout(() => { game.gainXp(45); game.input.mouse.x = 320; game.input.mouse.y = 150; }, 1500);
     if (params.has('pause')) setTimeout(() => { game.pause = { sub: params.get('pause') || null, sel: 0 }; game.input.mouse.x = 320; game.input.mouse.y = 150; }, 1500);
     if (params.has('inv')) setTimeout(() => { game.paused = true; game.input.mouse.x = 300; game.input.mouse.y = 158; }, Number(params.get('inv')) || 1500);
-    HUD_STATE.area = mode === 'town' ? 'Vaelora' : 'Vat Depths';
+    HUD_STATE.area = interiorId ? THEMES[interiorId].name : mode === 'town' ? 'Vaelora' : 'Vat Depths';
   };
   const teardown = () => { for (const m of [...R.scene.children]) { R.scene.remove(m); m.geometry?.dispose(); m.material?.dispose(); } R.texCache.clear(); };
   const toTown = (msg) => {
-    teardown(); mode = 'town'; floorN = 1; profile.hp = null; save();
+    teardown(); mode = 'town'; interiorId = null; floorN = 1; profile.hp = null; save();
     build([32 * 16, 12 * 16]); game.banner = msg; game.player.iframes = 1;
   };
   function nextFloor() {
@@ -112,6 +118,14 @@ async function start() {
   }
   function onDeath(retreat) { profile.runs++; toTown(retreat ? { text: 'Home to Vaelora', sub: 'You slip out of the Spire with your spoils', t: 0, col: '#e0b56c' } : { text: 'The Spire Releases You', sub: 'You wake by the well. Vaelora remembers.', t: 0, col: '#c2664a' }); }
   function onDescend() { teardown(); mode = 'dungeon'; floorN = 1; profile.potions = Math.max(profile.potions, game.stats.potionCap || 3); save(); build(); game.banner = { text: 'The Vat Depths', sub: 'Spire Floor 1', t: 0, col: '#3fe0c8' }; }
+  function enterBuilding(id) { teardown(); interiorId = id; save(); build([20 * 16, 19 * 16]); game.player.face = -Math.PI / 2; }
+  function leaveBuilding() { const b = BUILDINGS.find((q) => q.id === interiorId); interiorId = null; teardown(); build([b.cx * 16, (b.by + 2) * 16]); }
+  function spawnKeeper() {
+    S.npcs = []; const [kx, ky] = S.keeperAt;
+    const ch = { forge: smith, apothecary: apoth, tavern: rootling, shrine: null }[interiorId];
+    if (ch) { const f = ch.rot.south; const n = { ch, x: kx, y: ky, wander: false, t: 0, face: Math.PI / 2 }; n.shadow = R.sprite(SP_shadow, { kind: 2, x: kx, y: ky, ax: 6, ay: 3 }); n.mesh = R.sprite(f.img, { emi: f.emi, x: kx, y: ky, ax: f.ax, ay: f.ay, rim: 0.3, rimCol: [1, 0.9, 0.7] }); S.npcs.push(n); }
+    if (interiorId === 'tavern') for (let i = 0; i < Math.min(5, 1 + profile.rescued); i++) { const f = rootling.rot.south, x = (10 + Math.random() * 20) * 16, y = (11 + Math.random() * 7) * 16; const n = { ch: rootling, x, y, wander: true, t: Math.random() * 2, face: Math.PI / 2, bounds: [3 * 16, 37 * 16, 8 * 16, 19 * 16] }; n.shadow = R.sprite(SP_shadow, { kind: 2, x, y, ax: 6, ay: 3 }); n.mesh = R.sprite(f.img, { x, y, ax: f.ax, ay: f.ay }); S.npcs.push(n); }
+  }
   function spawnTownNpcs() {
     S.npcs = [];
     const add = (ch, x, y, wander) => { if (!ch) return; const f = ch.rot.south; const n = { ch, x, y, wander, t: Math.random() * 2, face: Math.PI / 2 };
@@ -122,6 +136,7 @@ async function start() {
     for (let i = 0; i < nR; i++) add(rootling, (26 + Math.random() * 12) * 16, (20 + Math.random() * 6) * 16, true);
     // keepers can be talked to through their building's panel; Rootlings just mill about
   }
+  let title = (params.has('sim') || params.has('at') || params.has('scene') || params.has('notitle')) ? null : { sel: 0, hasSave: !!saved, t: 0 };
   build(params.has('at') ? params.get('at').split(',').map((v) => Number(v) * 16) : undefined);
   // scripted input for automated screenshots: ?sim=1
   if (params.has('sim')) { input.mouse.x = 470; input.mouse.y = 215; input.mouse.down = true; }
@@ -162,12 +177,28 @@ async function start() {
   function frame(now) {
     const real = Math.max(0, (now - last) / 1000); last = now;
     let dt = Math.min(0.033, real);
-    if (game.townChanged) { game.townChanged = false; for (const n of S.npcs || []) { R.scene.remove(n.mesh); R.scene.remove(n.shadow); } spawnTownNpcs(); atmosphere(); }
+    if (game.townChanged && !interiorId) { game.townChanged = false; for (const n of S.npcs || []) { R.scene.remove(n.mesh); R.scene.remove(n.shadow); } spawnTownNpcs(); atmosphere(); }
     if (params.get('sim') === '2' && game.mode !== 'town') {
       // headless capture: keep simulation in real time even when rendering is slow
       const steps = Math.min(6, Math.max(1, Math.round(real / 0.033)));
       for (let k = 0; k < steps; k++) { autopilot(0.033); game.update(0.033); }
       dt = 0.033;
+    } else if (title) {
+      // title screen: the world idles while the camera drifts slowly across Vaelora
+      title.t += dt; input.poll(); game.t += dt; game.P.motes(game.cam.x, game.cam.y); game.P.update(dt);
+      game.cam.x = 14 * 16 + Math.sin(title.t * 0.05) * 160; game.cam.y = 10 * 16 + Math.sin(title.t * 0.035) * 60;
+      const items = titleItems(title.hasSave);
+      if (input.pressed.has('KeyS') || input.pressed.has('ArrowDown')) title.sel = (title.sel + 1) % items.length;
+      if (input.pressed.has('KeyW') || input.pressed.has('ArrowUp')) title.sel = (title.sel + items.length - 1) % items.length;
+      const click = input.mouse.down && !title.wasDown; title.wasDown = input.mouse.down;
+      if (input.pressed.has('Enter') || input.pressed.has('Space') || (click && title.hover >= 0)) {
+        const it = items[click ? title.hover : title.sel];
+        if (it === 'Continue') { title = null; game.banner = { text: 'Vaelora', sub: 'The town remembers you', t: 0, col: '#e0b56c' }; }
+        else if (it === 'New Game') { Object.assign(profile, { gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null, town: {}, rescued: 0, level: 1, xp: 0, perks: [], runs: 0 }); save(); teardown(); title = null; build([32 * 16, 26 * 16]); game.banner = { text: 'You Wake', sub: 'Half your Anima drained. The Spire hums above Vaelora.', t: 0, col: '#bd8af0' }; }
+        else if (it === 'Settings') { title = null; game.pause = { sub: 'settings', sel: 0 }; }
+        else if (it === 'Controls') title.sub = title.sub === 'controls' ? null : 'controls';
+      }
+      input.endFrame();
     } else game.update(dt);
     for (const a of S.anim) { const i = Math.floor(game.t * a.rate + a.off) % a.frames.length; R.setImage(a.m, a.frames[i], a.emis ? a.emis[i] : null); }
     for (const L of S.lights) if (L.flicker) L.i = L.base * (1 + (Math.sin(game.t * 13 + L.x) * 0.5 + Math.sin(game.t * 7.3 + L.y) * 0.5) * L.flicker);
@@ -178,7 +209,8 @@ async function start() {
     HUD_STATE.portrait = chars.hero.rot.south.img; HUD_STATE.map = game.map.rooms ? game.map : null; HUD_STATE.px = game.player.x; HUD_STATE.py = game.player.y; HUD_STATE.enemies = game.enemies; HUD_STATE.boss = game.boss && game.boss.spawnT <= 0 ? { name: 'The Alchemist', hp: Math.max(0, game.boss.hp / game.boss.maxHp), ghost: (HUD_STATE.bossGhost = Math.max(game.boss.hp / game.boss.maxHp, (HUD_STATE.bossGhost ?? 1) - dt * 0.25)) } : null; HUD_STATE.potions = profile.potions; HUD_STATE.gold = profile.gold; HUD_STATE.shards = profile.shards; HUD_STATE.iconCanvases = iconCanvases;
     HUD_STATE.en = game.anima / game.maxAnima; HUD_STATE.enText = `${Math.floor(game.anima)} / ${game.maxAnima}`; HUD_STATE.cds = [Math.max(0, game.player.dashCd) / 0.6, game.cds.nova / 6, game.cds.lance / 4, game.cds.orb / 10]; HUD_STATE.level = profile.level; HUD_STATE.xp = profile.xp / (40 * Math.pow(1.35, profile.level - 1));
     HUD_STATE.sub = game.mode === 'town' ? `Rootlings saved ${profile.rescued}` : game.mode === 'arena' ? `Wave ${game.wave + 1}  Kills ${game.kills}` : `Spire Floor ${game.floor}  Kills ${game.kills}`;
-    S.hud(hctx, NW, NH, HUD_STATE); game.drawOverlay(hctx);
+    if (title) { glc.style.filter = 'brightness(0.85) saturate(0.9)'; title.hover = drawTitle(hctx, NW, NH, title, input.mouse, title.t); }
+    else { S.hud(hctx, NW, NH, HUD_STATE); game.drawOverlay(hctx); }
     window.__frames = (window.__frames || 0) + 1;
     requestAnimationFrame(frame);
   }

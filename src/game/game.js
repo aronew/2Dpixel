@@ -558,14 +558,16 @@ export class Game {
       if (this.panel) this.panel.t += dt;
     } else if (best && (inp.pressed.has('KeyE') || (inp.usingPad && inp.pad?.buttons[0]?.pressed))) {
       if (best.kind === 'portal') { this.P.ring(p.x, p.y, 2, 50, 0.8, RGB.violet); this.addTrauma(0.4); this.leaving = 0.9; this.leaveTo = 'spire'; }
+      else if (best.kind === 'door') { this.leaving = 0.25; this.leaveTo = 'in:' + best.id; this.P.smoke(p.x, p.y, 4, [60, 50, 50], 20); }
+      else if (best.kind === 'exit') { this.leaving = 0.2; this.leaveTo = 'out'; }
       else this.panel = { it: best, t: 0 };
     }
-    if (this.leaving) { this.leaving -= dt; if (this.leaving <= 0) { this.leaving = 0; this.onDescend && this.onDescend(); } }
+    if (this.leaving) { this.leaving -= dt; if (this.leaving <= 0) { this.leaving = 0; const to = this.leaveTo; if (to && to.startsWith('in:')) this.onEnter && this.onEnter(to.slice(3)); else if (to === 'out') this.onLeaveInterior && this.onLeaveInterior(); else this.onDescend && this.onDescend(); } }
     // wandering Rootlings
     for (const n of S.npcs || []) {
       n.t -= dt;
       if (n.wander) {
-        if (n.t <= 0) { n.t = 1 + Math.random() * 3; const a = Math.random() * Math.PI * 2; n.tx = Math.max(25 * T, Math.min(39 * T, n.x + Math.cos(a) * 50)); n.ty = Math.max(19 * T, Math.min(27 * T, n.y + Math.sin(a) * 30)); n.walk = Math.random() < 0.7; }
+        if (n.t <= 0) { n.t = 1 + Math.random() * 3; const a = Math.random() * Math.PI * 2; const bb = n.bounds || [25 * T, 39 * T, 19 * T, 27 * T]; n.tx = Math.max(bb[0], Math.min(bb[1], n.x + Math.cos(a) * 50)); n.ty = Math.max(bb[2], Math.min(bb[3], n.y + Math.sin(a) * 30)); n.walk = Math.random() < 0.7; }
         const dx = n.tx - n.x, dy = n.ty - n.y, d = Math.hypot(dx, dy);
         if (n.walk && d > 2) { n.x += dx / d * 18 * dt; n.y += dy / d * 18 * dt; n.face = Math.atan2(dy, dx); } else n.walk = false;
       }
@@ -583,8 +585,8 @@ export class Game {
     const c = COSTS[L];
     if (pr.gold < c.gold || pr.shards < c.shards) { this.panel.err = 0.8; return; }
     pr.gold -= c.gold; pr.shards -= c.shards; pr.town[b.id] = L + 1;
-    const B = this.S.buildings[b.id], A = this.S.assets;
-    if (L === 0) { const s2 = A.built[b.sprite]; this.R.setImage(B.mesh, s2.img, s2.emi); this.R.setPivot(B.mesh, s2); B.L.i = B.L.base = 0.9; it.label = b.name; }
+    const B = this.S.buildings[b.id] || { x: this.player.x, y: this.player.y - 20, L: {} }, A = this.S.assets;
+    if (L === 0 && B.mesh) { const s2 = A.built[b.sprite]; this.R.setImage(B.mesh, s2.img, s2.emi); this.R.setPivot(B.mesh, s2); B.L.i = B.L.base = 0.9; it.label = 'Enter ' + b.name; it.kind = 'door'; }
     this.P.ring(B.x, B.y, 4, 80, 0.8, RGB.ember, 0); this.P.ring(B.x, B.y, 2, 50, 0.6, RGB.violet, 0); this.P.smoke(B.x, B.y, 24, [90, 80, 70], 70); this.P.embers(B.x, B.y - 20, 30);
     this.P.gibs(B.x, B.y, 20, [RGB.wood[3], RGB.wood[4], RGB.stone[3]], 120);
     this.pulse(B.x, B.y - 40, 260, [1, 0.8, 0.5], 2.2, 1.5); this.stop(0.08); this.addTrauma(0.5);
