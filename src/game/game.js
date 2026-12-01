@@ -92,6 +92,7 @@ export class Game {
     this.bolts = []; this.enemies = []; this.eshots = []; this.ghosts = []; this.nums = []; this.pulses = []; this.decals = [];
     this.kills = 0; this.wave = 0;
     if (this.mode === 'arena') for (const [ex, ey, k] of [[24.5, 15.2, 'acolyte'], [27, 12.5, 'penitent'], [22, 19.5, 'imp'], [10, 9.5, 'acolyte'], [32, 13, 'imp'], [29, 20, 'imp'], [14, 18, 'penitent']]) this.spawnEnemy(ex * T, ey * T, k, true);
+    this.contract = opts.contract || null;
     this.floor = opts.floor || 1; this.onExit = opts.onExit; this.onDeath = opts.onDeath; this.onDescend = opts.onDescend; this.onSave = opts.onSave; this.forceBoss = opts.forceBoss; this.portal = null;
     this.profile = opts.profile || { gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null };
     if (this.mode === 'dungeon') { this.populateFloor(); this.initObjectives(); }
@@ -969,9 +970,55 @@ export class Game {
         const gx = x * T + 8, gy = (y + 1) * T - 1, m = this.R.sprite(g.img, { emi: g.emi, x: gx, y: gy, ax: 8, ay: g.img.h - 1, sortY: gy }); m.material.uniforms.tint.value.setRGB(0.55, 1.5, 1.4); this.wards.push({ m, x: gx, y: gy, sec, cell: k }); } }
     // secret rooms open when their cracked wall is broken
     for (const q of S.secrets || []) if (q.bk) q.bk.onBreak = (g2, b, dx, dy) => g2.openSecret(q, dx, dy);
+    this.setupOuting();
+  }
+  // ---- the shape of this outing. The Fallen Quarter is free ground with cellar doors to choose between;
+  // what waits below depends on the door: a rescue, a vault, or a shrine and a run for your life.
+  setupOuting() {
+    const map = this.map, o = this.obj;
+    this.outing = map.biome === 'ward' ? 'district' : (this.contract || (this.floor >= 2 ? 'cache' : null));
+    if (!this.outing) return;
+    const openLocks = () => { for (const q of this.locks) this.remove(q.m); this.locks = []; this.lockCells = null; if (this.keyObj && this.keyObj.mesh) { this.keyObj.mesh.visible = false; } };
+    this.dropWards(99);
+    if (this.outing !== 'cache') openLocks();
+    if (this.outing === 'cache') o.total = 0;                     // the vault run is about the key and its keeper
+    if (this.outing === 'district' || this.outing === 'shrine') this.stage = 9;
+    o.beat = 1;
+    const say = { district: ['The Fallen Quarter', 'The Choir holds it now. Cellar doors lead below: choose what you go down for.'], vat: ['The Holding Vats', 'They are kept on this level. Break them out and bring them back to the lift.'], cache: ["The Alchemist's Vault", 'A locked vault, a key somewhere on this level, and a keeper who will not hand it over.'], shrine: ['The Orun Shrine', 'A shard of your own Anima lies here. The Blight will not like you taking it.'] }[this.outing];
+    this.banner = { text: say[0], sub: say[1], t: -0.6, col: '#3fe0c8', hold: 3.6, goal: true };
+  }
+  openLift() {
+    if (this.portal) return; const sa = this.map.spawnAt || [this.map.start.cx, this.map.start.cy], x = (sa[0] + 0.5) * T, y = (sa[1] + 0.5) * T;
+    const L = { x, y: y - 10, r: 150, c: [0.4, 1.0, 0.85], i: 1.4, base: 1.4 }; this.S.lights.push(L);
+    this.portal = { x, y, t: 0, L, lift: true }; audio.play('portal', { x, y });
+  }
+  updateOuting() {
+    const o = this.obj, p = this.player, m = this.outing;
+    if (m === 'district') { if (this.map.exit && this.map.exit.cleared) this.tryOpenStair(); return true; }
+    if (m === 'vat') {
+      if (this.stage >= 1 && o.freed >= o.total && !this.portal) { this.stage = 9; this.openLift(); o.goalT = 0; this.banner = { text: 'Get Them Out', sub: 'Rootling: "The lift! The one you came down in. Hurry, before the Choir counts its vats!"', t: 0, col: '#f2b154', hold: 3.4, goal: true }; audio.play('ui_select'); }
+      return this.stage >= 9;
+    }
+    if (m === 'shrine') {
+      if (o.memory && !this.escape && !this.reading) {
+        this.escape = { t: 75 }; this.openLift(); o.goalT = 0;
+        for (const e of this.enemies) if (e.dormant) this.wakePack(e);
+        this.banner = { text: 'The Blight Rises', sub: 'The shrine is dying around you. Run for the lift.', t: 0, col: '#c2664a', hold: 3.2, goal: true }; this.addTrauma(0.6); audio.play('boss_phase');
+      }
+      if (this.escape && !p.dead && !this.leaving) {
+        const e = this.escape; e.t -= 1 / 60; e.tick = (e.tick || 0) - 1 / 60;
+        if (e.t < 20) this.trauma = Math.max(this.trauma, 0.12);
+        if (e.t <= 0 && e.tick <= 0) { e.tick = 0.5; this.hurtPlayerDot(14); }
+      }
+      return true;
+    }
+    return false;
   }
   // ---- one goal at a time. Each follows from the last, and says why (see GOALS at the top of the file).
   stageInfo(s = this.stage) {
+    if (this.outing === 'district') return { text: 'Find a way down', why: 'Cellar doors lead under the Quarter. Each is marked.', head: 'The Fallen Quarter', say: '' };
+    if (this.outing === 'vat' && s >= 9) return { text: 'Bring them to the lift', why: 'The way you came down.', head: 'Get Them Out', say: '' };
+    if (this.outing === 'shrine') return this.escape ? { text: 'Run for the lift  ' + Math.max(0, Math.ceil(this.escape.t)) + 's', why: this.escape.t > 0 ? 'The Blight is rising.' : 'The Blight has you. Move!', head: 'The Blight Rises', say: '' } : { text: 'Find the Anima Shard', why: 'A memory of yours is held in this shrine.', head: 'The Orun Shrine', say: '' };
     const o = this.obj, map = this.map, ex = map.exit, boss = !!(ex && ex.boss), G = GOALS[s] || GOALS[5];
     const keyIn = map.key ? map.key.room.sectionName.replace(/^The /, 'the ') : 'the Laboratories';
     const fill = (t) => t.replace('{n}', `${o.freed}/${o.total}`).replace('{keyIn}', keyIn).replace('{keeper}', boss ? 'the Alchemist' : 'the Warden').replace('{Keeper}', boss ? 'the Alchemist' : 'the Warden').replace('{keeperSub}', boss ? 'The Shepherd of the Vats is waiting.' : 'The keeper of the stair is waiting.');
@@ -992,7 +1039,10 @@ export class Game {
   goalTarget() {
     const p = this.player, S = this.S, s = this.stage, near = (list) => list.reduce((a, b) => (!a || Math.hypot(b.x - p.x, b.y - p.y) < Math.hypot(a.x - p.x, a.y - p.y) ? b : a), null);
     let q = null;
-    if (s <= 1) q = near((S.captives || []).filter((c) => !c.freed && c.req !== false));
+    if (this.outing === 'district') q = near((S.interact || []).filter((i) => i.kind === 'descent'));
+    else if (this.portal && this.portal.lift) q = this.portal;
+    else if (this.outing === 'shrine') q = (S.interact || []).find((i) => i.kind === 'memory' && !i.used) || null;
+    else if (s <= 1) q = near((S.captives || []).filter((c) => !c.freed && c.req !== false));
     else if (s === 2) q = this.keyObj;
     else if (s === 3) q = near(this.locks || []);
     if (s === 5 || (!q && this.portal)) q = this.portal;
@@ -1006,6 +1056,7 @@ export class Game {
   }
   updateStages() {
     const p = this.player, o = this.obj;
+    if (this.outing && this.updateOuting()) { o.goalT = (o.goalT || 0) + 1 / 60; if (this.goalBanner && (!this.banner || this.banner.goal)) { this.banner = this.goalBanner; this.goalBanner = null; } return; }
     if (this.stage < 5 && o.beat && !this.reading && this.stageDone(this.stage)) {
       const s = ++this.stage;
       if (s === 2) this.dropWards(this.keySec);
@@ -1096,7 +1147,8 @@ export class Game {
     this.dprompt = p.dead ? null : best;
     if (this.dprompt && inp.pressed.has('KeyE')) {
       this.buf.lance = 0; const it = best;
-      if (it.kind === 'memory') {
+      if (it.kind === 'descent') { this.profile.contract = it.type; this.leaving = 0.7; this.dprompt = null; audio.play('gate_down'); this.P.smoke(p.x, p.y, 8, [40, 34, 44], 30); this.banner = { text: it.head, sub: 'You go down.', t: 0, col: it.col, hold: 1.2 }; }
+      else if (it.kind === 'memory') {
         it.used = true; o.memory = true; audio.play('memory'); if (it.mesh) it.mesh.visible = false; if (it.L) { it.L.i = it.L.base = 0.35; }
         const pr = this.profile; pr.memories = pr.memories || [];
         let id = MEMORIES.findIndex((_, i) => !pr.memories.includes(i)); const fresh = id >= 0; if (!fresh) id = (this.floor + (pr.runs || 0)) % MEMORIES.length; else pr.memories.push(id);
@@ -1171,6 +1223,7 @@ export class Game {
     const i = this.stageInfo(), marks = [];
     // optional finds are only mentioned once the hero has laid eyes on them
     let optional = null;
+    for (const it of this.S.interact || []) if (it.kind === 'descent') marks.push({ x: it.x / T, y: it.y / T, c: it.col });
     for (const it of this.S.interact || []) if (it.kind === 'memory' && it.seen && !it.used) { marks.push({ x: it.x / T, y: it.y / T, c: '#d7b2f6' }); optional = 'Optional: touch the Anima Shard'; }
     for (const c of this.S.captives || []) if (c.req === false && c.seen && !c.freed) { marks.push({ x: c.x / T, y: c.y / T, c: '#f2b154' }); optional = optional || 'Optional: free the captive'; }
     return { goal: i.text, why: i.why, optional, fresh: Math.max(0, 1 - (o.goalT || 0) / 1.2), target: this.goalTarget(), section: this.sectionName, marks, wards: this.wards, wardNext: this.stage < 2 ? this.keySec : 99 };

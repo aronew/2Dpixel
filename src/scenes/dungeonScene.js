@@ -388,7 +388,10 @@ export function setupDungeonScene(R, map, PR = null, TA = null) {
       meshes.push(R.sprite(s0.img, { emi: s0.emi, x: hx, y: hy, ax: s0.ax, ay: s0.ay, flip: (r.id & 1) === 1 }));
       const half = Math.max(16, (s0.w >> 1) - 12);
       for (let o = -half; o <= half; o += 14) { solid.push([hx + o, hy - 8, 12]); solid.push([hx + o, hy - 26, 12]); }
-      light(hx, hy - 4, 70, [1.0, 0.62, 0.32], 0.55, 0.06);
+      // the first three cottages hide cellar doors, each marked by the colour of its lamp
+      const DOORS = [['vat', 'Cellar: the Holding Vats', 'Go down: free the captives', '#f2b154', [1.0, 0.7, 0.3]], ['cache', "Cellar: the Alchemist's Vault", 'Go down: the locked vault', '#f3d7a4', [1.0, 0.9, 0.5]], ['shrine', 'Cellar: the Orun Shrine', 'Go down: your stolen memory', '#d7b2f6', [0.8, 0.5, 1.0]]];
+      if (n < 3) { const D = DOORS[n]; interact.push({ kind: 'descent', type: D[0], head: D[1], label: D[2], col: D[3], x: hx, y: hy + 6, r: 26 }); light(hx, hy - 4, 96, D[4], 1.25, 0.08); }
+      else light(hx, hy - 4, 70, [1.0, 0.62, 0.32], 0.55, 0.06);
       mark(best[0] + 4, best[1] + 3, 6); n++;
     }
     stats.houses = n;

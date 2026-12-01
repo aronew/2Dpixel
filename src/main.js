@@ -79,7 +79,7 @@ async function start() {
   const de = (o) => { if (!o) return null; const base = BASES.find((b) => b.name === o.b); return base ? { ...o, base, id: Math.random() } : null; };
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { saved = null; }
   if (params.has('fresh')) saved = null;
-  const fresh = () => ({ gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null, town: {}, rescued: 0, level: 1, xp: 0, perks: [], runs: 0, memories: [] });
+  const fresh = () => ({ gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null, town: {}, rescued: 0, level: 1, xp: 0, perks: [], runs: 0, memories: [], beats: 0 });
   const profile = fresh();
   // a save is only trusted field by field: anything missing or malformed falls back to the default
   const num = (v, d, lo = 0, hi = 1e9) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
@@ -87,7 +87,7 @@ async function start() {
   if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
     try {
       const d = fresh();
-      for (const k of ['gold', 'shards', 'rescued', 'xp', 'runs']) profile[k] = Math.floor(num(saved[k], d[k]));
+      for (const k of ['gold', 'shards', 'rescued', 'xp', 'runs', 'beats']) profile[k] = Math.floor(num(saved[k], d[k]));
       profile.potions = Math.floor(num(saved.potions, 3, 0, 9)); profile.level = Math.floor(num(saved.level, 1, 1, 999));
       profile.memories = Array.isArray(saved.memories) ? saved.memories.filter((q) => Number.isInteger(q) && q >= 0 && q < 64).slice(0, 64) : [];
       profile.perks = Array.isArray(saved.perks) ? saved.perks.filter((q) => typeof q === 'string').slice(0, 999) : [];
@@ -106,6 +106,16 @@ async function start() {
   if (params.has('rich')) { profile.gold = 2000; profile.shards = 80; }
   if (params.has('town')) params.get('town').split(',').forEach((kv) => { const [k, v] = kv.split(':'); profile.town[k] = Number(v); });
   if (params.has('loot')) { const { rollItem } = await import('./game/loot.js'); for (let i = 0; i < 14; i++) profile.inv.push(rollItem(3, i % 5)); profile.gold = 412; profile.shards = 23; }
+  let expStart = null, lostShards = 0;
+  // one short scene each time the hero comes home: the town moves on whether the outing went well or not
+  const CAMP = [
+    ['Pip the Cook', 'You came back. Sit. Eat. You look like the Spire chewed on you.', 'I kept the fire going. Somebody has to, until the others come home.'],
+    ['Pip the Cook', 'They are saying in the square that you walked out of the Spire on your own feet.', 'Nobody walks out. So either you are lying, or everything we were told is.'],
+    ['A Rootling at the well', 'I counted the lamps tonight. One more than yesterday.', 'It is not much. But it is the first time the number went up.'],
+    ['Pip the Cook', 'There is a seat by the hearth with your name on it. I scratched it in myself.', 'Bring back whoever you can. I will find bowls for all of them.'],
+    ['A voice, far off and old', 'Climb, little Drifter. You are remembering in the wrong order, but you are remembering.', 'I am watching the moons. They are closer than they should be.'],
+    ['A Rootling at the well', 'The vines by the east wall pulled back in the night. I saw them do it.', 'Whatever you are doing down there, the Blight feels it.'],
+  ];
   let S, game, pending = null, floorN = Math.max(1, Number(params.get('floor')) || 1), interiorId = null, mode = sceneName === 'arena' ? 'arena' : sceneName === 'dungeon' ? 'dungeon' : 'town';
   const seed0 = Number(params.get('seed')) || ((Math.random() * 1e6) | 0);
   const atmosphere = () => {
@@ -125,7 +135,7 @@ async function start() {
     else { const map = generateFloor(seed0 + profile.runs * 7919 + floorN * 977, { open: floorN === 1 || params.has('open') }); S = setupDungeonScene(R, map, PR, townA); } // floor 1 is the open fallen district; below it lie the Vat Depths (the lab halls)
     R.lights = S.lights; atmosphere();
     const later = (fn) => (...a) => { pending = pending || (() => fn(...a)); };
-    game = new Game(R, S, chars, input, NW, NH, { mode, floor: floorN, onExit: later(nextFloor), onDeath: later(onDeath), onDescend: later(onDescend), onSave: save, profile, icons, iconCanvases, spawn, forceBoss: params.has('boss'), settings });
+    game = new Game(R, S, chars, input, NW, NH, { mode, floor: floorN, contract: mode === 'dungeon' && floorN >= 2 ? (profile.contract || 'cache') : null, onExit: later(nextFloor), onDeath: later(onDeath), onDescend: later(onDescend), onSave: save, profile, icons, iconCanvases, spawn, forceBoss: params.has('boss'), settings });
     game.onSettings = (st) => { saveSettings(st); audio.applySettings(st); }; game.chars = chars; game.onEnter = later(enterBuilding); game.onLeaveInterior = later(leaveBuilding);
     if (mode === 'town' && !interiorId) spawnTownNpcs();
     if (interiorId) spawnKeeper();
@@ -139,17 +149,28 @@ async function start() {
     HUD_STATE.area = interiorId ? THEMES[interiorId].name : mode === 'town' ? 'Vaelora' : (S && S.map && S.map.biome === 'ward') ? 'The Fallen Quarter' : 'Vat Depths';
   };
   const teardown = () => { for (const m of [...R.scene.children]) { R.scene.remove(m); m.geometry?.dispose(); m.material?.dispose(); } for (const t of R.texCache.values()) t.dispose(); R.texCache.clear(); };
-  const toTown = (msg) => {
+  const toTown = (msg, how) => {
     teardown(); mode = 'town'; interiorId = null; floorN = 1; profile.hp = null; save();
     build([52 * 16, 12 * 16]); game.banner = msg; game.player.iframes = 1;
+    if (expStart) {   // home from an outing: a camp beat, and the cost of falling
+      const b = CAMP[(profile.beats || 0) % CAMP.length]; profile.beats = (profile.beats || 0) + 1; expStart = null;
+      const lines = b.slice(1); if (lostShards > 0) lines.push(`You lost the ${lostShards} Anima shard${lostShards > 1 ? 's' : ''} you were carrying when you fell.`); lostShards = 0;
+      game.reading = { title: b[0], lines, t: 0, col: '#e0b56c' }; save();
+    }
   };
   function nextFloor() {
     if (game.player.dead) return onDeath();
-    if (game.floor % 3 === 0 || game.forceBoss) { profile.rescued++; profile.runs++; toTown({ text: 'Home to Vaelora', sub: 'A Rootling, freed from the vats, follows you home', t: 0, col: '#e0b56c' }); return; }
+    if (game.forceBoss) { profile.rescued++; profile.runs++; toTown({ text: 'Home to Vaelora', sub: 'A Rootling, freed from the vats, follows you home', t: 0, col: '#e0b56c' }); return; }
+    // an outing is the Fallen Quarter, then whatever lies behind the cellar door you chose; then home
+    if (floorN >= 2) {
+      const c = game.outing, freed = game.obj ? game.obj.freed : 0; profile.runs++;
+      if (c === 'cache') { profile.shards += 6; profile.gold += 120; } else if (c === 'shrine') profile.shards += 10; else profile.shards += 2 * freed;
+      toTown({ text: 'Home to Vaelora', sub: c === 'vat' ? `${freed} freed from the vats walk out behind you` : c === 'shrine' ? 'You carry a piece of yourself back up' : "The Alchemist's vault is lighter tonight", t: 0, col: '#e0b56c' }, 'won'); return;
+    }
     teardown(); floorN++; save(); build();
   }
-  function onDeath(retreat) { profile.runs++; toTown(retreat ? { text: 'Home to Vaelora', sub: 'You slip out of the Spire with your spoils', t: 0, col: '#e0b56c' } : { text: 'The Spire Releases You', sub: 'You wake by the well. Vaelora remembers.', t: 0, col: '#c2664a' }); }
-  function onDescend() { teardown(); mode = 'dungeon'; floorN = 1; profile.potions = Math.max(profile.potions, game.stats.potionCap || 3); save(); build(); game.banner = { text: 'The Vat Depths', sub: 'Spire Floor 1', t: 0, col: '#3fe0c8' }; }
+  function onDeath(retreat) { profile.runs++; if (!retreat && expStart) { const lost = Math.max(0, profile.shards - expStart.shards); profile.shards -= lost; lostShards = lost; } toTown(retreat ? { text: 'Home to Vaelora', sub: 'You slip out of the Spire with your spoils', t: 0, col: '#e0b56c' } : { text: 'The Spire Releases You', sub: 'You wake by the well. Vaelora remembers.', t: 0, col: '#c2664a' }); }
+  function onDescend() { expStart = { shards: profile.shards }; profile.contract = null; teardown(); mode = 'dungeon'; floorN = 1; profile.potions = Math.max(profile.potions, game.stats.potionCap || 3); save(); build(); game.banner = { text: 'The Vat Depths', sub: 'Spire Floor 1', t: 0, col: '#3fe0c8' }; }
   function enterBuilding(id) { teardown(); interiorId = id; save(); build(); game.player.face = -Math.PI / 2; }
   function leaveBuilding() { const b = BUILDINGS.find((q) => q.id === interiorId); interiorId = null; teardown(); build([b.cx * 16, (b.by + 2) * 16]); }
   function spawnKeeper() {
