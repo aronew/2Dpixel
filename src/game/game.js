@@ -61,6 +61,7 @@ const SPLATS = new Map();
 const splatImg = (pal, w, h) => { const v = (Math.random() * 6) | 0, k = pal.join() + ':' + v + ':' + w + ':' + h; let s = SPLATS.get(k); if (!s) SPLATS.set(k, s = SP.splat(pal, v * 131 + 7, w, h)); return s; };
 
 export const ENEMIES = {
+  cantor: { hp: 30, r: 5, speed: 46, range: 150, fps: 7, glow: [0.7, 0.4, 1.0], rim: [0.85, 0.6, 1.0], gib: [RGB.metal[2], RGB.violet[2], RGB.violet[3], RGB.cloth[1]], splat: [[30, 22, 40], [60, 40, 80]], xp: 12, tintRGB: [0.78, 0.62, 1.15] },
   acolyte: { hp: 34, r: 5, speed: 40, range: 95, fps: 7, glow: [1.0, 0.5, 0.2], rim: [1.0, 0.72, 0.45], gib: [RGB.metal[2], RGB.metal[3], RGB.ember[3], RGB.cloth[1]], splat: [[30, 22, 30], [52, 40, 46]], xp: 6 },
   penitent: { hp: 90, r: 7, speed: 48, range: 14, fps: 6, glow: [0.5, 1.0, 0.3], rim: [1.0, 0.6, 0.45], gib: [RGB.rust[2], RGB.rust[3], RGB.metal[3], RGB.skin[2]], splat: [[60, 16, 22], [96, 28, 30]], xp: 14 },
   carapax: { hp: 280, r: 11, speed: 24, range: 18, fps: 5, glow: [1.0, 0.5, 0.15], rim: [1.0, 0.7, 0.4], gib: [RGB.metal[2], RGB.metal[3], RGB.rust[3], RGB.ember[3]], splat: [[34, 26, 24], [70, 44, 30]], xp: 40, big: true },
@@ -452,6 +453,12 @@ export class Game {
   hurtEnemy(e, dmg, dirX, dirY, crit) {
     const heavy = e.kind === 'alchemist' ? 30 : e.D.big ? 8 : e.kind === 'penitent' ? 2.5 : 1;
     if (e.dormant) this.wakePack(e);
+    // a Cantor's ward soaks most of a blow; a Penitent's plate turns blows that land on its front
+    if (e.ward > 0) { dmg = Math.max(1, Math.round(dmg * 0.3)); if (Math.random() < 0.5) this.P.star(e.x, e.y - 12, Math.atan2(dirY, dirX) + Math.PI, 5, RGB.violet); }
+    else if (e.kind === 'penitent' && !(e.stagT > 0) && e.state !== 'recover' && (dirX || dirY) && dirX * Math.cos(e.face) + dirY * Math.sin(e.face) < -0.35) {
+      dmg = Math.max(1, Math.round(dmg * 0.25)); this.P.sparks(e.x, e.y - 12, Math.atan2(dirY, dirX) + Math.PI, 6, RGB.metal, 150, 0.9); audio.play('hit_stone', e);
+      if (!this.profile.tutPlate) { this.profile.tutPlate = 1; this.toast('Its plate turns blows from the front: get behind it', '#c4c0bf'); }
+    }
     e.hp -= dmg; e.flash = 0.06; e.squash = 0.08; e.vx += dirX * (crit ? 110 : 60) / heavy; e.vy += dirY * (crit ? 110 : 60) / heavy;
     this.num(e.x, e.y - 30, dmg, crit, null, e);
     if (crit) { this.stop(0.035); this.addTrauma(0.12); audio.play('crit', e); } if (e.hp > 0) audio.vox(e, 'hurt');
@@ -820,7 +827,7 @@ export class Game {
           if (tries >= 30) continue;
           pack++;
           const roll = Math.random(), size = Math.min(6, 2 + ((Math.random() * 2) | 0) + Math.floor(((this.floor || 1) - 1) / 2));
-          const kinds = roll < 0.25 ? Array(size + 2).fill('biter') : roll < 0.45 ? ['spitter', 'spitter', 'biter', 'biter', 'imp'] : roll < 0.7 ? ['acolyte', 'acolyte', 'imp', 'acolyte', 'imp'] : ['penitent', 'acolyte', 'imp', 'acolyte', 'spitter'];
+          const kinds = roll < 0.25 ? Array(size + 2).fill('biter') : roll < 0.45 ? ['spitter', 'spitter', 'biter', 'biter', 'imp'] : roll < 0.7 ? ['acolyte', 'cantor', 'imp', 'acolyte', 'imp'] : ['penitent', 'acolyte', 'cantor', 'acolyte', 'spitter'];
           for (let i = 0; i < Math.min(kinds.length, roll < 0.25 ? size + 2 : size); i++) {
             const a = Math.random() * 6.28, rr = 10 + Math.random() * 22, ex = x + Math.cos(a) * rr, ey = y + Math.sin(a) * rr * 0.7;
             if (stand(ex, ey)) post(kinds[i], ex, ey, null, pack);
@@ -1191,6 +1198,8 @@ export class Game {
     const p = this.player, P = this.P;
     e.flash = Math.max(0, e.flash - dt); e.animT += dt; e.cd -= dt * (this.mode === 'dungeon' ? 1.5 : 1); e.st -= dt;
     if (e.stagCd > 0) e.stagCd -= dt;
+    if (e.ward > 0) { e.ward -= dt; if (Math.random() < dt * 16) P.add({ t: 'spark', x: e.x + Math.cos(this.t * 9 + e.x) * (e.r + 5), y: e.y + Math.sin(this.t * 9 + e.x) * 3, z: rnd(4, 20), vx: 0, vy: 0, vz: 14, g: 0, life: 0.3, ramp: RGB.violet, drag: 1 }); }
+    if (e.hasteT > 0) { e.hasteT -= dt; e.cd -= dt * 0.6; }
     if (e.stagT > 0) { e.stagT -= dt; e.state = 'move'; e.cd = Math.max(e.cd, 0.5); e.dashing = 0; if (Math.random() < dt * 14) P.add({ t: 'spark', x: e.x + rnd(-6, 6), y: e.y, z: rnd(14, 26), vx: rnd(-12, 12), vy: 0, vz: rnd(10, 30), g: 0, life: 0.35, ramp: RGB.teal, drag: 1 }); }
     if (e.flank === undefined) e.flank = Math.random() < 0.5 ? -1 : 1;   // which side of the hero this one comes round
     e.stillT = Math.hypot(this.player.vx, this.player.vy) < 20 ? (e.stillT || 0) + dt : 0;   // how long the hero has stood still
@@ -1249,6 +1258,22 @@ export class Game {
     } else if (e.kind === 'alchemist') {
       if (e.spawnT > 0) { speed = 0; }
       else { const o = bossUpdate(this, e, dt); tx = o.tx; ty = o.ty; speed = o.speed; tint = o.tint; }
+    } else if (e.kind === 'cantor') {
+      // keeps well back and chants: every few seconds it wards and hastens the pack around it
+      e.think -= dt; if (e.think <= 0) { e.think = rnd(0.6, 1.2); e.strafe = rnd(-1, 1); }
+      const want = d > 170 ? 1 : d < 120 ? -1 : 0;
+      tx = ux * want - uy * e.strafe * 0.7; ty = uy * want + ux * e.strafe * 0.7;
+      if (e.state === 'move' && e.cd <= 0 && d < 300 && !p.dead) { e.state = 'wind'; e.st = 0.8; audio.vox(e, 'attack'); }
+      if (e.state === 'wind') {
+        speed = 0; tint = Math.floor(e.st * 12) % 2; e.light.i = 0.4 + (0.8 - e.st) * 2;
+        if (Math.random() < dt * 40) P.add({ t: 'spark', x: e.x + rnd(-8, 8), y: e.y, z: rnd(2, 26), vx: 0, vy: 0, vz: rnd(20, 50), g: 0, life: 0.4, ramp: RGB.violet, drag: 1 });
+        if (e.st <= 0) {
+          e.state = 'move'; e.cd = rnd(5.5, 7); e.light.i = 0.35; let n = 0;
+          for (const o of this.enemies) if (o !== e && !o.dead && !o.dormant && o.kind !== 'cantor' && !o.D.boss && Math.hypot(o.x - e.x, o.y - e.y) < 150) { o.ward = 3.2; o.hasteT = 3.2; n++; P.add({ t: 'arc', x: e.x, y: e.y - 16, x1: o.x, y1: o.y - 12, ramp: RGB.violet, life: 0.2 }); }
+          P.shock(e.x, e.y, 6, 150, 0.45, RGB.violet, 4, 2); P.ring(e.x, e.y, 4, 40, 0.4, RGB.violet, 0); this.pulse(e.x, e.y - 12, 200, [0.75, 0.45, 1], 1.4, 5);
+          if (n && !this.profile.tutCantor) { this.profile.tutCantor = 1; this.toast('A Cantor wards the pack: kill it first', '#d7b2f6'); }
+        }
+      }
     } else if (e.kind === 'acolyte') {
       if (e.state === 'move') {
         e.think -= dt; if (e.think <= 0) { e.think = rnd(0.6, 1.4); e.strafe = rnd(-1, 1); }
@@ -1345,6 +1370,8 @@ export class Game {
     const u = e.mesh.material.uniforms;
     u.flash.value = e.flash > 0 ? (e.D.boss ? 0.28 : e.D.big ? 0.5 : 0.7) : 0;
     u.tint.value.setRGB(1, tint ? 0.55 : 1, tint ? 0.5 : 1);
+    if (e.D.tintRGB && !tint) u.tint.value.setRGB(e.D.tintRGB[0], e.D.tintRGB[1], e.D.tintRGB[2]);
+    if (e.ward > 0 && Math.floor(this.t * 10) % 3 === 0) u.tint.value.setRGB(0.85, 0.7, 1.25);
     if (e.tintC) u.tint.value.setRGB(e.tintC[0], e.tintC[1], e.tintC[2]);
     if (e.spawnT > 0 && e.kind !== 'alchemist') u.tint.value.setRGB(0.35, 0.2, 0.6);
     if (e.D.hop) {

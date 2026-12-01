@@ -67,7 +67,7 @@ async function start() {
   await loadUI(); await loadTitleArt();
   const input = new Input(hudc, (cx, cy) => { const r = hudc.getBoundingClientRect(); return { x: (cx - r.left) / r.width * NW, y: (cy - r.top) / r.height * NH }; });
   const warden = await loadCharacter({ name: 'warden', anims: { walk: { folder: 'walk', n: 8 }, slash: { folder: 'slash', n: 8 } }, emissive: ([r, g, b]) => g > 170 && b > 150 && r < 150 }).catch(() => null);
-  const chars = { hero, acolyte, penitent, imp, carapax, alchemist, biter, spitter, warden, rootling };
+  const chars = { hero, acolyte, cantor: acolyte, penitent, imp, carapax, alchemist, biter, spitter, warden, rootling };
   const PR = await loadProps();
   // item icons (PixelLab pack) as Img for world drops and canvases for the HUD
   const { loadImg } = await import('./art/sheets.js');

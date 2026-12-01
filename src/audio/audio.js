@@ -32,6 +32,7 @@ export const SOUNDS = {
 // cultist voice at different pitches; the small blight creatures share theirs; the Warden has its own.
 const C = (r) => ({ alert: ['crit_alert', r], attack: ['crit_snarl', r], hurt: ['crit_hurt', r], die: ['crit_die', r] });
 export const VOX = {
+  cantor: { alert: ['cult_alert', 1.3], attack: ['cult_cast', 0.8], hurt: ['cult_hurt', 1.35], die: ['cult_die', 1.3] },
   acolyte: { alert: ['cult_alert', 1.1], attack: ['cult_cast', 1], hurt: ['cult_hurt', 1.2], die: ['cult_die', 1.1] },
   penitent: { alert: ['cult_alert', 0.82], attack: ['cult_roar', 1], hurt: ['cult_hurt', 0.85, 1.2], die: ['cult_die', 0.82] },
   imp: C(1.15), biter: C(1), spitter: { ...C(0.9), attack: ['crit_spit', 0.95] },
