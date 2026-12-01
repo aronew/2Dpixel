@@ -7,7 +7,7 @@ import { mulberry32 } from '../art/rng.js';
 export function generateFloor(seed = 1, opts = {}) {
   const R = mulberry32(seed);
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
-  const W = opts.w || 110, H = opts.h || 84;
+  const W = opts.w || 140, H = opts.h || 104;
   const cells = new Uint8Array(W * H).fill(WALL);
   const set = (x, y, v) => { if (x > 1 && y > 2 && x < W - 2 && y < H - 2) cells[y * W + x] = v; };
   const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? WALL : cells[y * W + x]);
@@ -18,7 +18,7 @@ export function generateFloor(seed = 1, opts = {}) {
   for (let tries = 0; tries < 600 && rooms.length < want; tries++) {
     const cavern = rooms.length === 1 && tries < 400; // every floor gets one huge open cavern
     const big = cavern || (rooms.length === 0 ? false : R() < 0.35);
-    const w = cavern ? ri(34, 42) : big ? ri(18, 26) : ri(11, 17), h = cavern ? ri(24, 30) : big ? ri(13, 18) : ri(9, 13);
+    const w = cavern ? ri(36, 44) : big ? ri(22, 30) : ri(14, 20), h = cavern ? ri(26, 32) : big ? ri(15, 20) : ri(11, 15);
     const x = ri(3, W - w - 4), y = ri(4, H - h - 4);
     if (rooms.some((r) => x < r.x + r.w + 3 && x + w + 3 > r.x && y < r.y + r.h + 4 && y + h + 4 > r.y)) continue;
     rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), big, cavern, id: rooms.length });
@@ -143,6 +143,17 @@ export function generateFloor(seed = 1, opts = {}) {
   const order = rooms.map((r) => ({ r, d: Math.hypot(r.cx - start.cx, r.cy - start.cy) })).sort((a, b) => b.d - a.d);
   const exit = order[0].r;
   for (const r of rooms) { r.depth = Math.hypot(r.cx - start.cx, r.cy - start.cy) / Math.hypot(W, H); r.cleared = r === start; r.isExit = r === exit; }
+  // ---- room roles: most of the Spire is open ground to explore, with roaming packs to pick fights
+  // with (or sneak past). Only one or two big halls (and the exit) slam their gates for a set-piece
+  // ambush; a couple of quiet side rooms hold treasure and give the player a breather.
+  const mid = rooms.filter((r) => r !== start && r !== exit && !r.cavern);
+  const arenas = mid.filter((r) => r.big && r.depth > 0.18).sort(() => R() - 0.5).slice(0, mid.filter((r) => r.big).length >= 4 ? 2 : 1);
+  const smalls = mid.filter((r) => !arenas.includes(r)).sort((a, b) => a.w * a.h - b.w * b.h);
+  const treasure = smalls.slice(0, 2);
+  for (const r of rooms) {
+    r.role = r === start ? 'start' : r === exit ? 'exit' : arenas.includes(r) ? 'arena' : treasure.includes(r) ? 'treasure' : (R() < 0.2 && !r.cavern) ? 'quiet' : 'roam';
+    r.cleared = !(r.role === 'arena' || r.role === 'exit');
+  }
 
   // ---- floor material zones: flagstone plazas under room centres
   const zones = [];

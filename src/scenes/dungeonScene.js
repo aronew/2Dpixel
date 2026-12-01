@@ -56,6 +56,13 @@ export function setupDungeonScene(R, map, PR = null) {
   // ---- per-room dressing
   const br = SP.brazier();
   for (const r of map.rooms) {
+    // treasure rooms: a lone chest on a candlelit dais, a quiet reward for exploring
+    if (r.role === 'treasure' && PR && PR.chest) {
+      const x = (r.cx + 0.5) * T, y = (r.cy + 0.5) * T + 6;
+      prop(PR.chest, x, y, { big: true, collide: 9 });
+      if (PR.candles) for (const [ox, oy] of [[-22, -6], [22, -6], [-14, 12], [14, 12]]) prop(PR.candles, x + ox, y + oy, { noShadow: true });
+      light(x, y - 14, 150, [1.0, 0.72, 0.35], 1.3, 0.06);
+    }
     const corners = [[r.x + 2, r.y + 2], [r.x + r.w - 3, r.y + 2], [r.x + 2, r.y + r.h - 2], [r.x + r.w - 3, r.y + r.h - 2]];
     // braziers flanking the room centre in bigger rooms
     if (r.big || rand() < 0.4) for (const dx of [-3, 3]) {

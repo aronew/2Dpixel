@@ -60,7 +60,7 @@ export class Particles {
   // where it sat in the sprite (z = its height above the base), so the object visibly bursts apart,
   // tumbles in 90-degree steps, bounces and settles before dithering away.
   shatter(img, ax, ay, x, y, o = {}) {
-    const { dirX = 0, dirY = 0, power = 1, min = 3, max = 6, flip = false, life = 3, white = 0.06, up = 1 } = o;
+    const { dirX = 0, dirY = 0, power = 1, min = 3, max = 6, flip = false, life = 3, white = 0.06, up = 1, bright = 0 } = o;
     const W = img.w, H = img.h, d = img.d; let n = 0;
     const cols = []; for (let px = 0; px < W;) { const s = min + ((Math.random() * (max - min + 1)) | 0); cols.push([px, Math.min(W, px + s)]); px += s; }
     for (let py = 0; py < H;) {
@@ -69,13 +69,13 @@ export class Particles {
         const cw = x1 - x0, ch = y1 - py, px = new Uint8ClampedArray(cw * ch * 4); let any = 0;
         for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
           const si = ((py + j) * W + (flip ? W - 1 - (x0 + i) : x0 + i)) * 4, di = (j * cw + i) * 4;
-          if (d[si + 3] > 127) { px[di] = d[si]; px[di + 1] = d[si + 1]; px[di + 2] = d[si + 2]; px[di + 3] = 255; any++; }
+          if (d[si + 3] > 127) { px[di] = d[si] * (1 + bright) + bright * 40; px[di + 1] = d[si + 1] * (1 + bright) + bright * 30; px[di + 2] = d[si + 2] * (1 + bright) + bright * 30; px[di + 3] = 255; any++; }
         }
         if (any < 2) continue;
         const cx = x0 + cw / 2 - (flip ? W - ax : ax), cz = ay - (py + ch / 2);
         const ox = cx / Math.max(4, W / 2), sp = rnd(30, 90) * power;
         const vx = (ox * 0.8 + dirX * 1.1 + rnd(-0.5, 0.5)) * sp, vy = (rnd(-0.6, 0.6) + dirY * 0.9) * sp * 0.7;
-        this.add({ t: 'chunk', px, w: cw, h: ch, x: x + cx, y: y + rnd(-2, 3), z: Math.max(0, cz), vx, vy, vz: rnd(30, 110) * power * up * (0.6 + 0.4 * Math.max(0, cz) / Math.max(8, ay)), g: 420, life: life * rnd(0.75, 1.25), rot: 0, spin: rnd(6, 16) * (Math.random() < 0.5 ? -1 : 1), ra: 0, white, drag: 1.4 });
+        this.add({ t: 'chunk', px, w: cw, h: ch, x: x + cx, y: y + rnd(-2, 3), z: Math.max(0, cz), vx, vy, vz: rnd(30, 110) * power * up * (0.6 + 0.4 * Math.max(0, cz) / Math.max(8, ay)), g: 420, life: life * rnd(0.75, 1.25), glow: bright, rot: 0, spin: rnd(6, 16) * (Math.random() < 0.5 ? -1 : 1), ra: 0, white, drag: 1.4 });
         n++;
       }
       py = y1;
@@ -217,7 +217,7 @@ export class Particles {
         for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
           const k = (j * w + i) * 4; if (!p.px[k + 3]) continue;
           const X = r === 0 ? i : r === 1 ? h - 1 - j : r === 2 ? w - 1 - i : j, Y = r === 0 ? j : r === 1 ? i : r === 2 ? h - 1 - j : w - 1 - i;
-          if (wt) G.set(ox + X, oy + Y, [255, 240, 225]); else M.set(ox + X, oy + Y, [p.px[k], p.px[k + 1], p.px[k + 2]]);
+          if (wt) G.set(ox + X, oy + Y, [255, 240, 225]); else { M.set(ox + X, oy + Y, [p.px[k], p.px[k + 1], p.px[k + 2]]); if (p.glow) { const gk = p.glow * 0.5 * Math.max(0.35, 1 - t * 1.2); G.set(ox + X, oy + Y, [p.px[k] * gk, p.px[k + 1] * gk, p.px[k + 2] * gk]); } }
         }
       } else if (p.t === 'soul') {
         for (let i = 0; i < p.trail.length; i++) { const [tx, ty] = p.trail[i]; G.set(Math.round(tx - cx), Math.round(ty - cy), p.ramp[Math.min(p.ramp.length - 1, 1 + i >> 1)]); }

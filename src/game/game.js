@@ -47,6 +47,7 @@ export class Game {
     this.kills = 0; this.wave = 0;
     if (this.mode === 'arena') for (const [ex, ey, k] of [[24.5, 15.2, 'acolyte'], [27, 12.5, 'penitent'], [22, 19.5, 'imp'], [10, 9.5, 'acolyte'], [32, 13, 'imp'], [29, 20, 'imp'], [14, 18, 'penitent']]) this.spawnEnemy(ex * T, ey * T, k, true);
     this.floor = opts.floor || 1; this.onExit = opts.onExit; this.onDeath = opts.onDeath; this.onDescend = opts.onDescend; this.onSave = opts.onSave; this.forceBoss = opts.forceBoss; this.portal = null;
+    if (this.mode === 'dungeon') this.populateFloor();
     // persistent run profile (survives floor changes)
     this.profile = opts.profile || { gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null };
     this.profile.level ??= 1; this.profile.xp ??= 0; this.profile.perks ??= [];
@@ -308,6 +309,7 @@ export class Game {
   // ------------------------------------------------------------------ combat events
   hurtEnemy(e, dmg, dirX, dirY, crit) {
     const heavy = e.kind === 'alchemist' ? 30 : e.kind === 'carapax' ? 8 : e.kind === 'penitent' ? 2.5 : 1;
+    if (e.dormant) this.wakePack(e);
     e.hp -= dmg; e.flash = 0.06; e.squash = 0.08; e.vx += dirX * (crit ? 110 : 60) / heavy; e.vy += dirY * (crit ? 110 : 60) / heavy;
     this.num(e.x, e.y - 30, dmg, crit, null, e);
     if (crit) { this.stop(0.035); this.addTrauma(0.12); }
@@ -342,7 +344,7 @@ export class Game {
     const f = e.curF;
     if (f && f.img) {
       const kd = Math.hypot(dx, dy) || 1;
-      this.P.shatter(f.img, f.ax ?? e.ch?.ax ?? (f.img.w >> 1), f.ay ?? e.ch?.ay ?? f.img.h, cx, cy, { dirX: dx / kd * 1.4, dirY: dy / kd * 1.4, power: big ? 1.25 : 1.05, min: 3, max: big ? 6 : 5, flip: !!e.curFlip, life: 2.4, white: 0.07, up: 1.2 });
+      this.P.shatter(f.img, f.ax ?? e.ch?.ax ?? (f.img.w >> 1), f.ay ?? e.ch?.ay ?? f.img.h, cx, cy, { dirX: dx / kd * 1.4, dirY: dy / kd * 1.4, power: big ? 1.25 : 1.05, min: 3, max: big ? 6 : 5, flip: !!e.curFlip, life: 2.4, white: 0.09, up: 1.2, bright: 0.8 });
     }
     // directional ichor spray along the blow, plus a trail of splats
     const ka = Math.atan2(dy || 0.001, dx || 0.001);
@@ -626,11 +628,39 @@ export class Game {
     const tx = x / T, ty = y / T;
     return (this.map.rooms || []).find((r) => tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h);
   }
+  // roaming packs placed through the open rooms at load; they idle around their camp until the hero
+  // comes close (or hits one), then the whole pack wakes with a "!" and gives chase
+  populateFloor() {
+    if (!this.map.rooms) return;
+    let pack = 0;
+    for (const r of this.map.rooms) {
+      if (r.role !== 'roam') continue;
+      const packs = r.cavern ? 4 + ((Math.random() * 2) | 0) : r.big ? 2 + ((Math.random() * 2) | 0) : 1 + (Math.random() < 0.5 ? 1 : 0);
+      for (let k = 0; k < packs; k++) {
+        let x, y, tries = 0;
+        do { x = (r.x + 2 + Math.random() * (r.w - 4)) * T; y = (r.y + 2.5 + Math.random() * (r.h - 4)) * T; tries++; } while (tries < 30 && (this.solidAt(x, y) || Math.hypot(x - this.player.x, y - this.player.y) < 200));
+        if (tries >= 30) continue;
+        pack++;
+        const roll = Math.random(), size = Math.min(6, 2 + ((Math.random() * 2) | 0) + Math.floor(((this.floor || 1) - 1) / 2));
+        const kinds = roll < 0.25 ? Array(size + 2).fill('biter') : roll < 0.45 ? ['spitter', 'spitter', 'biter', 'biter', 'imp'] : roll < 0.7 ? ['acolyte', 'acolyte', 'imp', 'acolyte', 'imp'] : ['penitent', 'acolyte', 'imp', 'acolyte', 'spitter'];
+        for (let i = 0; i < Math.min(kinds.length, roll < 0.25 ? size + 2 : size); i++) {
+          const a = Math.random() * 6.28, rr = 10 + Math.random() * 22, ex = x + Math.cos(a) * rr, ey = y + Math.sin(a) * rr * 0.7;
+          if (this.solidAt(ex, ey)) continue;
+          this.spawnEnemy(ex, ey, kinds[i], true);
+          const e = this.enemies[this.enemies.length - 1]; e.dormant = true; e.home = [x, y]; e.pack = pack; e.room = null; e.spawnT = 0; e.wt = Math.random() * 3;
+        }
+      }
+    }
+  }
+  wakePack(e) {
+    if (!e.dormant) return; e.dormant = false; e.alerted = true; e.alertT = 0.55;
+    for (const o of this.enemies) if (o.dormant && o.pack === e.pack) { o.dormant = false; o.alerted = true; o.alertT = 0.55 + Math.random() * 0.2; }
+  }
   updateEncounters(dt) {
     const p = this.player, room = this.roomAt(p.x, p.y);
     // engage when the player is well inside an uncleared room
     if (room && !room.cleared && !room.active && p.x / T > room.x + 1 && p.x / T < room.x + room.w - 1 && p.y / T > room.y + 1 && p.y / T < room.y + room.h - 1) {
-      room.active = true; this.activeRoom = room; this.raiseGates(room); this.banner = room.isExit ? { text: 'Guardians of the Stair', sub: 'The way down is sealed', t: 0, col: '#c2664a' } : { text: 'Ambush', sub: 'The Choir stirs', t: 0, col: '#c2664a' };
+      room.active = true; this.activeRoom = room; this.raiseGates(room); this.banner = room.isExit ? { text: 'Guardians of the Stair', sub: 'The way down is sealed', t: 0, col: '#c2664a' } : { text: 'Ambush', sub: 'The gates slam shut', t: 0, col: '#c2664a' };
       const n = Math.round((room.big ? 7 : 4) + room.depth * 10 + (this.floor - 1) * 2);
       for (let i = 0; i < n; i++) {
         let x, y, k = 0;
@@ -709,13 +739,23 @@ export class Game {
     }
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
     let tx = 0, ty = 0, speed = e.D.speed, tint = 0;
-    if (!e.alerted && e.spawnT <= 0 && d < 170) { e.alerted = true; e.alertT = 0.55; }
+    if (e.dormant) {
+      if (d > 520) return; // far camps sleep entirely
+      if (d < 120 || (d < 190 && Math.abs(dx) < 260 && this.player.fireCd > 0.05)) this.wakePack(e);
+    }
+    if (!e.alerted && !e.dormant && e.spawnT <= 0 && d < 170) { e.alerted = true; e.alertT = 0.55; }
     if (e.alertT > 0) e.alertT -= dt;
     if (e.spawnT > 0) e.spawnT -= dt;
     // separation from other enemies
     let sx = 0, sy = 0;
     for (const o of this.enemies) if (o !== e && !o.dead) { const ox = e.x - o.x, oy = e.y - o.y, od = Math.hypot(ox, oy); if (od < 14 && od > 0.01) { sx += ox / od * (14 - od); sy += oy / od * (14 - od); } }
-    if (e.kind === 'alchemist') {
+    if (e.dormant) {
+      // idle around camp: amble to a nearby spot, pause, repeat
+      e.wt -= dt;
+      if (e.wt <= 0) { e.wt = 1.5 + Math.random() * 3; const a = Math.random() * 6.28; e.wp = [e.home[0] + Math.cos(a) * 26, e.home[1] + Math.sin(a) * 18]; }
+      const wx = (e.wp ? e.wp[0] : e.x) - e.x, wy = (e.wp ? e.wp[1] : e.y) - e.y, wd = Math.hypot(wx, wy);
+      if (wd > 4 && e.wt > 1) { tx = wx; ty = wy; speed = e.D.speed * 0.28; } else { speed = 0; }
+    } else if (e.kind === 'alchemist') {
       if (e.spawnT > 0) { speed = 0; }
       else { const o = bossUpdate(this, e, dt); tx = o.tx; ty = o.ty; speed = o.speed; tint = o.tint; }
     } else if (e.kind === 'acolyte') {
@@ -804,7 +844,7 @@ export class Game {
       e.vx += (tx * speed + sx * 4 - e.vx) * acc; e.vy += (ty * speed + sy * 4 - e.vy) * acc;
     }
     this.collide(e, e.x + e.vx * dt, e.y + e.vy * dt);
-    e.face = Math.atan2(dy, dx);
+    e.face = e.dormant ? (Math.hypot(e.vx, e.vy) > 3 ? Math.atan2(e.vy, e.vx) : e.face) : Math.atan2(dy, dx);
     const moving = Math.hypot(e.vx, e.vy) > 8;
     const { frames, flip } = framesFor(e.ch, moving ? 'walk' : 'idle', e.face);
     const f = frames[Math.floor(e.animT * (moving ? e.D.fps : 5)) % frames.length];
