@@ -48,6 +48,19 @@ function minimap(ctx, map, st, x, y, w, h) {
   if (st.objective) for (const w of st.objective.wards || []) { const wx = Math.floor(w.x / 16) - ox + x, wy = Math.floor((w.y - 4) / 16) - oy + y, nx = w.sec === st.objective.wardNext; R(ctx, PAL.ink, wx - 1, wy - 1, 3, 3); }
   if (st.objective) for (const w of st.objective.wards || []) { const wx = Math.floor(w.x / 16) - ox + x, wy = Math.floor((w.y - 4) / 16) - oy + y, nx = w.sec === st.objective.wardNext; R(ctx, nx ? (blinkM ? '#eafffb' : '#3fe0c8') : '#1f8f8a', wx, wy, 1, 1); }
   for (const mk of (st.objective && st.objective.marks) || []) { const mx = Math.floor(mk.x) - ox + x, my = Math.floor(mk.y) - oy + y; R(ctx, PAL.ink, mx - 2, my - 2, 5, 5); R(ctx, mk.c, mx - 1, my - 1, 3, 3); if (blinkM) R(ctx, '#ffffff', mx, my, 1, 1); }
+  // the current goal: a gold diamond where it is, or, when it lies off the map window, a chevron on the frame
+  // edge pointing the way
+  const tg = st.objective && st.objective.target;
+  if (tg) {
+    const gx = Math.floor(tg.x) - ox, gy = Math.floor(tg.y) - oy, inside = gx >= 2 && gy >= 2 && gx < w - 2 && gy < h - 2, col = blinkM ? '#fff3c4' : PAL.gold;
+    if (inside) { const mx = gx + x, my = gy + y; R(ctx, PAL.ink, mx - 3, my - 1, 7, 3); R(ctx, PAL.ink, mx - 1, my - 3, 3, 7); R(ctx, PAL.ink, mx - 2, my - 2, 5, 5); R(ctx, col, mx - 2, my, 5, 1); R(ctx, col, mx, my - 2, 1, 5); R(ctx, col, mx - 1, my - 1, 3, 3); }
+    else {
+      // clamp along the ray from the hero to the goal
+      const px0 = ptx - ox, py0 = pty - oy, dx = gx - px0, dy = gy - py0, k = Math.min(dx > 0 ? (w - 4 - px0) / dx : dx < 0 ? (3 - px0) / dx : 9, dy > 0 ? (h - 4 - py0) / dy : dy < 0 ? (3 - py0) / dy : 9);
+      const ex = Math.round(px0 + dx * k) + x, ey = Math.round(py0 + dy * k) + y, hz = Math.abs(dx) * h > Math.abs(dy) * w, sx = Math.sign(dx) || 1, sy = Math.sign(dy) || 1;
+      for (const [c, g] of [[PAL.ink, 1], [col, 0]]) for (let i = 0; i < 4; i++) { if (hz) R(ctx, c, ex - sx * i - g, ey - i - g, 1 + g * 2, i * 2 + 1 + g * 2); else R(ctx, c, ex - i - g, ey - sy * i - g, i * 2 + 1 + g * 2, 1 + g * 2); }
+    }
+  }
   ctx.restore();
   const blink = Math.floor(performance.now() / 300) % 2;
   R(ctx, PAL.ink, ptx - ox + x - 1, pty - oy + y - 1, 3, 3); R(ctx, blink ? '#ffffff' : PAL.violet, ptx - ox + x, pty - oy + y, 1, 1);
@@ -85,33 +98,20 @@ export function drawHud(ctx, W, H, st = {}) {
     T(ctx, t1, x0 + pw - 10, 10, { a: 'r', f: 'b', c: PAL.violet });
     T(ctx, t2, x0 + pw - 10, 21, { a: 'r', c: PAL.dim, sh: false });
     if (st.map) minimap(ctx, st.map, st, W - 8 - 76, 44, 72, 48);
-    // objective tracker under the minimap: what the floor asks of you, ticked off as you go
+    // the goal tracker under the minimap: the ONE thing to do now and, under it, why. Small, left-aligned,
+    // and it flashes once when the goal changes.
     const ob = st.objective;
-    if (ob) {
-      // a compact framed plate: the section as its header, the current beat picked out on a bronze band
-      // with a blinking pip, the standing goals dim below it with tick boxes
-      const MAXW = 132, rows = [];
-      for (const l of ob.lines) wrap(l.text, l.hot ? MAXW - 8 : MAXW, 's').forEach((t, i) => rows.push({ t, l, first: i === 0 }));
-      const hasHot = rows.some((r) => r.l.hot), head = ob.section || ob.title;
-      const bw = Math.max(...rows.map((r) => TW(r.t) + (r.l.hot ? 8 : 0)), TW(head, 'b') - 12, 62) + 24, bh = 19 + rows.length * 9 + (hasHot ? 4 : 0);
+    if (ob && ob.goal) {
+      const MAXW = 104, goal = wrap(ob.goal, MAXW, 's'), why = ob.why ? wrap(ob.why, MAXW, 's') : [], opt = ob.optional ? wrap(ob.optional, MAXW, 's') : [];
+      const bw = Math.max(...[...goal, ...why, ...opt].map((t) => TW(t)), 60) + 19, bh = 9 + goal.length * 9 + (why.length ? why.length * 8 + 2 : 0) + (opt.length ? opt.length * 8 + 4 : 0);
       const x0 = W - 8 - bw, y0 = st.map ? 101 : 38;
       plate(ctx, x0, y0, bw, bh, { rivets: false });
-      T(ctx, head, x0 + bw - 7, y0 + 4, { a: 'r', f: 'b', c: '#3fe0c8' });
-      R(ctx, PAL.bronze1, x0 + 6, y0 + 14, bw - 12, 1);
-      let y = y0 + 17, band = false;
-      for (const r of rows) {
-        const l = r.l;
-        if (l.hot) {
-          if (!band) { band = true; const n = rows.filter((q) => q.l === l).length; R(ctx, '#3a2414', x0 + 4, y - 1, bw - 8, n * 9 + 2); R(ctx, PAL.bronze2, x0 + 4, y - 1, 1, n * 9 + 2); R(ctx, PAL.bronze1, x0 + 5, y - 1, bw - 9, 1); }
-          T(ctx, r.t, x0 + bw - 16, y, { a: 'r', c: '#fff3c4' });
-          if (r.first) { const bl = Math.floor(time * 2.5) % 2; R(ctx, PAL.ink, x0 + bw - 13, y, 7, 7); R(ctx, bl ? '#fff3c4' : PAL.gold, x0 + bw - 12, y + 1, 5, 5); R(ctx, PAL.ink, x0 + bw - 10, y + 3, 1, 1); }
-          y += 9; if (rows[rows.indexOf(r) + 1]?.l !== l) y += 4;
-        } else {
-          T(ctx, r.t, x0 + bw - 16, y, { a: 'r', c: l.done ? '#5f7f5c' : l.optional ? '#6f6878' : PAL.dim, sh: false });
-          if (r.first) { R(ctx, PAL.ink, x0 + bw - 13, y, 7, 7); R(ctx, l.done ? '#8fe07f' : '#3a3344', x0 + bw - 12, y + 1, 5, 5); if (l.done) { R(ctx, PAL.ink, x0 + bw - 11, y + 3, 1, 2); R(ctx, PAL.ink, x0 + bw - 10, y + 4, 1, 1); R(ctx, PAL.ink, x0 + bw - 9, y + 2, 1, 2); } }
-          y += 9;
-        }
-      }
+      if (ob.fresh > 0 && Math.floor(time * 10) % 2) R(ctx, PAL.gold, x0 + 3, y0 + 3, bw - 6, 1);
+      let y = y0 + 5;
+      const bl = Math.floor(time * 2.5) % 2; R(ctx, PAL.ink, x0 + 5, y, 5, 5); R(ctx, bl ? '#fff3c4' : PAL.gold, x0 + 6, y + 1, 3, 3);
+      for (const t of goal) { T(ctx, t, x0 + 13, y - 1, { c: '#fff3c4' }); y += 9; }
+      if (why.length) { y += 1; for (const t of why) { T(ctx, t, x0 + 13, y - 1, { c: PAL.dim, sh: false }); y += 8; } }
+      if (opt.length) { R(ctx, PAL.bronze1, x0 + 6, y + 1, bw - 12, 1); y += 4; for (const t of opt) { T(ctx, t, x0 + 13, y - 1, { c: '#8f7fa8', sh: false }); y += 8; } }
     }
   }
   // ---- TOP CENTRE: boss bar
@@ -139,13 +139,15 @@ export function drawReading(ctx, W, H, rd) {
 // Stinger banner: an ornate plate slashes open from the centre with title + subtitle.
 export function drawStinger(ctx, W, b) {
   if (!uiReady()) return;
-  const t = b.t, open = Math.min(1, t / 0.15), close = t > 1.5 ? Math.max(0, 1 - (t - 1.5) / 0.22) : 1;
+  const hold = b.hold || 1.5, t = b.t, open = Math.min(1, t / 0.15), close = t > hold ? Math.max(0, 1 - (t - hold) / 0.22) : 1;
   const k = open * close; if (k <= 0) return;
-  const tw = Math.max(TW(b.text, 'T'), TW(b.sub || '')) + 70, bw = Math.max(24, Math.round(tw * k)), x = Math.round(W / 2 - bw / 2), y = 34;
-  plate(ctx, x, y, bw, 36, { fill: '#140c18' });
+  // a long line (someone speaking) wraps onto a second row
+  const subs = b.sub ? wrap(b.sub, 330, 's') : [], extra = Math.max(0, subs.length - 1) * 9;
+  const tw = Math.max(TW(b.text, 'T'), ...subs.map((q) => TW(q))) + 70, bw = Math.max(24, Math.round(tw * k)), x = Math.round(W / 2 - bw / 2), y = 34;
+  plate(ctx, x, y, bw, 36 + extra, { fill: '#140c18' });
   R(ctx, b.col || PAL.violet, x + 3, y + 3, bw - 6, 1);
   if (k < 0.95) return;
   T(ctx, b.text, W / 2, y + 6, { a: 'c', f: 'T', c: PAL.text });
   divider(ctx, Math.round(W / 2 - 40), y + 23, 80, b.col || PAL.violet);
-  if (b.sub) T(ctx, b.sub, W / 2, y + 27, { a: 'c', c: PAL.gold, sh: false });
+  subs.forEach((q, i) => T(ctx, q, W / 2, y + 27 + i * 9, { a: 'c', c: PAL.gold, sh: false }));
 }

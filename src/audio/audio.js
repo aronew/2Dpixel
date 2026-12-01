@@ -2,8 +2,13 @@
 // has touched the page (browsers keep audio locked until then), and played through three buses
 // (master, sfx, music). Everything fails silently: no audio support simply means a quiet game.
 const S = (files, vol = 1, gap = 0.03, max = 4, o = {}) => ({ files: [].concat(files), vol, gap, max, pv: 0.06, ...o });
+const N = (name, n) => Array.from({ length: n }, (_, i) => name + (i + 1));
+// Enemy voices share one group so a pack cannot shout over itself: at most GROUPS.evox.max at once, a
+// minimum gap between any two, a tighter distance falloff (`far`), and `p` = chance that a call sounds.
+const GROUPS = { evox: { max: 3, gap: 0.07 } };
+const V = (name, n, vol, o = {}) => S(N(name, n), vol, 0.14, 2, { grp: 'evox', far: 460, pv: 0.07, ...o });
 export const SOUNDS = {
-  bolt: S(['bolt1', 'bolt2', 'bolt3'], 0.36, 0.05, 4, { pv: 0.08 }), hit_flesh: S(['hit_flesh1', 'hit_flesh2'], 0.5, 0.04, 4), hit_stone: S(['hit_stone1', 'hit_stone2'], 0.36, 0.05, 3),
+  bolt: S(['bolt1', 'bolt2', 'bolt3'], 0.42, 0.075, 3, { pv: 0.045 }), hit_flesh: S(['hit_flesh1', 'hit_flesh2'], 0.5, 0.04, 4), hit_stone: S(['hit_stone1', 'hit_stone2'], 0.36, 0.05, 3),
   swing: S(['swing1', 'swing2', 'swing3'], 0.6, 0.05, 3), cleave: S('cleave', 0.8, 0.1, 2), melee_hit: S(['melee_hit1', 'melee_hit2'], 0.7, 0.04, 4), crit: S(['crit1', 'crit2'], 0.6, 0.08, 2),
   dash: S(['dash1', 'dash2'], 0.6, 0.1, 2), death_small: S(['death_small1', 'death_small2'], 0.7, 0.04, 4, { pv: 0.12 }), death_big: S(['death_big1', 'death_big2'], 0.9, 0.08, 3, { duck: 0.5 }),
   hurt: S('hurt', 0.85, 0.1, 2), player_death: S('player_death', 0.9, 1, 1, { duck: 0.25 }),
@@ -16,7 +21,21 @@ export const SOUNDS = {
   brk_paper: S('brk_paper', 0.7, 0.05, 3, { pv: 0.1 }), brk_plant: S('brk_plant', 0.7, 0.05, 3, { pv: 0.1 }), brk_water: S('brk_water', 0.7, 0.05, 3), chest: S('chest', 0.85, 0.2, 1),
   restore: S('restore', 0.9, 1, 1, { duck: 0.3 }), rescue: S('rescue', 0.8, 0.2, 2), memory: S('memory', 0.85, 0.5, 1, { duck: 0.4 }),
   boss_intro: S('boss_intro', 1, 1, 1, { duck: 0.3 }), boss_phase: S('boss_phase', 1, 1, 1, { duck: 0.3 }), boss_death: S('boss_death', 1, 1, 1, { duck: 0.2 }),
+  // voices: the hero's effort grunts (always at the listener), then the enemy families
+  hero_swing: S(N('hero_swing', 5), 0.5, 0.12, 2, { pv: 0.04 }), hero_heavy: S(N('hero_heavy', 2), 0.62, 0.2, 1, { pv: 0.04 }), hero_hurt: S(N('hero_hurt', 2), 0.6, 0.3, 1, { pv: 0.04 }), hero_dash: S(N('hero_dash', 2), 0.5, 0.3, 1, { pv: 0.05 }),
+  cult_cast: V('cult_cast', 2, 0.5), cult_roar: V('cult_roar', 2, 0.62, { gap: 0.3 }), cult_hurt: V('cult_hurt', 2, 0.45, { gap: 0.2, p: 0.4 }), cult_die: V('cult_die', 2, 0.55, { p: 0.85 }), cult_alert: V('cult_alert', 2, 0.5, { gap: 0.4, max: 1 }),
+  crit_snarl: V('crit_snarl', 2, 0.45, { pv: 0.1 }), crit_spit: V('crit_spit', 2, 0.45), crit_hurt: V('crit_hurt', 2, 0.4, { gap: 0.2, p: 0.35, pv: 0.1 }), crit_die: V('crit_die', 2, 0.5, { p: 0.85, pv: 0.1 }), crit_alert: V('crit_alert', 2, 0.42, { gap: 0.4, max: 1 }),
+  warden_screech: V('warden_screech', 2, 0.7, { far: 560, gap: 0.2 }), warden_rattle: V('warden_rattle', 2, 0.55, { far: 560, gap: 0.3 }),
   ui_move: S('ui_move', 0.4, 0.03, 2), ui_select: S('ui_select', 0.5, 0.05, 2), ui_back: S('ui_back', 0.5, 0.05, 2), pause: S('pause', 0.5, 0.1, 1),
+};
+// who says what: kind -> moment -> [sound, pitch, volume, chance]. The Choir (acolyte, penitent) share the
+// cultist voice at different pitches; the small blight creatures share theirs; the Warden has its own.
+const C = (r) => ({ alert: ['crit_alert', r], attack: ['crit_snarl', r], hurt: ['crit_hurt', r], die: ['crit_die', r] });
+export const VOX = {
+  acolyte: { alert: ['cult_alert', 1.1], attack: ['cult_cast', 1], hurt: ['cult_hurt', 1.2], die: ['cult_die', 1.1] },
+  penitent: { alert: ['cult_alert', 0.82], attack: ['cult_roar', 1], hurt: ['cult_hurt', 0.85, 1.2], die: ['cult_die', 0.82] },
+  imp: C(1.15), biter: C(1), spitter: { ...C(0.9), attack: ['crit_spit', 0.95] },
+  warden: { alert: ['warden_rattle', 0.9], windup: ['warden_rattle', 1], attack: ['warden_screech', 1], hurt: ['warden_rattle', 1.35, 0.7, 0.3], die: ['warden_screech', 0.72, 1.2] },
 };
 // music state -> [track, level]
 const MUSIC = { title: ['title', 0.9], town: ['town', 0.8], interior: ['town', 0.55], dungeon: ['dungeon', 0.85], combat: ['combat', 0.8], boss: ['combat', 1] };
@@ -63,19 +82,23 @@ class AudioEngine {
       const d = SOUNDS[name], c = this.ctx; if (!d || !c || c.state !== 'running') return;
       const t = c.currentTime; if (t - (d.last || -9) < d.gap) return;
       d.live = (d.live || []).filter((e) => e > t); if (d.live.length >= d.max) return;
+      const G = d.grp && GROUPS[d.grp]; if (G) { G.live = (G.live || []).filter((e) => e > t); if (G.live.length >= G.max || t - (G.last || -9) < G.gap) return; }
+      if (d.p != null && Math.random() > d.p * (o?.chance ?? 1)) return;
       d.i = ((d.i || 0) + 1 + ((Math.random() * (d.files.length - 1)) | 0)) % d.files.length; const key = 'sfx/' + d.files[d.i], b = this.buf[key]; if (!b) return;
       let g = d.vol * (o?.vol ?? 1) * (0.92 + Math.random() * 0.16), pan = 0;
-      if (o && o.x != null) { const dx = o.x - this.lx, dy = (o.y - this.ly) * 1.3, dist = Math.hypot(dx, dy); if (dist > 640) return; g /= 1 + (dist / 280) ** 2; pan = Math.max(-0.8, Math.min(0.8, dx / 360)); }
+      if (o && o.x != null) { const dx = o.x - this.lx, dy = (o.y - this.ly) * 1.3, dist = Math.hypot(dx, dy); if (dist > (d.far || 640)) return; g /= 1 + (dist / (d.far ? d.far * 0.45 : 280)) ** 2; pan = Math.max(-0.8, Math.min(0.8, dx / 360)); }
       let rate = (o?.rate ?? 1) * (1 + (Math.random() * 2 - 1) * d.pv);
       if (d.ladder) { d.step = t - (d.last || -9) < 0.7 ? Math.min(d.ladder, (d.step || 0) + 1) : 0; rate *= 2 ** (d.step / 12); }
       d.last = t; const src = c.createBufferSource(); src.buffer = b; src.playbackRate.value = rate;
       const gn = c.createGain(); gn.gain.value = g; src.connect(gn);
       if (pan && c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; gn.connect(p); p.connect(this.sfx); } else gn.connect(this.sfx);
-      const lead = this.lead[key] || 0; src.start(t, lead); d.live.push(t + (b.duration - lead) / rate);
+      const lead = this.lead[key] || 0; src.start(t, lead); d.live.push(t + (b.duration - lead) / rate); if (G) { G.live.push(t + (b.duration - lead) / rate); G.last = t; }
       this.plays[name] = (this.plays[name] || 0) + 1;
       if (d.duck) { const G = this.duckG.gain; G.cancelScheduledValues(t); G.setTargetAtTime(d.duck, t, 0.03); G.setTargetAtTime(1, t + 0.45, 0.4); }
     } catch (e) { this.errors++; }
   }
+  // vox(enemy, 'alert' | 'windup' | 'attack' | 'hurt' | 'die'): the enemy's voice for that moment, if its kind has one
+  vox(e, what) { const v = e && VOX[e.kind] && VOX[e.kind][what]; if (v) this.play(v[0], { x: e.x, y: e.y, rate: v[1], vol: v[2], chance: v[3] }); }
   // music(state): 'title' | 'town' | 'interior' | 'dungeon' | 'combat' | 'boss'. Combat lingers a few
   // seconds after the last enemy so the score does not flap between fights.
   music(state) {

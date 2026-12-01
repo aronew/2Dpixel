@@ -106,6 +106,18 @@ log are in `docs/ROADMAP.md`.
 - **Token use (1 Dec):** "don't offload everything to agents, so I don't burn through so many
   tokens." Do the work directly; keep subagents for the blind critic and for the rare job that is
   genuinely large and separable. Never run several big agents at once.
+- **Fifth message of 1 Dec 2026: what a "dungeon" is** (with Emberville references saved as
+  `refs/user/7-11.webp`; this replaces the rooms-and-corridors design):
+  - A dungeon is **an open, corrupted town or district that has been taken over**, not a maze of
+    tight rooms. Wide open ground to explore and move in, with irregular organic edges; black
+    raised masses with stone rims as islands and borders; water; a few paths; ruined houses.
+  - **Sparse and deliberate.** "It's not cluttered with a bunch of stuff, it's all deliberate."
+  - **Houses inside the dungeon can be entered.** Tight rooms exist only there or where there is
+    a reason for them; they are never the whole design.
+  - **Sections connect through doors** you walk through, like one big world, not a portal that
+    sends you to the next level.
+  - "Right now it is a bunch of randomness with tight rooms" and "all the same looking": each
+    section needs its own identity.
 - They originally asked for a `/loop` workflow. Implement a roadmap item, then have a **harsh,
   separate critic subagent** blind-compare screenshots against Emberville, and repeat until the
   critic is wowed. See section 5.

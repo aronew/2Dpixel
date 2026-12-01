@@ -227,7 +227,7 @@ export function setupDungeonScene(R, map, PR = null) {
     for (let tx = r.x + 1; tx < r.x + r.w - 1; tx++) for (let ty = r.y - 2; ty <= r.y + 3; ty++) if (isFloor(tx, ty) && cellAt(map, tx, ty - 1) === WALL) { north.push([tx, ty]); break; }
     // one bank of pieces shoulder to shoulder against the back wall, starting near fx (0..1 across the room).
     // `dir` -1 lays it leftward. Returns how many went down.
-    const bank = (names, fx, count, gap = 4, dir = 1) => {
+    const bank = (names, fx, count, gap = 4, dir = 1, again = true) => {
       const x0 = (r.x + r.w * fx) * T, cols = north.filter(([tx]) => (tx * T + 8 - x0) * dir >= 0).sort((a, b) => (a[0] - b[0]) * dir);
       let edge = -1e9, n = 0;
       for (const [tx, ty] of cols) {
@@ -236,6 +236,8 @@ export function setupDungeonScene(R, map, PR = null) {
         const x = tx * T + 8, hw = (s.w || 14) / 2; if (x * dir - hw < edge + gap) continue;
         if (put(s.name, x, ty * T + 9)) { edge = x * dir + hw; n++; }
       }
+      // a broken-up back wall can leave the middle without room: start again from the far end
+      if (n < Math.min(2, count) && again) n += bank(names.slice(n), dir > 0 ? 0 : 1, count - n, gap, dir, false);
       return n;
     };
     const at = (fx, fy) => [Math.round((r.x + r.w * fx) * T), Math.round((r.y + r.h * fy) * T)];
@@ -244,7 +246,7 @@ export function setupDungeonScene(R, map, PR = null) {
       if (!free(x, y, 8)) return null;
       placed.push([x, y, 8]);
       const bz = prop({ ...br, name: 'brazier', r: 5, w: 14, h: 14, brk: 'brazier' }, x, y);
-      const fm = flameOn(x, y - 12, y + 1, true, bz); const bl = light(x, y - 8, 200, [1.0, 0.5, 0.18], 2.2, 0.1); if (bz.hp !== undefined) { bz.L = bl; bz.extra = [fm]; }
+      const fm = flameOn(x, y - 12, y + 1, true, bz); const bl = light(x, y - 8, 210, [1.0, 0.52, 0.16], 2.8, 0.1); if (bz.hp !== undefined) { bz.L = bl; bz.extra = [fm]; }
       return bz;
     };
     // the fire goes on the side of the room with no doorway beside it, a third of the way up from the south wall
@@ -301,10 +303,10 @@ export function setupDungeonScene(R, map, PR = null) {
       // the harvest: banks of vats under the pipes along the back wall, and the desk of whoever tends them
       if (r === map.start && map.wokeAt) {
         const fx = (map.wokeAt[0] + 0.5 - r.x) / r.w, gapT = 3.2 / r.w;
-        bank(['vat', 'vat', 'vatHusk'], fx - gapT, 3, 12, -1); bank(['vat', 'vat', 'vat'], fx + gapT, 3, 12, 1);
-        station(map.spawnAt && map.spawnAt[0] < map.wokeAt[0] ? 0.08 : 0.92, map.spawnAt && map.spawnAt[0] < map.wokeAt[0] ? 1 : -1);
-        // the keepers' fire, where two of the Choir stand warming their hands
-        const kp = (map.keepers || [])[0]; if (kp) lit = !!fire((kp[0] + 1) * T + 8, (kp[1] - 1) * T + 12);
+        // the keepers' desk at their end of the hall, and their fire, where two of the Choir stand warming their hands
+        const kp = (map.keepers || [])[0], kl = kp ? kp[0] < map.wokeAt[0] : true;
+        station(kl ? 0.03 : 0.97, kl ? 1 : -1);
+        bank(['vat', 'vat', 'vatHusk'], fx - gapT, 3, 12, -1); bank(['vat', 'vat', 'vat'], fx + gapT, 3, 12, 1); if (kp) lit = !!fire((kp[0] + 1) * T + 8, (kp[1] - 1) * T + 12);
       } else { bank(['vat', 'vat', 'vatBroken', 'vat', 'vat'], 0.5 - 6.5 / r.w, 5, 12); station(0.86, -1); }
     } else if (K === 'lab') {
       // the benches: glassware and books in one run on the back wall, and one slab out on the floor with its lamp
@@ -335,7 +337,7 @@ export function setupDungeonScene(R, map, PR = null) {
       // the works: pumps and boilers piped into the back wall, and the furnace that drives them
       bank(['pump', 'boiler', 'pipes', 'tank'], (wide ? 0.3 : 0.5) - 5 / r.w, 4, 8);
       if (r.cavern) bank(['tank', 'pipes', 'boiler', 'pump'], 0.7 - 5 / r.w, 4, 8);
-      for (const [fx, fy] of [[0.26, 0.4], [0.74, 0.4], [0.26, 0.3], [0.74, 0.3]]) { const [x, y] = at(fx, fy); if (put('furnace', x, y)) { lit = true; put('coalPile', x + 24, y + 4); put('anvil', x - 26, y + 6); break; } }
+      for (const [fx, fy] of [[0.26, 0.4], [0.74, 0.4], [0.26, 0.3], [0.74, 0.3]]) { const [x, y] = at(fx, fy); if (put('furnace', x, y)) { lit = true; put('coalPile', x + 30, y + 6); put('anvil', x - 32, y + 6); break; } }
     } else if (K === 'memory') {
       // a reading room someone kept: shelves and a lectern behind the shard
       bank(['bookshelfM', 'lectern', 'bookshelf'], 0.5 - 3.5 / r.w, 3, 6); lit = true;
@@ -350,6 +352,14 @@ export function setupDungeonScene(R, map, PR = null) {
   for (const a of map.arrows || []) {
     if (!a.dir || a.dir === 'S') { const x = a.tx * T + 8, y = a.ty * T - 13; meshes.push(R.sprite(AS.slot, { x, y, ax: 5, ay: 4, sortY: a.ty * T + 1 })); arrows.push({ ...a, dir: 'S', x, y, sx: x, sy: a.ty * T + 2, vx: 0, vy: 1, dist: a.len * T - 6, t: a.ph * 2.6 }); }
     else { const e = a.dir === 'E', x = e ? a.tx * T : (a.tx + 1) * T, y = a.ty * T + 12; meshes.push(R.sprite(AS.side, { x, y, ax: 0, ay: 11, flip: !e, sortY: a.ty * T + 3 })); arrows.push({ ...a, x: x + (e ? 4 : -4), y: y - 6, sx: x + (e ? 7 : -7), sy: a.ty * T + 11, vx: e ? 1 : -1, vy: 0, dist: a.len * T - 12, t: (a.ph % 1) * 2.6 }); }
+  }
+  // every launcher's lane is scored into the floor (a line of bronze studs from the slot to where the bolt
+  // lands) and the slot itself glows faintly, so a gauntlet reads from across the room
+  for (const a of arrows) {
+    const n = Math.max(2, Math.round(a.dist / 8)), h = a.vx !== 0, im = new Img(h ? n * 8 : 4, h ? 4 : n * 8);
+    for (let k = 0; k < n; k++) { const u = k * 8 + 2; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const edge = i === 0 || j === 0 || i === 3 || j === 3; if (edge && (i + j) % 3 === 0) continue; im.set(h ? u + i : i, h ? j : u + j, edge ? [20, 16, 22] : i === 1 && j === 1 ? [226, 170, 104] : [150, 100, 64]); } }
+    meshes.push(R.sprite(im, { x: h ? (a.vx > 0 ? a.sx : a.sx - n * 8) : a.sx - 2, y: h ? a.sy - 4 : a.sy, ax: 0, ay: 0, sortY: 1 }));
+    light(a.x, a.y + (h ? 0 : 6), 34, [1.0, 0.6, 0.3], 0.7, 0.08);
   }
   const plates = [];
   for (const pl of map.plates || []) plates.push({ id: pl.id, down: 0, cells: pl.cells.map(([tx, ty]) => { const x = tx * T + 8, y = ty * T + 8, m = R.sprite(AS.plate[0], { x, y, ax: 8, ay: 8, sortY: 2 }); meshes.push(m); return { x, y, mesh: m }; }) });
@@ -446,5 +456,5 @@ export function setupDungeonScene(R, map, PR = null) {
       }
     }
   }
-  return { water, map, anim, lights, meshes, solid, breakables, interact, captives, stair, spikes, arrows, plates, emit, secrets: secretList, openSecret, stats, ambient: [0.4, 0.45, 0.6], camX: 0, camY: 0, hud: drawHud };
+  return { water, map, anim, lights, meshes, solid, breakables, interact, captives, stair, spikes, arrows, plates, emit, secrets: secretList, openSecret, stats, ambient: [0.45, 0.5, 0.66], camX: 0, camY: 0, hud: drawHud };
 }

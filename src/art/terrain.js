@@ -102,20 +102,24 @@ export function bakeGround(map, opts = {}) {
   }
   const wallD = distField(wallBase, W, H, 10);
 
-  // the Vat Depths: dark rough stone broken up by organic patches of worn teal glazed tiles
+  // the Vat Depths: dark rough stone, with worn teal glazed tile laid only where the work is done. Each room
+  // gets one or two deliberate tiled zones (an apron under the vats, a work floor, an aisle to the altar);
+  // everything else, and every corridor, is plain cobble. A few tiles are missing along a zone's rim.
   const lab = map.biome === 'vat';
   const TL = [[16, 30, 38], [24, 50, 56], [34, 72, 76], [46, 94, 94], [62, 118, 114], [92, 148, 138]];
   const tiled = new Uint8Array(map.w * map.h);
   if (lab) for (const r of map.rooms || []) {
-    const rich = r.kind === 'vathall' || r.kind === 'lab' ? 0.05 : r.kind === 'pump' || r.kind === 'store' ? -0.08 : 0;
-    for (let ty = r.y; ty < r.y + r.h; ty++) for (let tx = r.x; tx < r.x + r.w; tx++) {
-      if (cellAt(map, tx, ty) !== FLOOR) continue;
-      // ragged islands of tile a few squares across, with rough cobble showing between them
-      const n = fbm(tx / 2.9, ty / 2.5, seed + 200, 2) * 0.75 + fbm(tx / 7, ty / 7, seed + 206, 2) * 0.25 + rich;
-      if (n < 0.565) continue;
-      const h = hash2(tx, ty, seed + 202);
-      if (h < (n < 0.6 ? 0.3 : 0.06)) continue;              // missing tiles, more of them at the ragged rim
-      tiled[ty * map.w + tx] = h > 0.8 ? 2 : h > 0.68 ? 3 : 1; // 2 = cracked / chipped, 3 = plain worn slab
+    const zones = [], K = r.kind, aisle = (w2) => [r.cx - (w2 >> 1), r.y - 2, w2, r.h + 2];
+    if (K === 'vathall') { zones.push([r.x + 1, r.y - 2, r.w - 2, 6]); zones.push([r.cx - 3, r.y + 4, 7, r.h - 6]); }
+    else if (K === 'lab') zones.push([r.x + 3, r.y - 2, r.w - 6, Math.min(r.h - 2, 9)]);
+    else if (K === 'chapel') { zones.push(aisle(5)); zones.push([r.cx - 6, r.y - 2, 13, 6]); }
+    else if (K === 'memory' && map.memory) zones.push([map.memory.tx - 4, map.memory.ty - 3, 9, 7]);
+    else if (K === 'pens') zones.push([r.x + 2, r.y - 2, r.w - 4, 5]);
+    for (const [zx, zy, zw, zh] of zones) for (let ty = zy; ty < zy + zh; ty++) for (let tx = zx; tx < zx + zw; tx++) {
+      if (tx < r.x || tx >= r.x + r.w || ty < r.y - 2 || ty >= r.y + r.h || cellAt(map, tx, ty) !== FLOOR) continue;
+      const rim = tx === zx || ty === zy + zh - 1 || tx === zx + zw - 1, h = hash2(tx, ty, seed + 202);
+      if (rim && h < 0.22) continue;                             // a missing tile here and there along the edge
+      tiled[ty * map.w + tx] = h > 0.93 ? 2 : h > 0.84 ? 3 : 1;   // 2 = cracked / chipped, 3 = plain worn slab
     }
   }
   // cache stone ids (-1 = grout); ground under raised cells is never seen, so it is skipped
@@ -133,7 +137,7 @@ export function bakeGround(map, opts = {}) {
     const missing = dirt > 0.6 && hash2(cx, cy, seed + 6) < (dirt - 0.56) * 5;
     const nearPit = pitD[Math.min(H - 1, Math.max(0, pt[1] | 0)) * W + Math.min(W - 1, Math.max(0, pt[0] | 0))] < 7;
     const mossy = fbm(pt[0] / 30, pt[1] / 30, seed + 33, 3) > 0.62;
-    p = { tone: 3 + (r < 0.25 ? -1 : r > 0.82 ? 1 : 0), ramp: nearPit ? S : blue ? SL : S, missing: missing && !nearPit, rim: nearPit, mossy, crack: hash2(cx, cy, 91) < 0.07, cx: pt[0], cy: pt[1] };
+    p = { tone: 3 + (r < 0.25 ? -1 : r > 0.82 ? 1 : 0), ramp: nearPit ? S : blue ? SL : S, missing: missing && !nearPit && !lab, rim: nearPit, mossy: mossy && !lab, crack: hash2(cx, cy, 91) < 0.07, cx: pt[0], cy: pt[1] };
     stoneProp.set(id, p); return p;
   };
 
@@ -149,7 +153,7 @@ export function bakeGround(map, opts = {}) {
       const chip = tk === 2 && Math.hypot(lx - (h < 0.5 ? 0 : 15), ly - (h * 7 % 1 < 0.5 ? 0 : 15)) < 5 + h * 4;
       if (!chip) {
         // two teal values on a checker, nudged per tile so no two neighbours match exactly
-        const h2 = hash2(tx, ty, seed + 207), base = 3 - ((tx + ty) & 1) + (h2 > 0.84 ? 1 : h2 < 0.12 ? -1 : 0);
+        const h2 = hash2(tx, ty, seed + 207), base = 3 - (h2 < 0.2 ? 1 : 0);   // one teal, the odd darker tile
         let k = base;
         if (lx === 0 || ly === 0) k = 0;
         else if (lx === 15 || ly === 15) k -= 1;
@@ -162,7 +166,6 @@ export function bakeGround(map, opts = {}) {
         if (k > 0 && hash2(x, y, seed + 204) < 0.05) k -= 1;
         const grime = fbm(x / 13, y / 13, seed + 205, 2);
         col = TL[clampi(k, 0, 5)]; if (grime > 0.6 && bayer(x, y) < 0.6) col = [col[0] * 0.7, col[1] * 0.74, col[2] * 0.78];
-        const st = fbm(x / 23, y / 17, seed + 230, 3); if (st > 0.62 && bayer(x, y) < (st - 0.62) * 9) col = [col[0] * 0.55, col[1] * 0.6, col[2] * 0.66];
         const wd0 = wallD[i]; if (wd0 < 5) { const t = (5 - wd0) / 5; const f = 1 - 0.5 * t; col = [col[0] * f, col[1] * f, col[2] * f]; }
         img.set(x, y, col); continue;
       }
@@ -216,8 +219,6 @@ export function bakeGround(map, opts = {}) {
     }
     if (lab) {
       col = [col[0] * 0.74, col[1] * 0.76, col[2] * 0.86];   // dark rough stone so tiles, vats and vines carry the colour
-      const st = fbm(x / 23, y / 17, seed + 230, 3); if (st > 0.62 && bayer(x, y) < (st - 0.62) * 9) col = [col[0] * 0.6, col[1] * 0.62, col[2] * 0.68];
-      const sl = fbm(x / 16, y / 12, seed + 231, 2); if (sl > 0.7 && bayer(x, y) < (sl - 0.7) * 10) col = [col[0] * 0.6 + 6, col[1] * 0.7 + 30, col[2] * 0.7 + 30];   // dried vat residue
     }
     // ambient occlusion at wall bases
     const wd = wallD[i];
@@ -270,17 +271,18 @@ export function bakeGround(map, opts = {}) {
       }
     };
     for (const r of map.rooms || []) {
-      const nV = (r.kind === 'vathall' ? 2 : 3) + ((rnd() * 4) | 0) + (r.cavern ? 6 : 0);
+      // the Blight creeps in only where it is damp and nobody works: one growth in a corner of the pens,
+      // stores and pump rooms. The vat halls, labs and chapels are kept swept.
+      const nV = r.kind === 'pump' || r.kind === 'pens' || r.kind === 'store' ? 1 + (r.cavern ? 2 : 0) : 0;
       for (let k = 0; k < nV; k++) {
-        // clusters hug the walls and corners, where nobody cleans
-        const side = (rnd() * 4) | 0, u = rnd();
+        const side = (rnd() * 2) | 0, u = rnd();
         const cx = (side === 0 ? r.x + 0.6 + rnd() * 1.6 : side === 1 ? r.x + r.w - 0.6 - rnd() * 1.6 : r.x + u * r.w) * T, cy = (side === 2 ? r.y + 0.6 + rnd() * 1.2 : side === 3 ? r.y + r.h - 0.6 - rnd() * 1.6 : r.y + u * r.h) * T;
         const n = 7 + ((rnd() * 9) | 0);
         for (let j = 0; j < n; j++) tendril(cx + (rnd() - 0.5) * 10, cy + (rnd() - 0.5) * 8, rnd() * 6.28, 9 + rnd() * 24);
       }
-      if (r.kind === 'vathall' || r.kind === 'lab' || r.kind === 'pump' || r.kind === 'pens') {
+      if (r.kind === 'pump') {
         // gutters: a channel cut into the floor from under the north wall to a round drain
-        const nG = 1 + ((rnd() * 2) | 0) + (r.w > 28 ? 1 : 0);
+        const nG = 1;
         for (let k = 0; k < nG; k++) {
           const gx = Math.round((r.x + 3 + rnd() * (r.w - 6)) * T), y0 = r.y * T + 4, len = Math.round((3 + rnd() * (r.h - 7)) * T), turn = rnd() < 0.6 ? Math.round((rnd() < 0.5 ? -1 : 1) * (2 + rnd() * 4) * T) : 0;
           const seg = (x, y) => { if (!open(x - 2, y) || !open(x + 2, y) || !open(x, y + 2)) return false; img.set(x - 1, y, [86, 104, 112]); img.set(x, y, [8, 12, 20]); img.set(x + 1, y, (x + y) % 5 < 2 ? [26, 96, 96] : [12, 40, 48]); img.set(x + 2, y, [30, 38, 50]); return true; };
@@ -290,7 +292,7 @@ export function bakeGround(map, opts = {}) {
           if (!open(x - 6, y) || !open(x + 6, y) || !open(x, y + 6) || !open(x, y - 5)) continue;
           for (let j = -5; j <= 5; j++) for (let i2 = -5; i2 <= 5; i2++) { const d = Math.hypot(i2, j * 1.15); if (d > 5.4) continue; img.set(x + i2, y + j, d > 4.2 ? (i2 + j < 0 ? [112, 128, 136] : [44, 52, 66]) : (i2 & 1) ? [6, 8, 14] : j % 3 === 0 ? [30, 36, 48] : [58, 66, 82]); }
         }
-        const nC = 2 + ((rnd() * 3) | 0);
+        const nC = 0;
         for (let k = 0; k < nC; k++) {
           let x = (r.x + 1.5 + rnd() * (r.w - 3)) * T, y = r.y * T + 2, a = Math.PI / 2; const len = 40 + rnd() * 90;
           for (let i = 0; i < len; i++) {

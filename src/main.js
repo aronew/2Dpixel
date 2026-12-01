@@ -116,7 +116,7 @@ async function start() {
       const k = BUILDINGS.filter((b) => (profile.town[b.id] || 0) > 0).length / BUILDINGS.length;
       R.ambient.setRGB(0.33 + 0.05 * k, 0.4 + 0.05 * k, 0.6 + 0.03 * k); // cool dusk, well under the lamps: every lantern and fire throws a warm pool with darker blue ground between
       u.fogAmt.value = 0.4 - 0.16 * k; u.fogCol.value.setRGB(0.34, 0.5, 0.46); u.vign.value = 0.5 - 0.15 * k;
-    } else { R.ambient.setRGB(0.6, 0.66, 0.82); u.fogAmt.value = 0.22; u.fogCol.value.setRGB(0.24, 0.27, 0.36); u.vign.value = 0.45; }
+    } else { const am = (S && S.ambient) || [0.6, 0.66, 0.82]; R.ambient.setRGB(am[0], am[1], am[2]); u.fogAmt.value = 0.22; u.fogCol.value.setRGB(0.24, 0.27, 0.36); u.vign.value = 0.45; }
   };
   const build = (spawn) => {
     if (mode === 'arena') { S = setupTestScene(R, { dynamic: true }); }
@@ -208,14 +208,12 @@ async function start() {
         // follow the floor's story: the beat the wards are waiting on, then the key, the gate, the guard, the stair
         const near = (px, py, rad = 1) => { const gx = Math.floor(px / 16), gy = Math.floor(py / 16); return bfs(tx, ty, (x, y) => Math.abs(x - gx) <= rad && Math.abs(y - gy) <= rad); };
         const inRoom = (r) => bfs(tx, ty, (x, y) => x > r.x + 2 && x < r.x + r.w - 3 && y > r.y + 2 && y < r.y + r.h - 3);
-        const rooms = game.map.rooms, caps = (S.captives || []).filter((c) => !c.freed), st = game.obj ? game.stage : 0, info = st && st < 5 ? game.stageInfo(st) : null;
+        const rooms = game.map.rooms, caps = (S.captives || []).filter((c) => !c.freed), st = game.obj ? game.stage : -1;
         apCap = null; path = [];
         if (game.portal) path = near(game.portal.x, game.portal.y, 0);
         else if (!game.obj) { const target = rooms.find((r) => !r.cleared); if (target) path = inRoom(target); }
-        else if (info && info.visit !== undefined) { const r = rooms.find((q) => q.sec === info.visit && q !== game.map.exit); if (r) path = inRoom(r); }
-        else if (st === 1 || st === 4) { const mine = caps.filter((c) => st === 4 || c.room.sec <= 1).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)); for (const c of mine) { path = near(c.x, c.y + 20, 1); if (path.length || Math.hypot(c.x - p.x, c.y + 20 - p.y) < 30) { apCap = c; break; } } }
+        else if (st === 0 || st === 1) { const mine = caps.filter((c) => c.req !== false).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)); for (const c of mine) { path = near(c.x, c.y + 20, 1); if (path.length || Math.hypot(c.x - p.x, c.y + 20 - p.y) < 30) { apCap = c; break; } } }
         else if (st === 2 && game.keyObj) path = near(game.keyObj.x, game.keyObj.y, 0);
-        else if (st === 3) { const r = rooms.find((q) => q.sec === 3 && q.role === 'arena' && !q.cleared); if (r) path = inRoom(r); }
         else if (game.lockCells && !game.hasKey && game.keyObj) path = near(game.keyObj.x, game.keyObj.y, 0);
         else if (game.lockCells && game.locks.length) { for (const L of game.locks) { path = near(L.x, L.y - 8, 1); if (path.length) break; } }
         else if (game.map.exit && !game.map.exit.cleared) path = inRoom(game.map.exit);
