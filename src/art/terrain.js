@@ -92,6 +92,8 @@ export function bakeGround(map, opts = {}) {
   const { W, H, pit } = pixelMasks(map);
   const img = new Img(W, H);
   const pitD = distField(pit, W, H, 12);
+  const notPit = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) notPit[i] = pit[i] ? 0 : 1;
+  const pitD2 = distField(notPit, W, H, 12);
   const S = RGB.stone, SL = RGB.slate, MO = RGB.moss, DI = RGB.dirt, V = RGB.void, BR = RGB.brick, G = RGB.grass;
 
   const wallBase = new Uint8Array(W * H);
@@ -208,22 +210,22 @@ export function bakeGround(map, opts = {}) {
     for (let x = cx - r; x <= cx + r; x++) if (hash2(x, cy, 9) < 0.85) img.set(x, cy + 1, G[0]);
   }
 
-  // ---- pits: far inner wall then void
+  // ---- water pools: short lit stone bank face, then deep water with ripple bands and glints
+  const WA = [[14, 30, 62], [20, 48, 96], [28, 70, 132], [44, 100, 168], [86, 150, 210], [180, 222, 246]];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x; if (!pit[i]) continue;
-    let dn = 0; while (dn < 40 && y - dn - 1 >= 0 && pit[(y - dn - 1) * W + x]) dn++;
+    let dn = 0; while (dn < 12 && y - dn - 1 >= 0 && pit[(y - dn - 1) * W + x]) dn++;
+    const dEdge = pitD2[i];
     let col;
-    const faceH = 22;
-    if (dn < faceH) {
-      const row = Math.floor(dn / 5), off = (row & 1) * 5;
-      const mortar = dn % 5 === 4 || (x + off) % 10 === 0;
-      const fade = dn / faceH;
-      let k = mortar ? 1 : (dn % 5 === 0 ? 4 : 3);
-      k -= Math.floor(fade * 3.2 + bayer(x, y) * 0.9);
-      col = BR[clampi(k, 0, 5)];
-      if (fade > 0.6 && bayer(x, y) < (fade - 0.6) * 2.5) col = V[0];
-    } else col = V[0];
-    // side walls of the pit also darken
+    if (dn < 5) { const k = dn === 0 ? 4 : dn < 3 ? 3 : 2; col = S[k]; if ((x + (dn >> 1)) % 7 === 0) col = S[1]; }
+    else {
+      const rip = fbm(x / 10, y / 4, seed + 120, 2), depth = Math.min(1, dEdge / 10);
+      let k = 3 + (rip > 0.58 ? 1 : 0) - (depth > 0.7 ? 1 : 0);
+      if (dn < 7) k = 1; // shadow under the bank
+      if (rip > 0.66 && hash2(x >> 2, y, seed + 121) < 0.3) k = 4;
+      if (hash2(x, y, seed + 122) < 0.004) k = 5;
+      col = WA[clampi(k, 0, 5)];
+    }
     img.set(x, y, col);
   }
   // pit lip: chunky capstone rim (dark outline, bright top edge, seams), like a well curb
@@ -318,15 +320,6 @@ export function bakeWalls(map) {
           const h = hash2(wx >> 1, wy >> 1, seed + 96);
           col = h < 0.35 ? S[1] : h < 0.55 ? S[2] : h < 0.7 ? RGB.moss[1] : V[1];
           if (hash2(wx, wy, seed + 97) < 0.08) col = S[3];
-        }
-        else if (tier === 1) {
-          // lower ledge top: bumpy rock boulders with dark gaps (reads as raised rocky rim, not floor)
-          const gx = Math.floor(wx / 7), gy = Math.floor(wy / 6); let best = 9, bx2 = 0, by2 = 0;
-          for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = (gx + i + 0.5 + (hash2(gx + i, gy + j, seed + 98) - 0.5) * 0.5) * 7, cy = (gy + j + 0.5 + (hash2(gx + i, gy + j, seed + 103) - 0.5) * 0.5) * 6;
-            const dd = Math.hypot((wx + 0.5 - cx) / 3.8, (wy + 0.5 - cy) / 3.2); if (dd < best) { best = dd; bx2 = (wx + 0.5 - cx) / 3.8; by2 = (wy + 0.5 - cy) / 3.2; } }
-          if (best > 1) col = V[1];
-          else { const lit = -(bx2 * 0.6 + by2 * 0.8); let k = 2 + (lit > 0.2 ? 1 : 0) + (lit > 0.6 ? 1 : 0) - (best > 0.85 ? 1 : 0); col = BR[clampi(k, 1, 5)]; }
-          if (fbm(wx / 9, wy / 9, seed + 99, 2) > 0.62 && best < 1 && hash2(wx, wy, seed + 100) < 0.6) col = MO[(wy & 1) ? 2 : 3];
         }
         else {
           // faint root veins and cracks so big raised masses read as solid ground, not missing art

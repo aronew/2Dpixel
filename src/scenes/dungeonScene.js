@@ -138,5 +138,7 @@ export function setupDungeonScene(R, map, PR = null) {
     if (rand() < 0.6) { const tx = r.x + 2 + Math.floor(rand() * (r.w - 4)), ty = r.y + 2 + Math.floor(rand() * (r.h - 4)); if (isFloor(tx, ty)) prop(SP.bones((rand() * 99) | 0), tx * T, ty * T, { noShadow: true, flip: rand() < 0.5 }); }
   }
 
-  return { map, anim, lights, meshes, solid, camX: 0, camY: 0, hud: drawHud };
+  const water = []; for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.cells[y * map.w + x] === 2) water.push([x, y]);
+  for (let k = 0; k < water.length; k += 6) { const [x, y] = water[k]; light(x * T + 8, y * T + 8, 40, [0.3, 0.55, 1.0], 0.25, 0.08); }
+  return { water, map, anim, lights, meshes, solid, camX: 0, camY: 0, hud: drawHud };
 }

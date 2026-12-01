@@ -102,7 +102,7 @@ export class Game {
     const p = this.player, P = this.P, a = p.aim, len = 220, x0 = p.x + Math.cos(a) * 10, y0 = p.y - 12 + Math.sin(a) * 7;
     this.cds.lance = 4;
     // stop at walls
-    let L = 0; for (; L < len; L += 4) if (this.solidAt(x0 + Math.cos(a) * L, y0 + 12 + Math.sin(a) * L)) break;
+    let L = 0; for (; L < len; L += 4) if (this.wallAt(x0 + Math.cos(a) * L, y0 + 12 + Math.sin(a) * L)) break;
     this.beams.push({ x0, y0, a, len: L, t: 0 });
     const base = 30 * (1 + this.stats.dmg) * (1 + (this.stats.lanceDmg || 0));
     for (const e of this.enemies) {
@@ -140,7 +140,7 @@ export class Game {
     this.beams = this.beams.filter((b) => b.t < 0.28);
     for (const o of this.orbs) {
       o.t += dt; o.x += o.vx * dt; o.y += o.vy * dt; o.zap -= dt;
-      if (this.solidAt(o.x, o.y)) { o.vx *= -1; o.vy *= -1; }
+      if (this.wallAt(o.x, o.y)) { o.vx *= -1; o.vy *= -1; }
       if (o.zap <= 0) {
         o.zap = 0.28; let n = 0;
         const near = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - o.x, e.y - o.y) < 90).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y)).slice(0, 3);
@@ -234,8 +234,9 @@ export class Game {
   solidAt(px, py) {
     const tx = Math.floor(px / T), ty = Math.floor(py / T);
     if (this.gateCells && this.gateCells.has(ty * 10000 + tx)) return true;
-    return cellAt(this.map, tx, ty) === WALL;
+    const c = cellAt(this.map, tx, ty); return c === WALL || c === 2;
   }
+  wallAt(px, py) { return cellAt(this.map, Math.floor(px / T), Math.floor(py / T)) === WALL || (this.gateCells && this.gateCells.has(Math.floor(py / T) * 10000 + Math.floor(px / T))); }
   raiseGates(room) {
     this.gateCells = new Set(); this.gates = [];
     const g = this.gateImg || (this.gateImg = SP.gate());
@@ -457,7 +458,7 @@ export class Game {
       let hit = false;
       for (let s = 0; s < 3 && !hit; s++) {
         b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
-        if (this.solidAt(b.x, b.y + 12)) { hit = true; P.sparks(b.x, b.y + 12, b.a + Math.PI, 6, RGB.violet, 110, 1.0); P.star(b.x, b.y + 12, b.a + Math.PI, 5, RGB.violet); this.pulse(b.x, b.y, 50, [0.75, 0.45, 1.0], 0.6, 16); P.smoke(b.x, b.y + 12, 2, [50, 44, 60], 12); }
+        if (this.wallAt(b.x, b.y + 12)) { hit = true; P.sparks(b.x, b.y + 12, b.a + Math.PI, 6, RGB.violet, 110, 1.0); P.star(b.x, b.y + 12, b.a + Math.PI, 5, RGB.violet); this.pulse(b.x, b.y, 50, [0.75, 0.45, 1.0], 0.6, 16); P.smoke(b.x, b.y + 12, 2, [50, 44, 60], 12); }
         for (const e of this.enemies) if (!e.dead && !b.hitSet.has(e) && Math.abs(b.x - e.x) < e.r + 3 && b.y + 12 > e.y - (e.kind === 'alchemist' ? 70 : e.kind === 'carapax' ? 46 : e.kind === 'penitent' ? 30 : 22) && b.y + 12 < e.y + 3) {
           const ST = this.stats, crit = Math.random() < ST.crit; const dmg = Math.round(rnd(6, 9) * (1 + ST.dmg) * (crit ? 1 + ST.critDmg : 1));
           if (Math.random() < ST.burn) { e.burn = 3; }
@@ -476,7 +477,7 @@ export class Game {
     for (const s of this.eshots) {
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
       if (Math.random() < dt * 20) P.add({ t: 'spark', x: s.x, y: s.y + 12, z: 12, vx: rnd(-10, 10), vy: rnd(-10, 10), vz: 0, life: 0.25, ramp: s.L.c[1] > 0.8 ? RGB.teal : RGB.ember, drag: 2 });
-      if (this.solidAt(s.x, s.y + 12)) { s.life = 0; P.flash(s.x, s.y + 12, 3, 0.08, RGB.ember, 12); P.sparks(s.x, s.y + 12, 0, 5, RGB.ember, 70, 3); }
+      if (this.wallAt(s.x, s.y + 12)) { s.life = 0; P.flash(s.x, s.y + 12, 3, 0.08, RGB.ember, 12); P.sparks(s.x, s.y + 12, 0, 5, RGB.ember, 70, 3); }
       if (!p.dead && Math.hypot(s.x - p.x, (s.y + 12) - (p.y - 2)) < 6) { s.life = 0; this.hurtPlayer(s.dmg, s.vx / 120, s.vy / 120); P.flash(s.x, s.y + 12, 4, 0.1, RGB.ember, 12); }
       s.L.x = s.x; s.L.y = s.y; this.R.place(s.m, s.x, s.y, s.y + 12);
     }
@@ -515,7 +516,9 @@ export class Game {
     this.R.place(p.mesh, p.x, p.y, p.y, flip); this.R.place(p.shadow, p.x, p.y - 1, p.y); this.R.place(p.ring, p.x, p.y - 1, p.y - 30); p.ring.visible = !p.dead;
     p.light.x = p.x; p.light.y = p.y - 12;
     // ---- particles, numbers
-    P.motes(this.cam.x, this.cam.y); P.update(dt);
+    P.motes(this.cam.x, this.cam.y);
+    if (this.S.water && this.S.water.length && Math.random() < dt * 25) { const [wx, wy] = this.S.water[(Math.random() * this.S.water.length) | 0]; P.add({ t: 'spark', x: wx * T + rnd(2, 14), y: wy * T + rnd(6, 14), z: 0, vx: rnd(-4, 4), vy: 0, life: rnd(0.4, 0.9), ramp: [[20, 40, 80], [40, 80, 140], [80, 140, 210], [140, 200, 245], [200, 235, 255], [255, 255, 255]], drag: 1 }); }
+    P.update(dt);
     for (const n of this.nums) n.t += rawDt;
     this.nums = this.nums.filter((n) => n.t < 0.8);
     // ---- camera: lead toward aim + trauma shake

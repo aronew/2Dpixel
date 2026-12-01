@@ -1,7 +1,7 @@
 // Procedural Spire floor: scattered rooms joined by an MST (+ a few loops) of wide corridors.
 // Everything not carved is raised, unwalkable ground (drawn as dark wall tops with trim).
 // Returns the tile map plus room metadata used for encounters and set dressing.
-import { FLOOR, WALL } from '../art/terrain.js';
+import { FLOOR, WALL, PIT } from '../art/terrain.js';
 import { mulberry32 } from '../art/rng.js';
 
 export function generateFloor(seed = 1, opts = {}) {
@@ -119,6 +119,21 @@ export function generateFloor(seed = 1, opts = {}) {
     if (vert || horz) cells[y * W + x] = FLOOR;
   }
 
+  // ---- water: pools in some rooms, and a river with a ford across the cavern
+  const pool = (x0, y0, w, h) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const ex = Math.abs(i + 0.5 - w / 2) / (w / 2), ey = Math.abs(j + 0.5 - h / 2) / (h / 2); if (ex * ex + ey * ey <= 1.15 && get(x0 + i, y0 + j) === FLOOR) cells[(y0 + j) * W + x0 + i] = PIT; } };
+  for (const r of rooms) {
+    if (r.id === 0) continue;
+    if (r.cavern) {
+      const ry = r.y + Math.floor(r.h * 0.62), fx = r.cx - 1;
+      for (let x = r.x; x < r.x + r.w; x++) { if (Math.abs(x - fx) <= 2) continue; const wob = Math.round(Math.sin(x * 0.45) * 1.2); for (let j = 0; j < 3; j++) if (get(x, ry + wob + j) === FLOOR) cells[(ry + wob + j) * W + x] = PIT; }
+      continue;
+    }
+    if (R() < 0.45 && r.w > 11 && r.h > 9) {
+      const pw = 3 + Math.floor(R() * 4), ph = 2 + Math.floor(R() * 2);
+      const px = R() < 0.5 ? r.x + 2 : r.x + r.w - pw - 2, py = r.y + r.h - ph - 2;
+      if (!nearDoor(r, px + (pw >> 1), py + (ph >> 1), 4)) pool(px, py, pw, ph);
+    }
+  }
   computeDoors();
   // alcoves carved into the north wall are not doorways unless they lead somewhere
   for (const r of rooms) r.doors = r.doors.filter(([x, y]) => { const out = y < r.y ? get(x, y - 1) : y >= r.y + r.h ? get(x, y + 1) : x < r.x ? get(x - 1, y) : get(x + 1, y); return out === FLOOR; });

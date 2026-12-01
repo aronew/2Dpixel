@@ -91,7 +91,7 @@ export function bossUpdate(g, e, dt) {
       for (let L = 10; L < len; L += 6) if (Math.random() < 0.5) P.add({ t: 'spark', x: ox + Math.cos(e.beamA) * L, y: oy + Math.sin(e.beamA) * L + 12, z: 12, vx: 0, vy: 0, life: 0.05, ramp: [[90, 20, 10], [150, 40, 20], [220, 70, 40], [255, 92, 60], [255, 92, 60], [255, 92, 60]], drag: 0 });
     } else {
       e.beamA += dt * 0.9 * e.orbit * haste;
-      let hitLen = len; for (let L = 10; L < len; L += 3) if (g.solidAt(ox + Math.cos(e.beamA) * L, oy + Math.sin(e.beamA) * L + 12)) { hitLen = L; break; }
+      let hitLen = len; for (let L = 10; L < len; L += 3) if (g.wallAt(ox + Math.cos(e.beamA) * L, oy + Math.sin(e.beamA) * L + 12)) { hitLen = L; break; }
       for (let L = 8; L < hitLen; L += 2) for (let o = -2; o <= 2; o++) P.add({ t: 'spark', x: ox + Math.cos(e.beamA) * L - Math.sin(e.beamA) * o, y: oy + Math.sin(e.beamA) * L + Math.cos(e.beamA) * o + 12, z: 12, vx: 0, vy: 0, life: 0.03, ramp: [RGB.teal[2], RGB.teal[3], RGB.teal[4], RGB.teal[5], RGB.teal[5], Math.abs(o) < 1 ? RGB.teal[5] : RGB.teal[3]], drag: 0 });
       const ex = ox + Math.cos(e.beamA) * hitLen, ey = oy + Math.sin(e.beamA) * hitLen + 12;
       if (Math.random() < dt * 40) P.sparks(ex, ey, e.beamA + Math.PI, 2, RGB.teal, 120, 1);

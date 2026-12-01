@@ -93,12 +93,15 @@ void main(){
   vec3 Lq = L * (q / lum);
   vec3 col = alb * Lq;
 
-  // fog: slow drifting mist, stronger in dark areas
-  float f = fbm(wp * 0.012 + vec2(time * 0.02, time * 0.008));
-  float f2 = fbm(wp * 0.03 - vec2(time * 0.035, 0.0));
-  float albL = dot(alb, vec3(0.3,0.59,0.11));
-  float fog = smoothstep(0.35, 0.85, f * 0.7 + f2 * 0.45) * fogAmt * smoothstep(0.03, 0.12, albL);
-  col = mix(col, fogCol * (0.7 + 0.6 * min(lum, 1.4)), fog);
+  // volumetric fog: two layers of drifting banks (large rolling + fine wisps), dithered into
+  // pixel bands, and lit by the scene lights so lamps glow through the mist
+  float f = fbm(wp * 0.0075 + vec2(time * 0.018, time * 0.006));
+  float f2 = fbm(wp * 0.022 - vec2(time * 0.03, -time * 0.01));
+  float bank = smoothstep(0.38, 0.78, f * 0.75 + f2 * 0.4);
+  float fog = bank * fogAmt;
+  fog = floor(fog * 7.0 + bayer4(np + 3.0)) / 7.0;
+  vec3 fogLit = fogCol * (0.55 + 0.25 * ambient) + acc * 0.55 * fogCol * 2.2;
+  col = mix(col, fogLit, clamp(fog, 0.0, 0.85));
 
   // bloom (emissive)
   vec3 bl = texture2D(tBloom, vUv).rgb * 0.75 + texture2D(tBloom2, vUv).rgb * 0.6;
