@@ -22,11 +22,14 @@ Emberville references (see CLAUDE.md, "The benchmark"), fix the top issues, then
 - [x] 9g. Skills and menu from the 1 Dec feedback: Tide Lance is a fat channelled beam, Prism Orb fires fast, anchors, pulls and detonates; title screen has painted key art, a native-pixel wordmark and a list menu.
 
 ## In progress (1 Dec feedback round; these come before everything below)
-- [ ] F1. Town rebuilt to the user's references: bigger, terraced, water, dense props, life.
-- [ ] F2. Interiors rebuilt: dense, cosy, rich back walls.
-- [ ] F3. Vat Depths rebuilt as the teal alchemy lab with a story: rescue objectives, memory fragments, pre-placed defenders instead of waves, front-facing props, Vexari Warden replaces the Carapax, bigger floors.
-- [ ] F4. Audio: ElevenLabs SFX for every action, four music loops, Web Audio engine, volume settings.
+- [x] F1. Town rebuilt to the user's references: bigger, terraced, water, dense props, life.
+- [x] F2. Interiors rebuilt: dense, cosy, rich back walls.
+- [x] F3. Vat Depths rebuilt as the teal alchemy lab with a story: rescue objectives, memory fragments, pre-placed defenders instead of waves, front-facing props, Vexari Warden replaces the Carapax, bigger floors.
+- [x] F4. Audio: ElevenLabs SFX for every action, four music loops, Web Audio engine, volume settings.
 - [ ] F5. Blind critic round on town, interior, dungeon and title against the Emberville and user references; fix until we win or tie.
+
+- [ ] F6. Critic round 9 fixes. Town: restored-state ambient is too bright so lanterns and the fire cast no pools; carts, trough and benches are drawn three-quarter (regenerate front-facing); plaza is mirror-symmetric; hero needs a rim light on dark cobble. Dungeon: rooms float in black void (thicker dressed walls, bigger rooms in frame); teal tile floor is a uniform grid (break with cobble, cracks, stains, drains); vats barely light the room; room centres are empty; nothing moves (bubbles, drips, steam, leaking fluid).
+- [ ] F7. Secret rooms (not built yet), pressure plates, sounds for keys, locks and spikes, a forced section order, update QA probes to the gated stair.
 
 ## Next
 - [ ] 9f. QA leftovers: enemy pathfinding and line of sight (m13), gamepad menus (m16), a real stair object instead of bare rings, floors beyond 3 and a difficulty curve across runs
@@ -40,3 +43,4 @@ Emberville references (see CLAUDE.md, "The benchmark"), fix the top issues, then
 ## Critic log
 - Round 7: our dungeon frame beat the Emberville reference in pair 0 (6.5 vs 5.5), winning on environment, props and lighting. Pair 1 was lost to the Spider Matriarch boss shot. That led to the Carapax elite, room-framing camera, wall-top rubble and no-repeat set pieces.
 - Round 8: won pair 1 (6.6 vs 6.1, lighting 8 vs 4). Narrowly lost pair 0 (6.3 vs 7.0) on empty southern floors. That led to southern cover stubs, puddles, grates, loose clusters, a player foot ring, stronger muzzle bursts, Carapax eye light, darker ambient and minimap enemy dots.
+- Round 9 (1 Dec, blind, against the user's references 5, 1 and 4): village plaza lost narrowly (7.1 vs 7.3, beaten on lighting 6 vs 8.5); riverside camp won (7.1 vs 6.7, on atmosphere and environment); Vat Depths start hall lost (6.8 vs 7.4, on composition, empty floor and void). Fix list is item F6.
