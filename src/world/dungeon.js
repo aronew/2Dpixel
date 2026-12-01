@@ -7,7 +7,7 @@ import { mulberry32 } from '../art/rng.js';
 export function generateFloor(seed = 1, opts = {}) {
   const R = mulberry32(seed);
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
-  const W = opts.w || 96, H = opts.h || 72;
+  const W = opts.w || 110, H = opts.h || 84;
   const cells = new Uint8Array(W * H).fill(WALL);
   const set = (x, y, v) => { if (x > 1 && y > 2 && x < W - 2 && y < H - 2) cells[y * W + x] = v; };
   const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? WALL : cells[y * W + x]);
@@ -16,11 +16,12 @@ export function generateFloor(seed = 1, opts = {}) {
   const rooms = [];
   const want = opts.rooms || 13;
   for (let tries = 0; tries < 600 && rooms.length < want; tries++) {
-    const big = rooms.length === 0 ? false : R() < 0.35;
-    const w = big ? ri(18, 26) : ri(11, 17), h = big ? ri(13, 18) : ri(9, 13);
+    const cavern = rooms.length === 1 && tries < 400; // every floor gets one huge open cavern
+    const big = cavern || (rooms.length === 0 ? false : R() < 0.35);
+    const w = cavern ? ri(34, 42) : big ? ri(18, 26) : ri(11, 17), h = cavern ? ri(24, 30) : big ? ri(13, 18) : ri(9, 13);
     const x = ri(3, W - w - 4), y = ri(4, H - h - 4);
     if (rooms.some((r) => x < r.x + r.w + 3 && x + w + 3 > r.x && y < r.y + r.h + 4 && y + h + 4 > r.y)) continue;
-    rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), big, id: rooms.length });
+    rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), big, cavern, id: rooms.length });
   }
   for (const r of rooms) for (let j = 0; j < r.h; j++) for (let i = 0; i < r.w; i++) set(r.x + i, r.y + j, FLOOR);
 
@@ -63,9 +64,24 @@ export function generateFloor(seed = 1, opts = {}) {
     for (let k = 0; k < na; k++) { const ax = r.x + 3 + Math.floor(R() * (r.w - 7)), aw = 2 + Math.floor(R() * 2), ad = 1 + Math.floor(R() * 2); for (let j = 1; j <= ad; j++) for (let i = 0; i < aw; i++) if (get(ax + i, r.y - j - 1) === WALL) set(ax + i, r.y - j, FLOOR); }
   }
 
+  // ---- caverns: huge open halls broken up by irregular raised plateaus (terraced islands)
+  for (const r of rooms) {
+    if (!r.cavern) continue;
+    const n = 3 + Math.floor(R() * 3);
+    for (let k = 0; k < n; k++) {
+      const pw = 4 + Math.floor(R() * 6), ph = 3 + Math.floor(R() * 4);
+      const px = r.x + 4 + Math.floor(R() * (r.w - pw - 8)), py = r.y + 4 + Math.floor(R() * (r.h - ph - 8));
+      if (Math.abs(px + pw / 2 - r.cx) < 5 && Math.abs(py + ph / 2 - r.cy) < 4) continue;
+      for (let j = 0; j < ph; j++) for (let i = 0; i < pw; i++) set(px + i, py + j, WALL);
+      // L / plus-shaped spurs so plateaus read as organic, stepped masses
+      if (R() < 0.6) { const sx = px + Math.floor(R() * pw), sl = 2 + Math.floor(R() * 3); for (let j = 0; j < sl; j++) { set(sx, py + ph + j, WALL); set(sx + 1, py + ph + j, WALL); } }
+      if (R() < 0.5) { const sy = py + Math.floor(R() * ph), sl = 2 + Math.floor(R() * 4); for (let i = 0; i < sl; i++) { set(px + pw + i, sy, WALL); set(px + pw + i, sy + 1, WALL); } }
+    }
+  }
+
   // ---- interior features: raised blocks / pillar pairs in most rooms
   for (const r of rooms) {
-    if (r.id === 0 || r.w < 12 || (!r.big && R() < 0.4)) continue;
+    if (r.id === 0 || r.cavern || r.w < 12 || (!r.big && R() < 0.4)) continue;
     const kind = R();
     if (kind < 0.5) { // central raised dais block
       const bw = ri(3, 5), bh = ri(2, 3), bx = r.cx - (bw >> 1), by = r.cy - (bh >> 1);

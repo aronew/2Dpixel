@@ -256,6 +256,22 @@ export function bakeWalls(map) {
   const W = map.w * T;
   const rows = [];
   const BR = RGB.brick, S = RGB.stone, MO = RGB.moss, V = RGB.void, G = RGB.grass;
+  // terraces: wall cells within 2 tiles of walkable floor form a lit lower ledge (tier 1);
+  // deeper raised ground steps up to a dark upper tier (tier 2) with its own brick face.
+  const dist = new Uint8Array(map.w * map.h).fill(255), q = [];
+  for (let i = 0; i < map.w * map.h; i++) if (map.cells[i] !== WALL) { dist[i] = 0; q.push(i); }
+  for (let h = 0; h < q.length; h++) { const i = q[h], x = i % map.w, y = (i / map.w) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= map.w || Y >= map.h) continue; const j = Y * map.w + X; if (dist[j] > dist[i] + 1) { dist[j] = dist[i] + 1; q.push(j); } } }
+  const terr = map.terraces !== false;
+  // only large raised masses get a terrace; small islands/pillars stay single dark tops
+  const comp = new Int32Array(map.w * map.h).fill(-1), compMax = [];
+  for (let i = 0; i < map.w * map.h; i++) {
+    if (map.cells[i] !== WALL || comp[i] >= 0) continue;
+    const id = compMax.length; let mx = 0; const st = [i]; comp[i] = id;
+    while (st.length) { const c = st.pop(); mx = Math.max(mx, dist[c] === 255 ? 99 : dist[c]); const x = c % map.w, y = (c / map.w) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= map.w || Y >= map.h) continue; const j = Y * map.w + X; if (map.cells[j] === WALL && comp[j] < 0) { comp[j] = id; st.push(j); } } }
+    compMax.push(mx);
+  }
+  const tierAt = (x, y) => { if (x < 0 || y < 0 || x >= map.w || y >= map.h) return 2; if (map.cells[y * map.w + x] !== WALL) return 0; const i = y * map.w + x; if (!terr || compMax[comp[i]] < 5) return 2; return dist[i] >= 3 ? 2 : 1; };
   for (let ty = 0; ty < map.h; ty++) {
     let any = false;
     for (let tx = 0; tx < map.w; tx++) if (cellAt(map, tx, ty) === WALL) { any = true; break; }
@@ -268,12 +284,17 @@ export function bakeWalls(map) {
       const faceVisible = cellAt(map, tx, ty + 1) !== WALL;
       const capN = cellAt(map, tx, ty - 1) === WALL, capW = cellAt(map, tx - 1, ty) === WALL, capE = cellAt(map, tx + 1, ty) === WALL;
       // ---- cap (top surface): dungeon walls read as solid darkness framed by a stone trim
-      const capS = cellAt(map, tx, ty + 1) === WALL;
-      const nb = (dx, dy) => cellAt(map, tx + dx, ty + dy) === WALL;
+      const tier = tierAt(tx, ty);
+      // a neighbour continues this cap only if it is at least as high
+      const nb = (dx, dy) => tierAt(tx + dx, ty + dy) >= tier;
+      const capS = nb(0, 1);
+      const capNx = nb(0, -1), capWx = nb(-1, 0), capEx = nb(1, 0);
+      const stepFaceN = tier === 1 && tierAt(tx, ty - 1) === 2; // upper tier's face drops onto this ledge
       for (let ly = 0; ly < T; ly++) for (let lx = 0; lx < T; lx++) {
         const wx = tx * T + lx, wy = ty * T + ly;
         // distance to the nearest exposed edge of this cap (including diagonal corners)
         let d = 99;
+        const capN = capNx, capW = capWx, capE = capEx;
         if (!capN) d = Math.min(d, ly);
         if (!capS) d = Math.min(d, 15 - ly);
         if (!capW) d = Math.min(d, lx);
@@ -298,10 +319,27 @@ export function bakeWalls(map) {
           col = h < 0.35 ? S[1] : h < 0.55 ? S[2] : h < 0.7 ? RGB.moss[1] : V[1];
           if (hash2(wx, wy, seed + 97) < 0.08) col = S[3];
         }
+        else if (tier === 1) {
+          // lower ledge top: bumpy rock boulders with dark gaps (reads as raised rocky rim, not floor)
+          const gx = Math.floor(wx / 7), gy = Math.floor(wy / 6); let best = 9, bx2 = 0, by2 = 0;
+          for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const cx = (gx + i + 0.5 + (hash2(gx + i, gy + j, seed + 98) - 0.5) * 0.5) * 7, cy = (gy + j + 0.5 + (hash2(gx + i, gy + j, seed + 103) - 0.5) * 0.5) * 6;
+            const dd = Math.hypot((wx + 0.5 - cx) / 3.8, (wy + 0.5 - cy) / 3.2); if (dd < best) { best = dd; bx2 = (wx + 0.5 - cx) / 3.8; by2 = (wy + 0.5 - cy) / 3.2; } }
+          if (best > 1) col = V[1];
+          else { const lit = -(bx2 * 0.6 + by2 * 0.8); let k = 2 + (lit > 0.2 ? 1 : 0) + (lit > 0.6 ? 1 : 0) - (best > 0.85 ? 1 : 0); col = BR[clampi(k, 1, 5)]; }
+          if (fbm(wx / 9, wy / 9, seed + 99, 2) > 0.62 && best < 1 && hash2(wx, wy, seed + 100) < 0.6) col = MO[(wy & 1) ? 2 : 3];
+        }
         else {
           // faint root veins and cracks so big raised masses read as solid ground, not missing art
           const v = fbm(wx / 14, wy / 14, seed + 90, 3), band = Math.abs(v - 0.5);
           col = band < 0.014 ? V[1] : V[0];
+        }
+        // upper-tier brick face stepping down onto the ledge (top 11 rows of this ledge cell)
+        if (stepFaceN && ly < 11 && d > 0) {
+          const row = Math.floor(ly / 4), off = (row & 1) * 5, mortar = ly % 4 === 3 || (wx + off) % 9 === 0;
+          let k = mortar ? 1 : (ly % 4 === 0 ? 4 : 3) - (ly > 7 ? 1 : 0);
+          if (ly === 10) k = 0;
+          col = BR[clampi(k, 0, 6)];
+          if (fbm(wx / 10, ty * 2.3, seed + 102, 2) > 0.6 && ly > 6) col = MO[2 + (ly & 1)];
         }
         img.set(wx, ly, col);
       }
