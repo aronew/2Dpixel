@@ -79,7 +79,9 @@ export function buildTownMap() {
   path([[44, 15], [36, 14], [26, 16], [22, 14]], 1.2, MAT.DIRT);                            // to the tarn
   path([[27, 16], [27, 20]], 1.1, MAT.DIRT); path([[86, 17], [91, 20], [91, 22]], 1.1, MAT.DIRT);
   // market terrace
-  blob(52, 32, 9.5, 5.6, MAT.COBBLE); blob(52, 27.5, 3, 2.2, MAT.COBBLE);
+  // the plaza is a ragged patch, not an ellipse: lobes of different sizes, a bite out of the south-west, a spur east
+  blob(50.5, 31.6, 7.2, 4.6, MAT.COBBLE); blob(57.5, 34.2, 5.6, 3.6, MAT.COBBLE); blob(45, 30, 4.2, 2.6, MAT.COBBLE); blob(52, 27.5, 3, 2.2, MAT.COBBLE);
+  blob(59.5, 30.2, 3.2, 1.8, MAT.COBBLE); blob(47.6, 35.6, 3.4, 1.8, MAT.COBBLE); blob(53.5, 36.6, 2.6, 1.6, MAT.COBBLE); blob(62.4, 35.2, 1.6, 1.2, MAT.COBBLE);
   path([[20, 34.5], [28, 35], [36, 34], [43, 33]], 1.4, MAT.DIRT);                          // forge road
   path([[27, 23], [26, 28], [22, 33]], 1.1, MAT.DIRT);
   path([[61, 33], [66, 33], [74, 33], [80, 35], [86, 35.5]], 1.4, MAT.DIRT);                // apothecary road

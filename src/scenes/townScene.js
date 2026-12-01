@@ -17,11 +17,17 @@ const PACK_A = ['slantern', 'fence2', 'barrels', 'cratestack', 'sacks', 'stump',
 const PACK_C = ['log', 'fern', 'reeds', 'wildflowers', 'boulders', 'berrybush', 'pumpkins', 'cabbages', 'beehive', 'grave', 'signpost2', 'tableset', 'totem', 'coop', 'trough', 'planter'];
 const MINI = { 0: 'hen', 1: 'henPeck', 2: 'henBrown', 3: 'chick', 4: 'crow', 5: 'frog', 6: 'rabbit', 7: 'cat', 8: 'duck', 9: 'lily', 10: 'shroomB', 11: 'shroomR', 12: 'pebbles', 13: 'tuft', 14: 'daisy', 15: 'violets',
   16: 'bucket', 17: 'apples', 18: 'stool', 19: 'oillamp', 20: 'kindling', 21: 'jug', 22: 'crateS', 23: 'sackS', 24: 'anvil', 25: 'slab', 26: 'planks', 27: 'rubble', 28: 'mallet', 29: 'rope', 30: 'fishing', 31: 'firepit',
-  32: 'kettle', 33: 'herbs', 34: 'wheel', 35: 'barrow', 36: 'pitchfork', 44: 'barrelS', 45: 'coalsack', 48: 'fishbasket', 50: 'hiderack', 53: 'ladder', 55: 'candles', 57: 'haystack', 58: 'coal', 59: 'potioncrate', 61: 'target', 62: 'grindstone', 63: 'washtub' };
+  32: 'kettle', 33: 'herbs', 34: 'wheel', 35: 'barrow', 36: 'pitchfork', 37: 'henWalk', 38: 'henBrownWalk', 39: 'henBrownPeck', 40: 'chickWalk', 41: 'duckWalk', 42: 'rabbitHop', 43: 'catWalk', 46: 'catWalk2', 47: 'crowPeck', 44: 'barrelS', 45: 'coalsack', 48: 'fishbasket', 49: 'slab2', 50: 'hiderack', 53: 'ladder', 55: 'candles', 57: 'haystack', 58: 'coal', 59: 'potioncrate', 61: 'target', 62: 'grindstone', 63: 'washtub' };
 // props that glow, and the pool of light each one throws: [dx, dy, radius, colour, intensity, flicker]
-const WARM = [1.0, 0.72, 0.4], EMBER = [1.0, 0.55, 0.25], VIOLET = [0.72, 0.42, 1.0];
-const GLOW = { lamp: [4, -24, 104, WARM, 0.9, 0.04], slantern: [0, -22, 96, WARM, 0.95, 0.05], oillamp: [0, -8, 56, WARM, 0.7, 0.08], firepit: [0, -6, 84, EMBER, 0.9, 0.16], kettle: [0, -4, 70, EMBER, 0.8, 0.16],
-  cauldron: [0, -4, 78, EMBER, 0.8, 0.14], candles: [0, -10, 50, WARM, 0.6, 0.12], totem: [0, -40, 72, VIOLET, 0.85, 0.07], campfire: [0, -8, 130, EMBER, 1.2, 0.15], tent: [18, -22, 80, WARM, 0.8, 0.06] };
+// The light sits near the FOOT of the prop so the pool lies on the ground around it. Colours are deep amber
+// (little blue) so a pool reads warm against the cool dusk ambient instead of washing out to pale.
+const WARM = [1.0, 0.6, 0.22], EMBER = [1.0, 0.46, 0.14], VIOLET = [0.72, 0.42, 1.0];
+const GLOW = { lamp: [6, -6, 136, WARM, 1.45, 0.04], slantern: [0, -8, 128, WARM, 1.5, 0.05], oillamp: [0, -4, 72, WARM, 0.95, 0.08], firepit: [0, -4, 128, EMBER, 1.5, 0.16], kettle: [0, -4, 96, EMBER, 1.15, 0.16],
+  cauldron: [0, -4, 104, EMBER, 1.15, 0.14], candles: [0, -4, 64, WARM, 0.8, 0.12], totem: [0, -18, 84, VIOLET, 0.95, 0.07], campfire: [0, -4, 168, EMBER, 1.8, 0.15] };
+// small standing things placed with {flat} that still need a contact shadow (true ground decals do not)
+const STANDS = new Set(['apples', 'fishbasket', 'bucket', 'jug', 'oillamp', 'candles', 'frog', 'kindling', 'fishing', 'herbs', 'pumpkins', 'shroomB', 'shroomR', 'mallet', 'wheel', 'coal']);
+// tall thin or long low things take a thinner, narrower shadow than their sprite width
+const SHSCALE = { slantern: 0.6, lamp: 0.34, totem: 0.6, laundry: 0.5, fishrack: 0.5, signpost: 0.4, signpost2: 0.4, scarecrow: 0.35, ladder: 0.6, notice: 0.8, rack: 0.8, reeds: 0.6, tallgrass: 0.7 };
 // collision radius per prop (0 = walk through)
 const SOLID = { lamp: 3, slantern: 5, barrels: 10, cratestack: 10, sacks: 8, stump: 8, toadstools: 0, cauldron: 9, workbench: 11, laundry: 0, handcart: 10, rack: 8, pots: 7, fishrack: 6, boat: 12, scarecrow: 3,
   log: 9, boulders: 11, berrybush: 8, beehive: 6, grave: 6, signpost2: 3, signpost: 4, tableset: 11, totem: 4, coop: 11, trough: 10, planter: 9, stall: 12, cart: 10, hay: 9, firewood: 6, bush: 6, rock: 6, bench: 0, notice: 6, waterbarrel: 5,
@@ -96,12 +102,14 @@ function smokeFrames(n = 8) {
   }
   return out;
 }
-const flipImg = (s) => { const o = new Img(s.img.w, s.img.h); o.blit(s.img, 0, 0, true); return { img: o, emi: null, ax: s.img.w - s.ax, ay: s.ay }; };
-// a critter that wanders: the packs draw them facing west, so "east" frames are the mirrored art
-function critter(stand, peck) {
-  const e0 = flipImg(stand), up = { ...e0, ay: e0.ay + 1 }, pk = peck ? flipImg(peck) : e0;
-  const walk = [e0, up], idle = peck ? [e0, e0, e0, e0, pk, pk, e0, pk] : [e0, e0, e0, up];
-  return { rot: { south: e0 }, anims: { walk: { east: walk, south: walk, north: walk }, idle: { east: idle, south: idle, north: idle } }, ax: e0.ax, ay: e0.ay };
+// A critter that wanders. The tiny critter pack is drawn facing east (the engine mirrors for west).
+// stand/step alternate for the walk, so legs actually move; `rest` (sit, peck) breaks up the idle.
+function critter(stand, step, rest, rest2) {
+  if (!stand) return null;
+  const f = (s) => ({ img: s.img, emi: null, ax: s.ax, ay: s.ay });
+  const a = f(stand), b = step ? f(step) : { ...a, ay: a.ay + 1 }, r = rest ? f(rest) : a, r2 = rest2 ? f(rest2) : r;
+  const walk = [a, b], idle = rest ? [a, a, a, r, r2, r, a, a, r, r2, r, r2] : [a, a, a, a, b, a];
+  return { rot: { south: a }, anims: { walk: { east: walk, south: walk, north: walk }, idle: { east: idle, south: idle, north: idle } }, ax: a.ax, ay: a.ay };
 }
 
 export function setupTownScene(R, map, A, profile) {
@@ -117,8 +125,8 @@ export function setupTownScene(R, map, A, profile) {
     if (!o.noShadow) {
       // contact shadow sits UNDER the footprint: its bottom edge only 1-2px past the base line,
       // nudged right because the light comes from the top-left
-      const sw = Math.max(8, Math.min(120, Math.round(s.w * (o.shadowScale || 0.9)))), sh = Math.max(4, Math.round(sw / 3.2));
-      const img = shadows[sw] || (shadows[sw] = SP.shadowBlob(sw, sh));
+      const sw = Math.max(8, Math.min(120, Math.round(s.w * (o.shadowScale || 0.9)))), sh = o.thin ? 4 : Math.max(4, Math.min(o.shadowMax || 99, Math.round(sw / 3.2)));
+      const key = sw * 100 + sh, img = shadows[key] || (shadows[key] = SP.shadowBlob(sw, sh));
       shm = R.sprite(img, { kind: 2, x: x + Math.round(sw * 0.06), y, ax: sw >> 1, ay: sh - 2 }); meshes.push(shm);
     }
     const m = R.sprite(s.img, { emi: s.emi, x, y, ax: s.ax, ay: s.ay, flip: !!o.flip, sortY: o.sortY, layer: o.layer || 0 });
@@ -131,7 +139,7 @@ export function setupTownScene(R, map, A, profile) {
   const P = (name, tx, ty, o = {}) => {
     const s = D[name]; if (!s) return null; if (s.h > 20) dressed.push([tx, ty]); dressedAll.push([tx, ty]);
     const x = Math.round(tx * T), y = Math.round(ty * T), g = GLOW[name];
-    const m = put(s, x, y, { collide: SOLID[name] || 0, brk: BREAK.has(name) ? name : null, noShadow: o.flat || s.h < 12, shadowScale: name === 'slantern' || name === 'lamp' || name === 'totem' ? 0.6 : name === 'laundry' || name === 'fishrack' ? 0.5 : 0.9, ...o });
+    const m = put(s, x, y, { collide: SOLID[name] || 0, brk: BREAK.has(name) ? name : null, noShadow: (o.flat && !STANDS.has(name)) || s.h < 9, shadowScale: SHSCALE[name] || 0.9, shadowMax: s.h < 34 ? 7 : 99, thin: name === 'fence' || name === 'fence2', ...o, ...(name === 'fence' || name === 'fence2' ? { noShadow: false } : null) });
     if (g && !o.dark) light(x + g[0] * (o.flip ? -1 : 1), y + g[1], g[2], g[3], g[4], g[5]);
     return m;
   };
@@ -143,7 +151,7 @@ export function setupTownScene(R, map, A, profile) {
     const lvl = profile.town[b.id] || 0, s = lvl > 0 ? A.built[b.sprite] : A.ruin[b.sprite];
     const x = b.cx * T, y = b.by * T + 2;
     const m = put(s, x, y, { shadowScale: 0.8 });
-    const L = light(x, y - 30, 124, WARM, lvl > 0 ? 0.95 : 0, 0.05);
+    const L = light(x, y + 4, 136, WARM, lvl > 0 ? 1.25 : 0, 0.05);   // the lit doorway spills onto the yard
     buildings[b.id] = { b, mesh: m, x, y, L };
     interact.push({ kind: lvl > 0 ? 'door' : 'building', id: b.id, x, y: y + 10, r: 30, label: lvl > 0 ? 'Enter ' + b.name : `Ruined ${b.name.split(' ').slice(-1)[0]}` });
     if (lvl > 0 && b.id !== 'shrine') { const sm = R.sprite(smoke[0], { x: x + (b.id === 'forge' ? 34 : -30), y: y - 104, ax: 9, ay: 33, sortY: y - 1 }); meshes.push(sm); anim.push({ m: sm, frames: smoke, rate: 5, off: b.cx }); }
@@ -200,15 +208,19 @@ export function setupTownScene(R, map, A, profile) {
 
   // =========================================================== the market terrace (middle)
   put(A.well, TOWN.well[0] * T, TOWN.well[1] * T + 6, { collide: 12 });
-  P('stall', 46.2, 30.2); P('stall', 57.8, 30.2, { flip: true }); P('apples', 44.4, 31, { flat: true }); P('crateS', 48.2, 30.6); P('fishbasket', 59.8, 31, { flat: true }); P('sackS', 56, 30.8);
-  P('tableset', 46.4, 36); P('pots', 58.6, 36.2); P('handcart', 61.6, 29.6); P('barrels', 43.4, 34.4); P('cratestack', 60.8, 34.6);
-  P('slantern', 47.4, 27); P('slantern', 56.6, 27); P('slantern', 43.6, 37); P('slantern', 60.6, 37.4); P('signpost2', 58.6, 27.6);
-  P('bench', 49.4, 37.2); P('bench', 55.2, 37.2, { flip: true });
-  const cf = P('campfire', 56.6, 33.8, { noShadow: true }); void cf;
-  const flames = SP.flameFrames(6, 9, 13, true); const fm0 = R.sprite(flames[0], { kind: 1, x: Math.round(56.6 * T), y: Math.round(33.8 * T) - 6, ax: 4, ay: 12, sortY: Math.round(33.8 * T) + 1 }); meshes.push(fm0); anim.push({ m: fm0, frames: flames, rate: 10, off: 3 });
-  P('stool', 54.8, 34.2); P('stool', 58.4, 34.4); P('kindling', 57.6, 35, { flat: true });
+  // West side: a row of stalls under one lantern. East side: the fire circle, with the traders' carts and
+  // stores pushed up against it. Nothing is mirrored across the well.
+  P('stall', 44.6, 30.4); P('stall', 48.2, 29.6, { flip: true }); P('apples', 46.4, 31.2, { flat: true }); P('crateS', 42.6, 31); P('sackS', 49.8, 30.6); P('fishbasket', 47.4, 31.6, { flat: true });
+  P('slantern', 42.4, 28.6); P('slantern', 56.8, 27.2); P('slantern', 60.4, 36.6); P('signpost2', 46, 27.6);
+  P('tableset', 45.2, 35.8); P('barrels', 42.4, 34.2); P('jug', 47.4, 36.6, { flat: true }); P('lamp', 48.8, 37.6);
+  P('handcart', 60.4, 30.2); P('cratestack', 61.4, 33.2); P('pots', 57.6, 37.4); P('sacks', 57, 30.2); P('bucket', 54.4, 30.4, { flat: true });
+  P('bench', 55.4, 32.2); P('bench', 63, 36.4);
+  const fireX = 57.2, fireY = 34.6;
+  P('campfire', fireX, fireY, { noShadow: true });
+  const flames = SP.flameFrames(6, 9, 13, true); const fm0 = R.sprite(flames[0], { kind: 1, x: Math.round(fireX * T), y: Math.round(fireY * T) - 6, ax: 4, ay: 12, sortY: Math.round(fireY * T) + 1 }); meshes.push(fm0); anim.push({ m: fm0, frames: flames, rate: 10, off: 3 });
+  P('stool', 54.8, 35.2); P('stool', 59, 36.6); P('kindling', 55.6, 36.4, { flat: true });
   // forge yard
-  P('anvil', 24.6, 34.4); P('grindstone', 15.4, 34.8); P('firewood', 25.6, 32); P('coal', 14.4, 33.2, { flat: true }); P('rack', 26.4, 34.6); P('waterbarrel', 14.8, 32.6); P('barrels', 12.6, 35.2);
+  P('anvil', 24.6, 34.4); P('grindstone', 15.4, 34.8); P('firewood', 25.6, 32); P('coal', 14.4, 33.2, { flat: true }); P('rack', 27.6, 34); P('waterbarrel', 14.8, 32.6); P('barrels', 12.6, 35.2);
   P('lamp', 16.8, 36.6); P('lamp', 23.6, 36.6); P('coalsack', 24, 32.6); P('wheel', 13.2, 31.4, { flat: true }); P('stump', 27.6, 30.6);
   // lane between forge and market
   P('laundry', 31.6, 31.4); P('trough', 39.4, 31); P('barrelS', 32.6, 30.2); P('ladder', 39.8, 29.6); P('planter', 33.4, 36.6); P('cart', 40.4, 36.6); P('lamp', 30.4, 33.6); P('lamp', 37.4, 36);
@@ -221,7 +233,7 @@ export function setupTownScene(R, map, A, profile) {
 
   // =========================================================== the low ground (south)
   // tavern yard
-  P('tableset', 27.6, 61); P('barrels', 16.6, 58.8); P('cratestack', 27, 57); P('hay', 30.4, 56.4); P('lamp', 19, 60.8); P('lamp', 25.2, 60.8); P('bench', 30.4, 60.4, { flip: true }); P('kettle', 15.6, 60.6); P('stool', 14.2, 60); P('jug', 28.4, 58.4, { flat: true });
+  P('tableset', 27.6, 61); P('barrels', 16.6, 58.8); P('cratestack', 27, 57); P('hay', 30.4, 56.4); P('lamp', 19, 60.8); P('lamp', 25.2, 60.8); P('bench', 31.8, 60); P('kettle', 15.6, 60.6); P('stool', 14.2, 60); P('jug', 28.4, 58.4, { flat: true });
   P('laundry', 13.4, 52.4); P('washtub', 15.4, 53.4); P('planks', 7.6, 57.6, { flat: true }); P('rubble', 13.6, 57, { flat: true });
   // duck pond and the hen run
   P('reeds', 5.6, 65); P('reeds', 15.8, 64, { flip: true }); P('reeds', 8, 60.6); P('lily', 9, 63, { flat: true, layer: -1, sortY: 63 * T }); P('lily', 12.4, 64.2, { flat: true, layer: -1, sortY: 64.2 * T, flip: true }); P('frog', 14.6, 65.8, { flat: true });
@@ -236,7 +248,7 @@ export function setupTownScene(R, map, A, profile) {
   P('scarecrow', 48.6, 64.6); P('haystack', 36.6, 64); P('hay', 66.4, 63.4); P('barrow', 49.4, 61.2); P('pitchfork', 56.2, 62.8, { flat: true }); P('sacks', 47.6, 51.6); P('beehive', 37.4, 51.2); P('stump', 35.6, 55.4);
   P('lamp', 50.4, 58); P('lamp', 54, 66.6); P('signpost', 54.2, 62.4); P('lamp', 44.4, 56.6); P('lamp', 62, 57.6); P('toadstools', 57, 47); P('fern', 47.6, 46.6); P('log', 43, 46.4);
   // the riverside camp
-  put(A.tent, 92 * T, Math.round(52.8 * T), { shadowScale: 0.8, collide: 22 }); light(92 * T + 12, 52 * T - 14, 86, WARM, 0.85, 0.06);
+  put(A.tent, 92 * T, Math.round(52.8 * T), { shadowScale: 0.8, collide: 22 }); light(92 * T + 12, 53 * T, 104, WARM, 1.1, 0.06);
   P('cauldron', 96.4, 56.2); P('workbench', 86.6, 53.4); P('firepit', 91.6, 56.4, { noShadow: true }); P('stool', 89.6, 56.4); P('stool', 93.6, 57); P('sacks', 97.2, 53.2); P('cratestack', 85.8, 56.6);
   P('barrels', 98, 58); P('stump', 84.4, 51.2); P('rack', 88.6, 51.4); P('kindling', 94.4, 58, { flat: true }); P('oillamp', 87.8, 55.4, { flat: true }); P('mallet', 85.2, 54.6, { flat: true }); P('rope', 96, 58.6, { flat: true });
   P('slantern', 84, 58.6); P('laundry', 97, 49.6); P('log', 89, 59.6);
@@ -246,9 +258,9 @@ export function setupTownScene(R, map, A, profile) {
 
   // stepping stones: the ford, and worn slabs leading off the paths
   for (const [fx, fy] of map.fordStones || []) P('slab', fx, fy, { flat: true, layer: -1, sortY: fy * T });
-  for (const [sx, sy] of [[69.6, 63.2], [74.4, 63.4], [39.6, 33.2], [38.2, 32.4], [36.8, 31.8], [62.6, 54.2], [61.4, 53.4], [32.6, 14.2], [31.4, 13.4], [12.4, 58.4], [11.2, 57.6], [95.4, 43.4], [96.6, 42.6], [49.4, 23.4], [48, 22.8]]) P('slab', sx, sy, { flat: true, layer: -1, sortY: sy * T, flip: hash2(Math.round(sx * 4), Math.round(sy * 4), 3) < 0.5 });
+  for (const [sx, sy] of [[69.6, 63.2], [74.4, 63.4], [39.6, 33.2], [38.2, 32.4], [36.8, 31.8], [62.6, 54.2], [61.4, 53.4], [32.6, 14.2], [31.4, 13.4], [12.4, 58.4], [11.2, 57.6], [95.4, 43.4], [96.6, 42.6], [49.4, 23.4], [48, 22.8]]) P(hash2(Math.round(sx * 4), Math.round(sy * 4), 3) < 0.5 ? 'slab' : 'slab2', sx, sy, { flat: true, layer: -1, sortY: sy * T });
   // training yard below the forge
-  P('target', 15.4, 40.2); P('target', 18.6, 40.6); P('rack', 22.4, 40.8); P('haystack', 13.4, 41.6); P('stump', 25.4, 41.4); P('planks', 20.4, 42.2, { flat: true }); P('lamp', 20.6, 39.2); P('barrelS', 24, 39.8);
+  P('target', 15.4, 40.2); P('target', 18.6, 40.6); P('rack', 22.4, 40.8); P('haystack', 13.4, 41.6); P('stump', 25.4, 41.4); P('planks', 20.4, 42.2, { flat: true }); P('lamp', 12.2, 39.8); P('barrelS', 24, 39.8);
   for (const fx of [13.6, 17, 20.4, 23.8]) P('fence', fx, 43.4, { noShadow: true });
   // woodcutter's corner on the market terrace, a mushroom ring on the low ground, a fishing spot below the camp
   P('stump', 8.4, 27.2); P('firewood', 10.6, 26.6); P('kindling', 9.6, 28.4, { flat: true }); P('log', 7.6, 33.6, { flip: true }); P('fern', 12.4, 25.2); P('mallet', 11.6, 28.2, { flat: true });
@@ -320,25 +332,25 @@ export function setupTownScene(R, map, A, profile) {
   const spots = {
     smith: [23 * T, 35 * T + 4], apoth: [84 * T, 36 * T + 2],
     rootlings: [
-      { x: 46.4 * T, y: 31.6 * T },                               // minding the west stall
-      { x: 52 * T, y: 35.4 * T, b: B(50, 54, 34.8, 36.2) },      // by the plaza fire
+      { x: 44.6 * T, y: 31.8 * T },                               // minding the west stall
+      { x: 52 * T, y: 35.4 * T, b: B(50, 53.6, 34, 36.6) },      // by the plaza fire
       { x: 44 * T, y: 67 * T, b: B(38, 48, 66.6, 67.6) },         // tending the plots
       { x: 90 * T, y: 58 * T, b: B(86, 96, 57.4, 59) },           // at the camp
-      { x: 57.6 * T, y: 31.6 * T },                               // the east stall
+      { x: 48.4 * T, y: 31.2 * T },                               // the second stall
       { x: 50 * T, y: 16 * T, b: B(46, 58, 14, 20) },             // staring up at the Spire
       { x: 26 * T, y: 62.4 * T, b: B(24, 31, 61.8, 63) },         // outside the Hearth
       { x: 76 * T, y: 58.4 * T, b: B(75, 80, 58, 59) },           // fishing the stream
-      { x: 34 * T, y: 34.6 * T, b: B(28, 42, 34, 35.2) },         // on the forge road
-      { x: 19 * T, y: 17.6 * T, b: B(15.5, 19.5, 17.4, 18) },         // by the tarn
+      { x: 34 * T, y: 34.6 * T, b: B(29.2, 40.6, 34, 35.2) },         // on the forge road
+      { x: 18 * T, y: 18.3 * T, b: B(15.5, 19.5, 18, 18.6) },         // by the tarn
       { x: 84 * T, y: 20 * T, b: B(80, 92, 19.4, 20.6) },         // at the Hall
       { x: 52 * T, y: 50 * T, b: B(50, 54, 46, 53) },             // the farm lane
     ],
   };
-  const hen = critter(D.hen, D.henPeck), brown = critter(D.henBrown, D.henPeck && null), chick = critter(D.chick), duck = critter(D.duck), cat = critter(D.cat), rabbit = critter(D.rabbit), crow = critter(D.crow);
+  const hen = critter(D.hen, D.henWalk, D.henPeck, D.hen), brown = critter(D.henBrown, D.henBrownWalk, D.henBrownPeck, D.henBrown), chick = critter(D.chick, D.chickWalk), duck = critter(D.duck, D.duckWalk), cat = critter(D.catWalk, D.catWalk2, D.cat), rabbit = critter(D.rabbit, D.rabbitHop), crow = critter(D.crow, null, D.crowPeck, D.crow);
   const critters = [
     { ch: hen, x: 18 * T, y: 68.4 * T, b: B(14, 24, 67.8, 68.8) }, { ch: brown, x: 21 * T, y: 68 * T, b: B(14, 24, 67.8, 68.8) }, { ch: chick, x: 19.6 * T, y: 68.6 * T, b: B(15, 23, 68, 68.8) }, { ch: hen, x: 44 * T, y: 60 * T, b: B(38, 50, 59.6, 60.6) },
     { ch: brown, x: 60 * T, y: 59 * T, b: B(56, 64, 58.6, 59.4) }, { ch: duck, x: 9 * T, y: 62.6 * T, b: B(7.4, 13.6, 62, 64) }, { ch: duck, x: 11.6 * T, y: 63.4 * T, b: B(7.4, 13.6, 62, 64) }, { ch: duck, x: 14 * T, y: 12.4 * T, b: B(11, 19, 11.4, 14) },
-    { ch: cat, x: 48 * T, y: 34 * T, b: B(47.5, 53.5, 33, 36) }, { ch: rabbit, x: 39 * T, y: 45.8 * T, b: B(38, 41.5, 45.4, 46.2) }, { ch: rabbit, x: 78 * T, y: 27 * T, b: B(76.5, 80.5, 26.2, 27.6) }, { ch: crow, x: 49 * T, y: 19 * T, b: B(47, 51, 18, 20.6) },
+    { ch: cat, x: 50 * T, y: 33.6 * T, b: B(48.5, 53.5, 33, 34.6) }, { ch: rabbit, x: 39 * T, y: 45.8 * T, b: B(38, 41.5, 45.4, 46.2) }, { ch: rabbit, x: 78 * T, y: 27 * T, b: B(76.5, 80.5, 26.2, 27.6) }, { ch: crow, x: 49 * T, y: 19 * T, b: B(47, 51, 18, 20.6) },
     { ch: hen, x: 93 * T, y: 59.6 * T, b: B(90.5, 97, 59.4, 60.4) }, { ch: chick, x: 43 * T, y: 60.4 * T, b: B(38, 50, 59.6, 60.6) },
   ];
   return { map, anim, lights, meshes, solid, interact, buildings, assets: A, camX: 0, camY: 0, hud: drawHud, town: true, restored, breakables, water, spots, critters };
