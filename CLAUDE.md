@@ -97,6 +97,12 @@ log are in `docs/ROADMAP.md`.
     "randomly everywhere".
   - **Goals must not feel random.** One clear goal at a time, each following from the last with a
     stated reason, so the floor reads as one story.
+- **Fourth message of 1 Dec 2026** (standing rules):
+  - Enemies are "still too easy to kill" after the first rebalance: keep pushing toughness and
+    threat until fights are a real challenge.
+  - **No cheesy zap sounds.** Gunfire must sound weighty. Characters need voices: the hero makes
+    short boxer-style effort grunts ("hut", "ha") on sword swings; enemies grunt, bark and snarl
+    when they attack, get hit, notice you and die.
 - They originally asked for a `/loop` workflow. Implement a roadmap item, then have a **harsh,
   separate critic subagent** blind-compare screenshots against Emberville, and repeat until the
   critic is wowed. See section 5.

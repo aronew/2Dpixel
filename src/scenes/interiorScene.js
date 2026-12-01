@@ -65,26 +65,22 @@ export const THEMES = {
     keeper: [150, 30], talk: [150, 74], wander: [64, 200, 92, 108],
     rugs: [['H', 8, 16, 60, 34, 0], ['H', 22, 134, 92, 46, 0], ['R', 20, 62, 70, 44, 0]],
     props: [
-      // hearth corner
+      // One focal group per room, clean boards between them (no filler crates, kegs or pots).
+      // hearth corner: the fire, its wood, two chairs and a side table on the rug
       ['f_hearth', 'H', 38, 7], ['s_firewood', 'H', 82, 12], ['s_chair_f', 'H', 20, 46], ['s_chair_f', 'H', 58, 46], ['s_side_table', 'H', 39, 50],
-      // the bar: back shelf, kegs, counter, stools, the keeper behind it
-      ['f_backbar', 'H', 150, 5], ['s_keg', 'H', 196, 12], ['s_barrel', 'H', 212, 20], ['antlers', 'H', 112, 0], ['p:bar counter', 'H', 150, 60],
+      // the bar: back shelf and its keg, counter, stools, the keeper behind it
+      ['f_backbar', 'H', 150, 5], ['s_keg', 'H', 196, 12], ['antlers', 'H', 112, 0], ['p:bar counter', 'H', 150, 60],
       ['p:stool (left)', 'H', 118, 80], ['p:stool (middle)', 'H', 150, 80], ['p:stool (right)', 'H', 182, 80],
-      // tables
+      // two tables: the long dining table on its rug, and one round table
       ['f_dining', 'H', 68, 162], ['s_bench', 'H', 68, 178], ['s_stool', 'H', 34, 150], ['s_stool', 'H', 100, 150],
-      ['p:round table (right)', 'H', 176, 150], ['s_stool', 'H', 148, 146], ['s_stool', 'H', 204, 150], ['s_chair_b', 'H', 176, 172],
-      ['p:round table (left)', 'H', 30, 104], ['s_chair_f', 'H', 12, 86],
-      ['p:candelabra stand', 'H', 212, 110], ['s_fern', 'H', 10, 184], ['s_barrel', 'H', 212, 186], ['s_crate', 'H', 196, 188],
-      // kitchen and pantry
+      ['p:round table (right)', 'H', 176, 150], ['s_stool', 'H', 148, 146], ['s_stool', 'H', 204, 150], ['p:candelabra stand', 'H', 212, 110],
+      // kitchen: the cook's cauldron under the hams, cupboard and shelf, the serving table, one pantry stack
       ['f_cauldron', 'L', 72, 34], ['cupboard', 'L', 22, 7], ['wall_shelf', 'L', 112, 0], ['s_ham', 'L', 54, 0], ['s_ham', 'L', 90, 0],
-      ['feast_table', 'L', 104, 78], ['s_stool', 'L', 132, 70], ['s_bread', 'L', 76, 82], ['p:large crate', 'L', 22, 142], ['p:crate with bread (bottom left)', 'L', 14, 168],
-      ['p:grain sack', 'L', 44, 170], ['p:small crate (center)', 'L', 46, 146], ['s_apples', 'L', 70, 170], ['s_pumpkins', 'L', 128, 168], ['s_cheese', 'L', 104, 170],
-      ['s_bucket', 'L', 12, 64], ['s_barrel', 'L', 132, 22], ['s_keg', 'L', 12, 36],
-      // the snug: beds for rescued Rootlings, a card table, a book corner
+      ['feast_table', 'L', 104, 78], ['s_stool', 'L', 132, 70], ['s_bread', 'L', 76, 82],
+      ['p:large crate', 'L', 22, 162], ['p:grain sack', 'L', 46, 168], ['candelabra', 'L', 12, 104],
+      // the snug: beds for rescued Rootlings, a bookcase, one card table on the rug
       ['bed', 'R', 24, 14], ['bed', 'R', 72, 14], ['s_side_table', 'R', 48, 10], ['bookshelf', 'R', 122, 7], ['shield_swords', 'R', 98, 0],
-      ['round_table', 'R', 54, 92], ['s_stool', 'R', 26, 88], ['s_stool', 'R', 82, 88], ['s_chair_b', 'R', 54, 144], ['s_wine_rack', 'R', 130, 60],
-      ['s_fern', 'R', 132, 168], ['s_sack', 'R', 14, 170], ['s_jug', 'R', 110, 168], ['s_candle_stand', 'R', 12, 60],
-      ['candelabra', 'R', 128, 104], ['s_barrel', 'R', 60, 168], ['s_crate', 'R', 80, 170], ['candelabra', 'L', 12, 104], ['s_candle_stand', 'L', 134, 112], ['s_stool', 'L', 84, 124], ['s_keg', 'L', 132, 150],
+      ['round_table', 'R', 54, 92], ['s_stool', 'R', 26, 88], ['s_stool', 'R', 82, 88], ['candelabra', 'R', 128, 104],
     ],
   },
   forge: {
@@ -93,18 +89,17 @@ export const THEMES = {
     keeper: [112, 58], talk: [112, 84], wander: [24, 200, 100, 150],
     rugs: [['R', 34, 70, 76, 40, 3]],
     props: [
-      // the furnace wall
-      ['f_furnace', 'H', 112, 7], ['bellows', 'H', 62, 22], ['coal_bin', 'H', 160, 16], ['s_coal_sack', 'H', 184, 18], ['s_coal_sack', 'H', 200, 24], ['tool_board', 'H', 30, 0],
-      // working floor: anvil, quench trough, grindstone, workbench
-      ['anvil_stump', 'H', 112, 82], ['trough', 'H', 164, 76], ['s_steam_bucket', 'H', 76, 78], ['hot_blade', 'H', 56, 92], ['grindstone', 'H', 30, 150],
-      ['workbench', 'H', 190, 140], ['s_hammer_stump', 'H', 150, 150], ['ingots', 'H', 196, 180], ['s_ingots', 'H', 168, 184], ['scrap', 'H', 28, 184],
-      ['brazier', 'H', 14, 60], ['brazier', 'H', 210, 60], ['s_horseshoes', 'H', 60, 186], ['s_chain', 'H', 84, 150], ['sword_barrel', 'H', 14, 110],
-      // store room: ore, coal, crates
-      ['f_storage', 'L', 34, 14], ['p:cluster of four barrels', 'L', 96, 22], ['p:pile of sacks', 'L', 22, 60], ['s_crate', 'L', 110, 62], ['s_crate', 'L', 96, 70],
-      ['s_coal_scuttle', 'L', 16, 136], ['s_ingots', 'L', 40, 168], ['s_barrel', 'L', 112, 164], ['s_barrel_side', 'L', 84, 170], ['s_bucket', 'L', 14, 168], ['s_whetstone', 'L', 64, 136], ['s_candle_stand', 'L', 66, 40], ['s_brazier', 'L', 104, 134],
-      // armoury and showroom
-      ['f_weapons', 'R', 38, 7], ['shield_rack', 'R', 98, 8], ['s_shield', 'R', 132, 0], ['armor_stand', 'R', 18, 70], ['armor_stand', 'R', 126, 70], ['spear_rack', 'R', 126, 156],
-      ['round_table', 'R', 72, 100], ['s_helmet', 'R', 44, 106], ['s_sword_rack', 'R', 100, 110], ['s_tool_chest', 'R', 18, 182], ['p:weapon rack with swords and axe', 'R', 62, 182], ['s_candle_stand', 'R', 100, 184],
+      // the furnace wall: furnace, bellows, coal, the smith's tools
+      ['f_furnace', 'H', 112, 7], ['bellows', 'H', 62, 22], ['coal_bin', 'H', 160, 16], ['s_coal_sack', 'H', 184, 18], ['tool_board', 'H', 30, 0],
+      // the working triangle in front of it: anvil, quench trough, the blade on the go
+      ['anvil_stump', 'H', 112, 82], ['trough', 'H', 164, 76], ['s_steam_bucket', 'H', 76, 78], ['hot_blade', 'H', 56, 92],
+      // finishing corner: workbench with its ingots, the grindstone; a brazier at each doorway
+      ['workbench', 'H', 190, 140], ['ingots', 'H', 196, 180], ['grindstone', 'H', 30, 150], ['brazier', 'H', 14, 60], ['brazier', 'H', 210, 60],
+      // store room: one stack against the back wall (shelving, barrels, sacks) under a candle
+      ['f_storage', 'L', 34, 14], ['p:cluster of four barrels', 'L', 96, 22], ['p:pile of sacks', 'L', 22, 60], ['s_candle_stand', 'L', 66, 40],
+      // armoury: weapons and shields on the wall, two armour stands, one display table on the rug
+      ['f_weapons', 'R', 38, 7], ['shield_rack', 'R', 98, 8], ['s_shield', 'R', 132, 0], ['armor_stand', 'R', 18, 70], ['armor_stand', 'R', 126, 70],
+      ['round_table', 'R', 72, 100], ['s_helmet', 'R', 44, 106], ['s_candle_stand', 'R', 100, 110],
     ],
   },
   apothecary: {
@@ -113,18 +108,17 @@ export const THEMES = {
     keeper: [112, 40], talk: [112, 80], wander: [24, 200, 100, 150],
     rugs: [['H', 60, 96, 104, 50, 2], ['R', 22, 60, 84, 44, 2]],
     props: [
-      // shop front: shelves along the back wall, counter, the keeper behind it
+      // shop front: shelves along the back wall, the counter with its wares, the keeper behind it, a glowing vat at each end
       ['f_shelving', 'H', 40, 6], ['jar_shelf', 'H', 96, 6], ['drawers', 'H', 144, 6], ['potion_shelf', 'H', 190, 0], ['counter', 'H', 90, 66], ['counter', 'H', 134, 66],
       ['s_potions', 'H', 166, 62], ['s_mortar', 'H', 60, 64], ['vat', 'H', 204, 60], ['mush_pot', 'H', 12, 56], ['s_crystal_lamp', 'H', 112, 30],
-      // customers' side
-      ['herb_table', 'H', 40, 150], ['s_herb_basket', 'H', 74, 156], ['potion_crate', 'H', 190, 150], ['s_vials', 'H', 160, 158], ['s_stool3', 'H', 112, 128], ['s_books', 'H', 138, 132],
-      ['s_mush_blue', 'H', 212, 186], ['s_herb_pot', 'H', 10, 186], ['s_scroll_pot', 'H', 196, 186], ['water_barrel', 'H', 16, 110], ['s_jar_green', 'H', 214, 110],
-      // mushroom garden
+      // customers' side: one herb table by the rug
+      ['herb_table', 'H', 40, 150], ['s_herb_basket', 'H', 74, 156],
+      // mushroom garden: beds and planters in rows, a drying rack, the watering bucket
       ['f_mushbed', 'L', 40, 16], ['mush_planter', 'L', 110, 12], ['herb_rack', 'L', 76, 0], ['mush_planter', 'L', 30, 80], ['mush_planter', 'L', 30, 156], ['f_mushbed', 'L', 108, 164],
-      ['s_bucket', 'L', 72, 60], ['s_mush_blue', 'L', 76, 132], ['mush_pot', 'L', 130, 70], ['s_herb_pot', 'L', 12, 40], ['s_herb_pot', 'L', 132, 132], ['s_sack', 'L', 70, 170],
-      // laboratory
+      ['s_bucket', 'L', 72, 60],
+      // laboratory: still and vat on the back wall, the alchemist's table, the cauldron, a bookcase
       ['f_still', 'R', 44, 8], ['f_vat', 'R', 102, 12], ['s_herbs_hang', 'R', 74, 0], ['alch_table', 'R', 30, 72], ['cauldron_green', 'R', 96, 96], ['bookshelf', 'R', 24, 166],
-      ['books_candle', 'R', 62, 166], ['s_spellbook', 'R', 112, 60], ['s_skull_candle', 'R', 14, 132], ['s_jar_green', 'R', 114, 168], ['s_potions', 'R', 92, 170],
+      ['books_candle', 'R', 62, 166],
     ],
   },
   shrine: {
@@ -133,16 +127,15 @@ export const THEMES = {
     keeper: [112, 70], talk: [112, 104], wander: [24, 200, 100, 150],
     rugs: [['H', 92, 96, 40, 96, 1], ['L', 20, 50, 72, 40, 1], ['R', 20, 50, 72, 40, 1]],
     props: [
-      // the memory crystal on its dais, flanked by statues and candelabra
+      // the memory crystal on its dais, flanked by statues, banners, candelabra and two flame bowls
       ['crystal_big', 'H', 112, 78], ['f_statue', 'H', 34, 10], ['f_statue', 'H', 190, 10], ['banner_v', 'H', 70, 0], ['banner_v', 'H', 154, 0],
       ['candelabra_v', 'H', 60, 60], ['candelabra_v', 'H', 164, 60], ['s_flame_bowl', 'H', 78, 92], ['s_flame_bowl', 'H', 146, 92],
-      // pews facing the crystal
-      ['pew', 'H', 44, 130], ['pew', 'H', 180, 130], ['pew', 'H', 44, 166], ['pew', 'H', 180, 166], ['s_cushion', 'H', 112, 122],
-      ['candles', 'H', 14, 96], ['candles', 'H', 210, 96], ['s_candles', 'H', 14, 186], ['s_candles', 'H', 210, 186], ['s_urn', 'H', 12, 44], ['s_urn', 'H', 212, 44], ['s_wreath', 'H', 112, 0],
-      // archive of recovered memories
-      ['scroll_rack', 'L', 26, 7], ['bookshelf', 'L', 76, 7], ['lectern', 'L', 54, 68], ['s_scroll_pot', 'L', 12, 142], ['s_books', 'L', 34, 146], ['s_candle_v', 'L', 98, 60], ['tablet', 'L', 92, 144],
-      // reliquary chapel
-      ['altar', 'R', 56, 10], ['s_lantern_v', 'R', 18, 16], ['s_lantern_v', 'R', 94, 16], ['reliquary', 'R', 56, 76], ['crystals', 'R', 96, 142], ['urn', 'R', 16, 140], ['s_cushion', 'R', 56, 136], ['column', 'R', 16, 60],
+      // pews facing the crystal, either side of the aisle runner
+      ['pew', 'H', 44, 130], ['pew', 'H', 180, 130], ['pew', 'H', 44, 166], ['pew', 'H', 180, 166], ['s_wreath', 'H', 112, 0],
+      // archive of recovered memories: scrolls and books on the wall, a lectern to read at
+      ['scroll_rack', 'L', 26, 7], ['bookshelf', 'L', 76, 7], ['lectern', 'L', 54, 68], ['s_candle_v', 'L', 98, 60],
+      // reliquary chapel: the altar between two lanterns, the reliquary, a cushion to kneel on
+      ['altar', 'R', 56, 10], ['s_lantern_v', 'R', 18, 16], ['s_lantern_v', 'R', 94, 16], ['reliquary', 'R', 56, 76], ['s_cushion', 'R', 56, 136],
     ],
   },
 };

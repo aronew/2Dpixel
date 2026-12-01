@@ -22,8 +22,8 @@ const MINI = { 0: 'hen', 1: 'henPeck', 2: 'henBrown', 3: 'chick', 4: 'crow', 5: 
 // The light sits near the FOOT of the prop so the pool lies on the ground around it. Colours are deep amber
 // (little blue) so a pool reads warm against the cool dusk ambient instead of washing out to pale.
 const WARM = [1.0, 0.6, 0.22], EMBER = [1.0, 0.46, 0.14], VIOLET = [0.72, 0.42, 1.0];
-const GLOW = { lamp: [6, -4, 156, WARM, 2.0, 0.05], slantern: [0, -8, 128, WARM, 1.5, 0.05], oillamp: [0, -4, 72, WARM, 0.95, 0.08], firepit: [0, -4, 128, EMBER, 1.5, 0.16], kettle: [0, -4, 96, EMBER, 1.15, 0.16],
-  cauldron: [0, -4, 104, EMBER, 1.15, 0.14], candles: [0, -4, 64, WARM, 0.8, 0.12], totem: [0, -18, 84, VIOLET, 0.95, 0.07], campfire: [0, -4, 168, EMBER, 1.8, 0.15] };
+const GLOW = { lamp: [6, -3, 104, WARM, 1.9, 0.05], slantern: [0, -5, 92, WARM, 1.75, 0.05], oillamp: [0, -4, 60, WARM, 0.95, 0.08], firepit: [0, -4, 118, EMBER, 1.9, 0.16], kettle: [0, -4, 80, EMBER, 1.15, 0.16],
+  cauldron: [0, -4, 84, EMBER, 1.2, 0.14], candles: [0, -4, 52, WARM, 0.9, 0.12], totem: [0, -18, 70, VIOLET, 0.95, 0.07], campfire: [0, -4, 150, EMBER, 2.3, 0.15] };
 // small standing things placed with {flat} that still need a contact shadow (true ground decals do not)
 const STANDS = new Set(['apples', 'fishbasket', 'bucket', 'jug', 'oillamp', 'candles', 'frog', 'kindling', 'fishing', 'herbs', 'pumpkins', 'shroomB', 'shroomR', 'mallet', 'wheel', 'coal']);
 // tall thin or long low things take a thinner, narrower shadow than their sprite width
@@ -135,11 +135,11 @@ export function setupTownScene(R, map, A, profile) {
     return m;
   };
   // place a named prop at tile coordinates (fractions allowed); glow, collision and breakability come from the tables above
-  const dressed = [], dressedAll = [];
+  const dressed = [], dressedAll = [], count = { total: 0 };
   const lampGlow = new Img(6, 7);
   for (let j = 0; j < 7; j++) for (let i = 0; i < 6; i++) { const e = i === 0 || i === 5 || j === 0 || j === 6; if (e && (i === 0 || i === 5) && (j === 0 || j === 6)) continue; lampGlow.set(i, j, e ? [255, 150, 60] : j < 3 ? [255, 206, 120] : [255, 240, 190], e ? 200 : 255); }
   const P = (name, tx, ty, o = {}) => {
-    const s = D[name]; if (!s) return null; if (s.h > 20) dressed.push([tx, ty]); dressedAll.push([tx, ty]);
+    const s = D[name]; if (!s) return null; count.total++; if (s.h > 20) dressed.push([tx, ty]); dressedAll.push([tx, ty]);
     const x = Math.round(tx * T), y = Math.round(ty * T), g = GLOW[name];
     const m = put(s, x, y, { collide: SOLID[name] || 0, brk: BREAK.has(name) ? name : null, noShadow: (o.flat && !STANDS.has(name)) || s.h < 9, shadowScale: SHSCALE[name] || 0.9, shadowMax: s.h < 34 ? 7 : 99, thin: name === 'fence' || name === 'fence2', ...o, ...(name === 'fence' || name === 'fence2' ? { noShadow: false } : null) });
     if (g && !o.dark) light(x + g[0] * (o.flip ? -1 : 1), y + g[1], g[2], g[3], g[4], g[5]);
@@ -197,89 +197,68 @@ export function setupTownScene(R, map, A, profile) {
     const rm = R.sprite(rip[0], { x: tx * T + 8, y: ty * T + 8, ax: 7, ay: 3, layer: -1, sortY: ty * T + 2 }); meshes.push(rm); anim.push({ m: rm, frames: rip, rate: 2.2 + hash2(tx, ty, 7), off: hash2(tx, ty, 8) * 5 });
   }
 
+  // Dressing rule (user, 1 Dec 2026): a few deliberate groups per district that say what the place is, with
+  // clean ground and paths between them. No sprinkled singles, no repeated sack / barrel / crate / pot piles.
   // =========================================================== the Spire terrace (north, highest)
+  // the gate court: four stone lanterns at its corners and two ward totems flanking the arch
   P('slantern', 47.5, 10.6); P('slantern', 56.5, 10.6); P('slantern', 45.5, 21.4); P('slantern', 58.5, 21.4);
   P('totem', 49.2, 13.6); P('totem', 54.8, 13.6);
-  P('rubble', 46.5, 9.2, { flat: true }); P('planks', 58, 9.4, { flat: true }); P('rubble', 57.5, 12, { flat: true }); P('notice', 45.4, 17.5); P('bench', 59, 17.6, { flip: true });
-  P('boulders', 43.2, 9.6); P('candles', 51.2, 10.4, { flat: true }); P('candles', 53, 10.6, { flat: true });
-  // memorial garden west of the gate
-  P('grave', 38.4, 9.8); P('grave', 40.4, 10.2, { flip: true }); P('grave', 36.6, 10.4); P('wildflowers', 39.4, 11.6); P('candles', 37.6, 11.4, { flat: true }); P('slantern', 41.6, 12.2); P('wildflowers', 35.6, 12.4, { flip: true });
-  // the tarn
-  P('reeds', 9.6, 16.4); P('reeds', 20.6, 16.2, { flip: true }); P('reeds', 8.4, 11.6); P('reeds', 22.2, 11); P('boat', 18.4, 17); P('fishing', 21.4, 16.4, { flat: true }); P('fishrack', 24.4, 12.6);
-  P('lily', 12.4, 12.4, { flat: true, layer: -1, sortY: 12.4 * T }); P('lily', 16.6, 14, { flat: true, layer: -1, sortY: 14 * T, flip: true }); P('lily', 17.8, 11.4, { flat: true, layer: -1, sortY: 11.4 * T });
-  P('frog', 11, 16.2, { flat: true }); P('log', 28.6, 10.4); P('fern', 30.4, 11.2); P('toadstools', 27.2, 11.6); P('stump', 30, 18);
-  P('beehive', 22.6, 18.2); P('beehive', 24.2, 18.6); P('wildflowers', 20.6, 18.4); P('slantern', 24.6, 20.4); P('boulders', 13, 18);
-  // the Hall of Memories grove
-  P('totem', 81.6, 16.8); P('totem', 90.4, 16.8); P('slantern', 83.4, 18.8); P('slantern', 88.6, 18.8); P('wildflowers', 80, 18.6); P('wildflowers', 92.4, 18.4, { flip: true }); P('grave', 94.4, 12.4);
-  P('candles', 84.6, 16.4, { flat: true }); P('candles', 87.6, 16.4, { flat: true }); P('fern', 78.6, 12.6); P('boulders', 76.2, 18.8); P('log', 95, 20.6, { flip: true }); P('lamp', 66, 16.4); P('lamp', 74.2, 12.6);
-  P('reeds', 66.6, 9.4); P('reeds', 72.6, 18.6, { flip: true });
+  // memorial garden west of the gate: three graves, a candle and a lantern kept burning for the taken
+  P('grave', 38.4, 9.8); P('grave', 40.4, 10.2, { flip: true }); P('grave', 36.6, 10.4); P('candles', 37.6, 11.4, { flat: true }); P('slantern', 41.6, 12.2);
+  // the tarn: a boat pulled up on the south shore beside the drying rack, reeds and lilies on the water
+  P('reeds', 9.6, 16.4); P('reeds', 20.6, 16.2, { flip: true }); P('reeds', 8.4, 11.6); P('boat', 18.4, 17); P('fishrack', 21.6, 17.6); P('slantern', 24.6, 20.4);
+  P('lily', 12.4, 12.4, { flat: true, layer: -1, sortY: 12.4 * T }); P('lily', 16.6, 14, { flat: true, layer: -1, sortY: 14 * T, flip: true });
+  // the Hall of Memories: totems and lanterns flank the door, candles on the step, two lamps along the path to it
+  P('totem', 81.6, 16.8); P('totem', 90.4, 16.8); P('slantern', 83.4, 18.8); P('slantern', 88.6, 18.8);
+  P('candles', 84.6, 16.4, { flat: true }); P('candles', 87.6, 16.4, { flat: true }); P('lamp', 66, 16.4); P('lamp', 74.2, 12.6);
 
   // =========================================================== the market terrace (middle)
   put(A.well, TOWN.well[0] * T, TOWN.well[1] * T + 6, { collide: 12 });
-  // West side: a row of stalls under one lantern. East side: the fire circle, with the traders' carts and
-  // stores pushed up against it. Nothing is mirrored across the well.
-  P('stall', 44.6, 30.4); P('stall', 48.2, 29.6, { flip: true }); P('apples', 46.4, 31.2, { flat: true }); P('crateS', 42.6, 31); P('sackS', 49.8, 30.6); P('fishbasket', 47.4, 31.6, { flat: true });
-  P('slantern', 42.4, 28.6); P('slantern', 56.8, 27.2); P('slantern', 60.4, 36.6); P('signpost2', 46, 27.6);
-  P('tableset', 45.2, 35.8); P('barrels', 42.4, 34.2); P('jug', 47.4, 36.6, { flat: true }); P('lamp', 48.8, 37.6);
-  P('handcart', 60.4, 30.2); P('cratestack', 61.4, 33.2); P('pots', 57.6, 37.4); P('sacks', 57, 30.2); P('bucket', 54.4, 30.4, { flat: true });
-  P('bench', 55.4, 32.2); P('bench', 63, 36.4);
-  const fireX = 57.2, fireY = 34.6;
+  // West of the well: two stalls with their wares, under one lantern and the market sign.
+  P('stall', 44.6, 30.4); P('stall', 48.2, 29.6, { flip: true }); P('apples', 46.4, 31.2, { flat: true }); P('fishbasket', 47.4, 31.6, { flat: true });
+  P('slantern', 42.4, 28.6); P('slantern', 56.8, 27.2); P('slantern', 61.4, 37); P('signpost2', 46, 27.6); P('lamp', 47.4, 37.2);
+  // East of the well: the fire circle, three stools and a bench around it. The cobbles between stay clear.
+  const fireX = 57.2, fireY = 34.2;
   P('campfire', fireX, fireY, { noShadow: true });
   const flames = SP.flameFrames(6, 9, 13, true); const fm0 = R.sprite(flames[0], { kind: 1, x: Math.round(fireX * T), y: Math.round(fireY * T) - 6, ax: 4, ay: 12, sortY: Math.round(fireY * T) + 1 }); meshes.push(fm0); anim.push({ m: fm0, frames: flames, rate: 10, off: 3 });
-  P('stool', 54.8, 35.2); P('stool', 59, 36.6); P('kindling', 55.6, 36.4, { flat: true });
-  // forge yard
-  P('anvil', 24.6, 34.4); P('grindstone', 15.4, 34.8); P('firewood', 25.6, 32); P('coal', 14.4, 33.2, { flat: true }); P('rack', 27.6, 34); P('waterbarrel', 14.8, 32.6); P('barrels', 12.6, 35.2);
-  P('lamp', 16.8, 36.6); P('lamp', 23.6, 36.6); P('coalsack', 24, 32.6); P('wheel', 13.2, 31.4, { flat: true }); P('stump', 27.6, 30.6);
-  // lane between forge and market
-  P('laundry', 31.6, 31.4); P('trough', 39.4, 31); P('barrelS', 32.6, 30.2); P('ladder', 39.8, 29.6); P('planter', 33.4, 36.6); P('cart', 40.4, 36.6); P('lamp', 30.4, 33.6); P('lamp', 37.4, 36);
-  P('toadstools', 29, 26.6); P('fern', 31.4, 25); P('log', 12.8, 27.4); P('berrybush', 34.6, 25.4);
-  // apothecary yard
-  P('planter', 81.4, 35.4); P('planter', 90.8, 35.2, { flip: true }); P('herbs', 82.2, 33.4); P('potioncrate', 89.8, 36); P('toadstools', 92.4, 38); P('toadstools', 79.2, 38.6, { flip: true }); P('berrybush', 94.4, 33);
-  P('slantern', 83, 37.8); P('slantern', 89, 37.8); P('beehive', 79.6, 31); P('wildflowers', 77.6, 30.4); P('jug', 88.4, 34.2, { flat: true }); P('bucket', 83.6, 34.4, { flat: true }); P('fern', 95, 28);
-  P('lamp', 65.6, 34.8); P('lamp', 72.6, 31.4); P('reeds', 66, 28.4); P('reeds', 71.6, 37.4, { flip: true }); P('boulders', 64.4, 38.6); P('hiderack', 75.8, 36); P('fishrack', 62.6, 26.4);
-  P('laundry', 90.4, 42.2); P('washtub', 99, 42.6); P('barrelS', 93.2, 41.6);
+  P('stool', 54.9, 34.6); P('stool', 59.6, 34.5); P('stool', 57.2, 36.3); P('bench', 57.2, 32.3); P('kindling', 60, 32.6, { flat: true });
+  // forge yard: the anvil by the door, the quench trough, the wood pile against the wall, two lamps on the road
+  P('anvil', 24.6, 34.4); P('trough', 14.2, 34.4); P('firewood', 25.6, 32); P('coal', 26.6, 33.2, { flat: true });
+  P('lamp', 16.8, 36.8); P('lamp', 26.2, 36.6);
+  // the lane between forge and market is only lit
+  P('lamp', 30.4, 33.6); P('lamp', 37.4, 36);
+  // apothecary yard: herb planters either side of the door, a lantern in front of each; lamps at the bridge
+  P('planter', 81.4, 35.4); P('planter', 90.8, 35.2, { flip: true }); P('herbs', 82.2, 33.4); P('slantern', 83, 37.8); P('slantern', 89, 37.8); P('lamp', 93.6, 29.4);
+  P('lamp', 65.6, 34.8); P('lamp', 72.6, 31.4); P('reeds', 66, 28.4); P('reeds', 71.6, 37.4, { flip: true });
+  // training yard below the forge: two targets and a weapon rack inside a fence
+  P('target', 15.4, 40.2); P('target', 18.6, 40.6); P('rack', 22.4, 40.8); P('lamp', 12.2, 39.8);
+  for (const fx of [13.6, 17, 20.4, 23.8]) P('fence', fx, 43.4, { noShadow: true });
 
   // =========================================================== the low ground (south)
-  // tavern yard
-  P('tableset', 27.6, 61); P('barrels', 16.6, 58.8); P('cratestack', 27, 57); P('hay', 30.4, 56.4); P('lamp', 19, 60.8); P('lamp', 25.2, 60.8); P('bench', 31.8, 60); P('kettle', 15.6, 60.6); P('stool', 14.2, 60); P('jug', 28.4, 58.4, { flat: true });
-  P('laundry', 13.4, 52.4); P('washtub', 15.4, 53.4); P('planks', 7.6, 57.6, { flat: true }); P('rubble', 13.6, 57, { flat: true });
-  // duck pond and the hen run
-  P('reeds', 5.6, 65); P('reeds', 15.8, 64, { flip: true }); P('reeds', 8, 60.6); P('lily', 9, 63, { flat: true, layer: -1, sortY: 63 * T }); P('lily', 12.4, 64.2, { flat: true, layer: -1, sortY: 64.2 * T, flip: true }); P('frog', 14.6, 65.8, { flat: true });
-  P('coop', 19.4, 65.6); P('trough', 23.4, 66.4); P('haystack', 17, 67.4); P('bucket', 21.6, 67, { flat: true });
+  // tavern yard: one outdoor table, the Hearth's kegs by the door, a lamp either side
+  P('tableset', 27.6, 61); P('barrels', 16.6, 58.8); P('lamp', 19, 60.8); P('lamp', 25.2, 60.8);
+  // duck pond, and the hen run beside it: coop, feed trough, a fence
+  P('reeds', 5.6, 65); P('reeds', 15.8, 64, { flip: true }); P('lily', 9, 63, { flat: true, layer: -1, sortY: 63 * T }); P('lily', 12.4, 64.2, { flat: true, layer: -1, sortY: 64.2 * T, flip: true });
+  P('coop', 19.4, 65.6); P('trough', 23.4, 66.4);
   for (const fx of [16.6, 20.1, 23.6]) P('fence', fx, 63.2, { noShadow: true });
-  // farm plots
+  // the farm: three fenced plots in rows, a scarecrow over the big one, one cart on the road out
   for (let i = 0; i < 4; i++) { P(i % 2 ? 'cabbages' : 'garden', 39.6 + i * 2.1, 63.6, { flat: true }); P(i % 2 ? 'garden' : 'cabbages', 39.6 + i * 2.1, 65.6, { flat: true }); }
   for (let i = 0; i < 3; i++) { P('pumpkins', 58.4 + i * 2.6, 62.8, { flat: true }); P('garden', 58.4 + i * 2.6, 64.8, { flat: true }); }
   for (let i = 0; i < 3; i++) P(i === 1 ? 'cabbages' : 'garden', 41 + i * 2.2, 52.4, { flat: true });
   for (let i = 0; i < 4; i++) { P('fence', 38.6 + i * 3.4, 61.6, { noShadow: true }); P('fence', 57.6 + i * 3.4, 60.6, { noShadow: true }); }
   for (let i = 0; i < 3; i++) P('fence', 40.6 + i * 3.4, 49.6, { noShadow: true });
-  P('scarecrow', 48.6, 64.6); P('haystack', 36.6, 64); P('hay', 66.4, 63.4); P('barrow', 49.4, 61.2); P('pitchfork', 56.2, 62.8, { flat: true }); P('sacks', 47.6, 51.6); P('beehive', 37.4, 51.2); P('stump', 35.6, 55.4);
-  P('lamp', 50.4, 58); P('lamp', 54, 66.6); P('signpost', 54.2, 62.4); P('lamp', 44.4, 56.6); P('lamp', 62, 57.6); P('toadstools', 57, 47); P('fern', 47.6, 46.6); P('log', 43, 46.4);
-  // the riverside camp
-  put(A.tent, 92 * T, Math.round(52.8 * T), { shadowScale: 0.8, collide: 22 }); light(92 * T + 12, 53 * T, 104, WARM, 1.1, 0.06);
-  P('cauldron', 96.4, 56.2); P('workbench', 86.6, 53.4); P('firepit', 91.6, 56.4, { noShadow: true }); P('stool', 89.6, 56.4); P('stool', 93.6, 57); P('sacks', 97.2, 53.2); P('cratestack', 85.8, 56.6);
-  P('barrels', 98, 58); P('stump', 84.4, 51.2); P('rack', 88.6, 51.4); P('kindling', 94.4, 58, { flat: true }); P('oillamp', 87.8, 55.4, { flat: true }); P('mallet', 85.2, 54.6, { flat: true }); P('rope', 96, 58.6, { flat: true });
-  P('slantern', 84, 58.6); P('laundry', 97, 49.6); P('log', 89, 59.6);
-  // along the stream
-  P('fishrack', 76.6, 61.4); P('fishing', 75.4, 59.6, { flat: true }); P('boat', 77.6, 64.6, { flip: true }); P('reeds', 66.2, 50.6); P('reeds', 73, 52.4, { flip: true }); P('reeds', 69.4, 62.6); P('reeds', 76.4, 66.4, { flip: true });
-  P('boulders', 64.2, 47.4); P('lamp', 66, 59.4); P('lamp', 74.6, 55); P('fishbasket', 78.4, 60.6, { flat: true }); P('toadstools', 80.4, 48.6);
+  P('scarecrow', 48.6, 64.6); P('cart', 49, 61.2); P('signpost', 54.2, 62.4);
+  P('lamp', 50.4, 58); P('lamp', 54, 66.6); P('lamp', 44.4, 56.6); P('lamp', 62, 57.6);
+  // the riverside camp: tent, the cook's cauldron, a workbench, and two stools at the firepit
+  put(A.tent, 92 * T, Math.round(52.8 * T), { shadowScale: 0.8, collide: 22 }); light(92 * T + 12, 53 * T, 96, WARM, 1.0, 0.06);
+  P('cauldron', 96.4, 56.2); P('workbench', 86.6, 53.4); P('firepit', 91.6, 56.4, { noShadow: true }); P('stool', 89.6, 56.4); P('stool', 93.6, 57);
+  P('slantern', 84, 58.6);
+  // along the stream: a drying rack and a basket at the fishing spot, reeds on the banks, lamps at the bridge and ford
+  P('fishrack', 76.6, 61.4); P('fishbasket', 78.4, 60.6, { flat: true }); P('reeds', 66.2, 50.6); P('reeds', 73, 52.4, { flip: true }); P('reeds', 76.4, 66.4, { flip: true });
+  P('lamp', 66, 59.4); P('lamp', 74.6, 55); P('lamp', 91.4, 63.6);
 
-  // stepping stones: the ford, and worn slabs leading off the paths
+  // stepping stones across the ford
   for (const [fx, fy] of map.fordStones || []) P('slab', fx, fy, { flat: true, layer: -1, sortY: fy * T });
-  for (const [sx, sy] of [[69.6, 63.2], [74.4, 63.4], [39.6, 33.2], [38.2, 32.4], [36.8, 31.8], [62.6, 54.2], [61.4, 53.4], [32.6, 14.2], [31.4, 13.4], [12.4, 58.4], [11.2, 57.6], [95.4, 43.4], [96.6, 42.6], [49.4, 23.4], [48, 22.8]]) P(hash2(Math.round(sx * 4), Math.round(sy * 4), 3) < 0.5 ? 'slab' : 'slab2', sx, sy, { flat: true, layer: -1, sortY: sy * T });
-  // training yard below the forge
-  P('target', 15.4, 40.2); P('target', 18.6, 40.6); P('rack', 22.4, 40.8); P('haystack', 13.4, 41.6); P('stump', 25.4, 41.4); P('planks', 20.4, 42.2, { flat: true }); P('lamp', 12.2, 39.8); P('barrelS', 24, 39.8);
-  for (const fx of [13.6, 17, 20.4, 23.8]) P('fence', fx, 43.4, { noShadow: true });
-  // woodcutter's corner on the market terrace, a mushroom ring on the low ground, a fishing spot below the camp
-  P('stump', 8.4, 27.2); P('firewood', 10.6, 26.6); P('kindling', 9.6, 28.4, { flat: true }); P('log', 7.6, 33.6, { flip: true }); P('fern', 12.4, 25.2); P('mallet', 11.6, 28.2, { flat: true });
-  for (let a = 0; a < 7; a++) P(a % 3 ? 'shroomR' : 'shroomB', 83.6 + Math.cos(a * 0.9) * 2.2, 63.4 + Math.sin(a * 0.9) * 1.3, { flat: true }); P('toadstools', 83.6, 62.6);
-  P('stool', 88.4, 64.2); P('fishing', 89.6, 64.6, { flat: true }); P('bucket', 87.2, 64.8, { flat: true }); P('lamp', 91.4, 63.6); P('pumpkins', 94.4, 62.4); P('berrybush', 96.6, 66);
-  P('hay', 33.6, 54.4); P('barrow', 36.4, 57.6); P('cratestack', 32.6, 57.8); P('wildflowers', 35.6, 60.8); P('berrybush', 6.6, 46.2); P('boulders', 14.6, 49.6); P('log', 20.4, 50.4); P('fern', 24.6, 49.2); P('toadstools', 11.6, 44.6);
-  P('wildflowers', 28.4, 13.6); P('boulders', 37.4, 16.8); P('fern', 40.6, 15.4); P('stump', 64.4, 18.6); P('berrybush', 62.6, 21.6); P('toadstools', 76.6, 9.6); P('wildflowers', 96.4, 22);
-  P('planter', 45.6, 41.2); P('barrels', 58.6, 41); P('sacks', 42.6, 40.6); P('berrybush', 74.4, 43.4); P('boulders', 82.4, 27.6); P('wildflowers', 72.6, 26.4); P('fern', 96.2, 30.6);
-  // a little orchard under the market wall, and the apothecary's herb beds
-  P('apples', 55.4, 50.4, { flat: true }); P('apples', 60.6, 49.6, { flat: true }); P('ladder', 57.6, 49.2); P('crateS', 62.4, 50); P('cart', 64.2, 49.2, { flip: true }); P('haystack', 49.6, 48.6); P('wildflowers', 58.6, 47.2);
-  P('planter', 88.4, 27.4); P('planter', 92.6, 27.2, { flip: true }); P('herbs', 90.4, 26.4); P('wildflowers', 86.4, 28.4); P('beehive', 95.4, 26.2); P('lamp', 93.6, 29.4); P('fern', 84.4, 26.2); P('jug', 91.2, 28.2, { flat: true });
   // fireflies: tiny blinking lights over reeds and long grass
   const ff = [[1, 0], [1, 1], [0, 0], [0, 0], [0, 0], [1, 0]].map(([on, big]) => { const im = new Img(3, 3); if (on) { im.set(1, 1, [226, 244, 150]); if (big) { im.set(0, 1, [150, 190, 90]); im.set(2, 1, [150, 190, 90]); im.set(1, 0, [150, 190, 90]); im.set(1, 2, [150, 190, 90]); } } return im; });
   for (let i = 0; i < 90; i++) {
@@ -288,11 +267,13 @@ export function setupTownScene(R, map, A, profile) {
     const fm2 = R.sprite(ff[0], { kind: 1, x: Math.round(tx * T), y: Math.round(ty * T) - 8 - Math.floor(hash2(i, 2, 83) * 16), ax: 1, ay: 1, sortY: ty * T + 30 }); meshes.push(fm2); anim.push({ m: fm2, frames: ff, rate: 0.9 + hash2(i, 3, 84) * 1.3, off: hash2(i, 4, 85) * 6 });
   }
 
+  count.placed = count.total;
   // ---- fences along the lips of the terraces (on the upper side), leaving stairs and the stream clear
   const lipFence = (x0, x1, edge) => { for (let x = x0; x <= x1; x += 3.4) { const e = edge[Math.floor(x)], e2 = edge[Math.min(map.w - 1, Math.floor(x + 2))]; if (e === e2) P('fence', x + 1.2, e - 0.1, { noShadow: true }); } };
   lipFence(43, 48, map.edgeA); lipFence(54.6, 60, map.edgeA); lipFence(29, 39, map.edgeA); lipFence(78, 88, map.edgeA);
   lipFence(37, 49, map.edgeB); lipFence(55, 60, map.edgeB); lipFence(8, 26, map.edgeB); lipFence(82, 90, map.edgeB);
 
+  count.fences = count.total - count.placed;
   // ---- trees: big crowns at the foot of the plateau, a few landmark trees inside town; dead ones while the town is ruined
   const occupied = (tx, ty) => { for (const b of BUILDINGS) if (Math.abs(tx - b.cx) < 6 && ty > b.by - 7 && ty < b.by + 3) return true; for (const c of COTTAGES) if (Math.abs(tx - c.cx) < 5 && ty > b0(c) && ty < c.by + 3) return true; if (dressed.some(([px, py]) => Math.abs(px - tx) < 3.2 && py > ty - 6.5 && py < ty + 2)) return true; return Math.abs(tx - TOWN.gate[0]) < 7 && ty < 12; };
   const b0 = (c) => c.by - 6;
@@ -323,18 +304,18 @@ export function setupTownScene(R, map, A, profile) {
   dressed.length = 0;
 
   const nDressed = dressedAll.length, keepClear = (tx, ty) => { for (let q = 0; q < nDressed; q++) if (Math.abs(dressedAll[q][0] - tx - 0.5) < 2.4 && Math.abs(dressedAll[q][1] - ty - 0.5) < 2) return true; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const m = mAt(tx + a, ty + b); if (m === MAT.SOIL || m === MAT.STAIR || m === MAT.BRIDGE) return true; } return false; };
-  // ---- scatter: ferns, tufts, flowers, mushrooms and stones over open grass, thicker near walls and water
+  // ---- ground cover only: grass tufts, small flowers and pebbles (flat decals), ferns under walls, reeds on the banks
   for (let i = 0; i < 520; i++) {
     const tx = 4 + Math.floor(hash2(i, 0, 31) * (map.w - 8)), ty = 6 + Math.floor(hash2(i, 1, 32) * (map.h - 10));
     if (mAt(tx, ty) !== MAT.GRASS || map.cells[ty * map.w + tx] || occupied(tx, ty) || keepClear(tx, ty)) continue;
     const nearWall = mAt(tx, ty - 1) === MAT.FACE || mAt(tx, ty - 2) === MAT.FACE || mAt(tx, ty - 1) === MAT.CLIFF, nearWater = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [-2, 0]].some(([a, b]) => mAt(tx + a, ty + b) === MAT.WATER);
     const r = hash2(i, 2, 33);
-    const k = nearWater ? (r < 0.5 ? 'reeds' : r < 0.75 ? 'tallgrass' : 'tuft') : nearWall ? (r < 0.4 ? 'fern' : r < 0.6 ? 'tallgrass' : r < 0.8 ? 'bush' : 'shroomB')
-      : ['tuft', 'tuft', 'tuft', 'daisy', 'violets', 'pebbles', 'fern', 'tallgrass', 'bush', 'flowers', 'shroomB', 'shroomR', 'rock', 'tuft', 'daisy', 'pebbles'][Math.floor(r * 16)];
-    if (hash2(i, 3, 34) > (nearWall || nearWater ? 0.8 : 0.5)) continue;
-    P(k, tx + 0.2 + hash2(i, 4, 35) * 0.6, ty + 0.3 + hash2(i, 5, 36) * 0.6, { flip: hash2(i, 6, 37) < 0.5, flat: !['bush', 'rock', 'fern', 'reeds', 'tallgrass'].includes(k) });
+    const k = nearWater ? (r < 0.5 ? 'reeds' : 'tuft') : nearWall ? (r < 0.5 ? 'fern' : 'tuft') : ['tuft', 'tuft', 'tuft', 'daisy', 'violets', 'pebbles', 'tuft', 'daisy'][Math.floor(r * 8)];
+    if (hash2(i, 3, 34) > (nearWall || nearWater ? 0.5 : 0.28)) continue;
+    P(k, tx + 0.2 + hash2(i, 4, 35) * 0.6, ty + 0.3 + hash2(i, 5, 36) * 0.6, { flip: hash2(i, 6, 37) < 0.5, flat: !['fern', 'reeds'].includes(k) });
   }
 
+  count.scatter = count.total - count.placed - count.fences;
   // ---- who stands where. Keepers work their yards; Rootlings take up posts as the town fills.
   const B = (x0, x1, y0, y1) => [x0 * T, x1 * T, y0 * T, y1 * T];
   const spots = {
@@ -361,5 +342,5 @@ export function setupTownScene(R, map, A, profile) {
     { ch: cat, x: 50 * T, y: 33.6 * T, b: B(48.5, 53.5, 33, 34.6) }, { ch: rabbit, x: 39 * T, y: 45.8 * T, b: B(38, 41.5, 45.4, 46.2) }, { ch: rabbit, x: 78 * T, y: 27 * T, b: B(76.5, 80.5, 26.2, 27.6) }, { ch: crow, x: 49 * T, y: 19 * T, b: B(47, 51, 18, 20.6) },
     { ch: hen, x: 93 * T, y: 59.6 * T, b: B(90.5, 97, 59.4, 60.4) }, { ch: chick, x: 43 * T, y: 60.4 * T, b: B(38, 50, 59.6, 60.6) },
   ];
-  return { map, anim, lights, meshes, solid, interact, buildings, assets: A, camX: 0, camY: 0, hud: drawHud, town: true, restored, breakables, water, spots, critters };
+  return { map, anim, lights, meshes, solid, interact, buildings, assets: A, camX: 0, camY: 0, hud: drawHud, town: true, restored, breakables, water, spots, critters, count };
 }

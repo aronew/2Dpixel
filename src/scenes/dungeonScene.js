@@ -23,9 +23,9 @@ function wallLantern(tone = 0) {
 }
 // the fluid running out of the hero's burst vat: a rivulet winding down the floor into a pool, with
 // glints travelling along it (four frames)
-function leakFrames(seed, len = 78) {
+function leakFrames(seed, len = 78, side = 0) {
   const w = 60, h = len + 16, pts = []; let x = w / 2;
-  for (let y = 0; y < len; y++) { x += Math.sin(y / 9 + seed) * 0.55 + (fbm(y / 13, seed * 0.37, seed + 1, 2) - 0.5) * 1.6; x = Math.max(8, Math.min(w - 16, x)); pts.push([x, y]); }
+  for (let y = 0; y < len; y++) { x += Math.sin(y / 9 + seed) * 0.45 + (fbm(y / 13, seed * 0.37, seed + 1, 2) - 0.5) * 1.2 + side * 0.3; x = Math.max(19, Math.min(w - 20, x)); pts.push([x, y]); }
   const ex = pts[len - 1][0] + 2, ey = len + 5;
   return [0, 1, 2, 3].map((f) => {
     const img = new Img(w, h), emi = new Img(w, h);
@@ -143,8 +143,9 @@ export function setupDungeonScene(R, map, PR = null) {
   const floorPx = (x, y) => isFloor(Math.floor(x / T), Math.floor(y / T));
 
   // place one prop: contact shadow under the footprint, collider(s), breakable, own light
+  const stats = { props: 0, decals: 0, byRoom: {}, cur: 'corridor' };
   const prop = (s, x, y, o = {}) => {
-    x = Math.round(x); y = Math.round(y);
+    x = Math.round(x); y = Math.round(y); stats.props++; stats.byRoom[stats.cur] = (stats.byRoom[stats.cur] || 0) + 1;
     let shm = null;
     if (!o.noShadow && s.r !== 0) {
       const sw = Math.max(10, Math.min(46, Math.round((s.w || 12) * 0.9))), img = shadowCache[sw] || (shadowCache[sw] = SP.shadowBlob(sw, Math.max(5, Math.round(sw / 3.4))));
@@ -162,42 +163,49 @@ export function setupDungeonScene(R, map, PR = null) {
     if (s.light && !o.noLight) { const L = light(x, y - Math.min(30, (s.h || 20) * 0.5), s.light[3], s.light.slice(0, 3), s.light[4], o.flicker ?? 0.03); if (bk) bk.L = L; out.L = L; }
     return out;
   };
-  const decal = (img, x, y) => meshes.push(R.sprite(img, { kind: 2, x: Math.round(x), y: Math.round(y), ax: img.w >> 1, ay: img.h >> 1 }));
+  const decal = (img, x, y) => (stats.decals++, meshes.push(R.sprite(img, { kind: 2, x: Math.round(x), y: Math.round(y), ax: img.w >> 1, ay: img.h >> 1 })));
   const flameOn = (x, y, sortY, big, bk) => { const fr = big ? bigFlames : flames; const fm = R.sprite(fr[0], { kind: 1, x, y, ax: big ? 5 : 3, ay: big ? 14 : 10, sortY }); meshes.push(fm); anim.push({ m: fm, frames: fr, rate: 10, off: (x * 0.37) | 0 }); if (bk && bk.mesh && bk.hp !== undefined) bk.extra = [fm]; return fm; };
 
-  // ---- wall fixtures: lanterns between the windows and pipe runs (green in the labs, amber in the pens and
-  // stores, violet where the Choir keeps its rites), glowing windows that spill onto the floor, dripping pipes
+  // ---- wall fixtures. Light is what shapes these rooms, so it is rationed: the vats and the glowing windows
+  // pool cyan, one fire per room answers them in amber, and the wall lanterns are few and low so the corners
+  // fall away into the dark.
   const lastLan = new Map();
   const roomBelow = (tx, ty) => map.rooms.find((r) => tx >= r.x - 1 && tx <= r.x + r.w && ty + 1 >= r.y - 2 && ty + 1 < r.y + r.h);
   const TONE = { pens: 1, store: 1, chapel: 2, memory: 2 }, TCOL = [[0.5, 1.0, 0.55], [1.0, 0.66, 0.3], [0.72, 0.46, 1.0]];
   for (const [tx, ty] of faceCells(map)) {
     const F = labFeat(map, tx, ty), bx = tx * T + 8, by = (ty + 1) * T;
-    if (F.win && F.glow && isFloor(tx, ty + 1)) light(bx, by + 8, 74, F.glow === 1 ? [0.3, 0.95, 0.85] : [0.7, 0.42, 1.0], 0.85, 0.06);
+    if (F.win && F.glow && isFloor(tx, ty + 1)) light(bx, by + 8, 70, F.glow === 1 ? [0.3, 0.95, 0.85] : [0.7, 0.42, 1.0], 0.8, 0.06);
     if (F.drip && isFloor(tx, ty + 1)) emit.push({ k: 'drip', x: tx * T + 11, y: by + 2, h: 28 });
     if (labWallFeature(map, tx, ty) !== 'plain' || !isFloor(tx, ty + 2)) continue;
-    const prev = lastLan.get(ty) ?? -99; if (tx - prev < 5 || rand() > 0.6) continue;
+    const rm = roomBelow(tx, ty); if (!rm) continue;   // corridors carry their own bracket lanterns
+    const prev = lastLan.get(ty) ?? -99; if (tx - prev < 11 || rand() > 0.5 || Math.abs(tx - rm.cx) < 3) continue;
     lastLan.set(ty, tx);
-    const rm = roomBelow(tx, ty), tone = rm ? (TONE[rm.kind] || 0) : 0, lan = wallLantern(tone);
+    const tone = TONE[rm.kind] || 0, lan = wallLantern(tone);
     const x = bx, y = by - 15;
     meshes.push(R.sprite(lan.img, { emi: lan.emi, x, y, ax: lan.ax, ay: lan.ay, sortY: by + 1 }));
-    light(x, y + 12, 130, TCOL[tone], 1.15, 0.05);
+    light(x, y + 12, 84, TCOL[tone], 0.75, 0.05);
   }
 
-  // ---- per-room dressing
+  // ---- per-room dressing. Every room gets two or three deliberate groups that say what it is, set against
+  // the back wall or in one corner, and clean floor everywhere else. Nothing is sprinkled.
   const br = SP.brazier();
   let notes = 0;
   for (const r of map.rooms) {
+    stats.cur = r.id + ':' + r.kind;
     const placed = []; // [x, y, halfWidth] footprints already taken in this room
-    const L0 = lights.length;
     const doors = r.doors || [];
     const keepOut = [];  // [tx, ty, rx, ry] tile boxes nothing may stand in
-    if (r.captive) keepOut.push([r.captive[0], r.captive[1], 2, 2]);
+    for (const c of r.captives || []) keepOut.push([c[0], c[1], 2, 2]);
     if (map.memory && map.memory.room === r) keepOut.push([map.memory.tx, map.memory.ty, 2, 2]);
     if (r === map.start && map.wokeAt) keepOut.push([map.wokeAt[0], map.wokeAt[1], 2, 2]);
+    if (r === map.start && map.spawnAt) keepOut.push([map.spawnAt[0], map.spawnAt[1], 2, 2]);
     keepOut.push([r.cx, r.cy, r.isExit ? 4 : 2, r.isExit ? 3 : 2]);              // the centre lane stays open
-    // launchers need a clear lane and plates a clear top
-    for (const a of map.arrows || []) if ((!a.dir || a.dir === 'S') && a.tx >= r.x && a.tx < r.x + r.w && a.ty >= r.y - 2 && a.ty < r.y + r.h) keepOut.push([a.tx, a.ty + 2, 1, 3]);
-    for (const pl of map.plates || []) for (const [px, py] of pl.cells) if (px >= r.x && px < r.x + r.w && py >= r.y && py < r.y + r.h) keepOut.push([px, py, 0, 0]);
+    // launchers need a clear lane, plates and spikes a clear top
+    for (const a of map.arrows || []) { const dx = a.dir === 'E' ? 1 : a.dir === 'W' ? -1 : 0, dy = dx ? 0 : 1; for (let k = 0; k <= (a.len || 6); k++) keepOut.push([a.tx + dx * k, a.ty + dy * k, 1, 1]); }
+    for (const pl of map.plates || []) for (const [px, py] of pl.cells) keepOut.push([px, py, 1, 1]);
+    for (const sp of map.spikes || []) if (sp.tx >= r.x && sp.tx < r.x + r.w && sp.ty >= r.y && sp.ty < r.y + r.h) keepOut.push([sp.tx, sp.ty, 1, 1]);
+    if (map.key && map.key.room === r) keepOut.push([map.key.tx, map.key.ty, 3, 3]);
+    if (r.chest) keepOut.push([r.chest[0], r.chest[1], 3, 3]);
     if (r.secret) { keepOut.push([r.secret[0], r.secret[1], 2, 2]); keepOut.push([r.secret[0] + 1, r.secret[1], 2, 2]); }   // nothing stands in front of the hollow wall
     if (r.isExit && map.stairAt) keepOut.push([map.stairAt[0], map.stairAt[1], 2, 2]);
     const free = (x, y, hw) => {
@@ -212,63 +220,67 @@ export function setupDungeonScene(R, map, PR = null) {
       const hw = Math.max(4, (s.w || 12) / 2 - 1);
       if (!o.force && !free(x, y, hw)) return null;
       placed.push([x, y, hw]);
-      return prop(s, x, y, o);
+      const got = prop(s, x, y, o); onPlaced(name, got, x, y); return got;
     };
     // columns along the north wall: the first floor row under a wall face
     const north = [];
     for (let tx = r.x + 1; tx < r.x + r.w - 1; tx++) for (let ty = r.y - 2; ty <= r.y + 3; ty++) if (isFloor(tx, ty) && cellAt(map, tx, ty - 1) === WALL) { north.push([tx, ty]); break; }
-    // lay a run of pieces left to right against the north wall
-    const wallRun = (names, gap = 3, fill = 1) => {
-      let last = -1e9, k = ri(names.length);
-      for (const [tx, ty] of north) {
-        const s = PR[names[k % names.length]]; if (!s) { k++; continue; }
-        const x = tx * T + 8, hw = (s.w || 14) / 2; if (x - hw < last + gap) continue;
-        if (rand() > fill) { last = x; continue; }
-        const got = put(s.name, x, ty * T + 9);
-        if (got) { last = x + hw; k++; onPlaced(s.name, got, x, ty * T + 9); }
+    // one bank of pieces shoulder to shoulder against the back wall, starting near fx (0..1 across the room).
+    // `dir` -1 lays it leftward. Returns how many went down.
+    const bank = (names, fx, count, gap = 4, dir = 1) => {
+      const x0 = (r.x + r.w * fx) * T, cols = north.filter(([tx]) => (tx * T + 8 - x0) * dir >= 0).sort((a, b) => (a[0] - b[0]) * dir);
+      let edge = -1e9, n = 0;
+      for (const [tx, ty] of cols) {
+        if (n >= count) break;
+        const s = PR[names[n % names.length]]; if (!s) { n++; continue; }
+        const x = tx * T + 8, hw = (s.w || 14) / 2; if (x * dir - hw < edge + gap) continue;
+        if (put(s.name, x, ty * T + 9)) { edge = x * dir + hw; n++; }
       }
+      return n;
     };
-    // a knot of small things around a point (corners, table sides)
-    const cluster = (cx, cy, names, n = 3) => {
-      for (let i = 0; i < n; i++) { const a = rand() * 6.28, d = i === 0 ? 0 : 9 + rand() * 9; const name = pickOf(names); const got = put(name, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.6); if (got) onPlaced(name, got, cx, cy); }
+    const at = (fx, fy) => [Math.round((r.x + r.w * fx) * T), Math.round((r.y + r.h * fy) * T)];
+    // the room's one fire: an iron brazier, the amber answer to all the cyan
+    const fire = (x, y) => {
+      if (!free(x, y, 8)) return null;
+      placed.push([x, y, 8]);
+      const bz = prop({ ...br, name: 'brazier', r: 5, w: 14, h: 14, brk: 'brazier' }, x, y);
+      const fm = flameOn(x, y - 12, y + 1, true, bz); const bl = light(x, y - 8, 200, [1.0, 0.5, 0.18], 2.2, 0.1); if (bz.hp !== undefined) { bz.L = bl; bz.extra = [fm]; }
+      return bz;
     };
-    // a piece standing out on the open floor with its own clutter (kept off the centre and the doorways)
-    const island = (fx, fy, main, extras, n = 2) => { const x = Math.round((r.x + r.w * fx) * T), y = Math.round((r.y + r.h * fy) * T); const got = put(main, x, y); if (!got) return false; onPlaced(main, got, x, y); const side = fx < 0.5 ? 1 : -1;
-      if (main === 'smallTable' || main === 'slab' || main === 'desk') { if (put('chair', x - side * 4, y + 15) || put('stool', x + side * 22, y + 6)) {} decal(papers(ri(999)), x + side * 16, y + 9); }
-      if (extras && extras.length) cluster(x + side * 24, y + 5, extras, n); return true; };
-    // a desk against the wall with its chair pulled out and papers on the floor
-    const station = (x, y) => { const name = rand() < 0.6 ? 'desk' : 'alchemyTable', got = put(name, x, y); if (!got) return false; onPlaced(name, got, x, y); put('chair', x + (rand() < 0.5 ? -5 : 5), y + 16); decal(papers(ri(999)), x + ri(21) - 10, y + 12); put(rand() < 0.5 ? 'candles' : 'bookPile', x + 26, y + 3); return true; };
-    const corner = (i) => { const [fx, fy] = [[0, 0], [1, 0], [0, 1], [1, 1]][i]; return [(fx ? r.x + r.w - 2.6 : r.x + 2.6) * T, (fy ? r.y + r.h - 1.6 : r.y + 2.6) * T]; };
+    // the fire goes on the side of the room with no doorway beside it, a third of the way up from the south wall
+    const fireSide = () => { for (const [fx, fy] of [[0.76, 0.66], [0.24, 0.66], [0.76, 0.4], [0.24, 0.4], [0.66, 0.74], [0.34, 0.74]]) { const [x, y] = at(fx, fy); if (fire(x, y)) return true; } return false; };
     // things that need a flame, a note or a spill once they are down
     function onPlaced(name, got, x, y) {
-      if (name === 'brazierTall') { flameOn(x, y - 34, y + 1, true, got); const L = light(x, y - 34, 170, [1.0, 0.5, 0.18], 1.5, 0.1); if (got.hp !== undefined) got.L = L; }
-      if (name === 'coals') { flameOn(x, y - 14, y + 1, false, got); const L = light(x, y - 14, 120, [1.0, 0.5, 0.18], 1.1, 0.1); if (got.hp !== undefined) got.L = L; }
-      if (name === 'vatBroken' || name === 'spilledBarrel') decal(spill(ri(999), 20 + ri(10), 8 + ri(4)), x + ri(9) - 4, y + 3);
-      if ((name === 'desk' || name === 'lectern' || name === 'alchemyTable') && notes < 3 && r !== map.start && rand() < 0.75 && !r.note) { r.note = true; interact.push({ kind: 'note', id: notes++, x, y: y + 4, r: 22, label: 'Read the journal' }); light(x, y - 16, 44, [1.0, 0.9, 0.6], 0.55, 0.06); }
+      if (name === 'brazierTall') { flameOn(x, y - 34, y + 1, true, got); const L = light(x, y - 34, 180, [1.0, 0.5, 0.18], 1.7, 0.1); if (got.hp !== undefined) got.L = L; }
+      if (name === 'coals') { flameOn(x, y - 14, y + 1, false, got); const L = light(x, y - 14, 170, [1.0, 0.5, 0.18], 1.8, 0.1); if (got.hp !== undefined) got.L = L; }
+      if (name === 'furnace') { const L = light(x, y - 10, 180, [1.0, 0.5, 0.18], 1.9, 0.1); if (got.hp !== undefined) got.L = L; }
+      if (name === 'vatBroken') decal(spill(ri(999), 24, 10), x + 3, y + 3);
+      if ((name === 'desk' || name === 'lectern' || name === 'alchemyTable') && notes < 3 && r !== map.start && !r.note) { r.note = true; interact.push({ kind: 'note', id: notes++, x, y: y + 4, r: 22, label: 'Read the journal' }); light(x, y - 16, 44, [1.0, 0.9, 0.6], 0.55, 0.06); }
     }
+    // a keeper's desk against the back wall: its chair pulled out, a few papers dropped beside it
+    const station = (fx, dir = 1) => { const cols = north.filter(([tx]) => (tx - (r.x + r.w * fx)) * dir >= 0).sort((a, b) => (a[0] - b[0]) * dir); for (const [tx, ty] of cols) { const x = tx * T + 8, y = ty * T + 9; if (put('desk', x, y)) { put('chair', x - 5, y + 16); decal(papers(ri(999)), x + 14, y + 12); return true; } } return false; };
 
     // --- story pieces first, so nothing else takes their spot
     if (r === map.start && map.wokeAt) {
-      const [tx, ty] = map.wokeAt, x = tx * T + 8, y = ty * T + 10;
-      const s = PR.wokeVat; if (s) { placed.push([x, y, 20]); const w = prop(s, x, y, { fixed: true, flicker: 0.18 }); if (w.L) w.L.i = w.L.base = 1.2; }
-      decal(spill(map.seed + 5, 46, 17), x + 2, y + 9); decal(spill(map.seed + 9, 22, 9), x + 22, y + 20);
+      const [tx, ty] = map.wokeAt, x = tx * T + 8, y = ty * T + 10, side = map.spawnAt && map.spawnAt[0] < tx ? 1 : -1;   // the fluid runs away from where the hero stands
+      const s = PR.wokeVat; if (s) { placed.push([x, y, 20]); const w = prop(s, x, y, { fixed: true, flicker: 0.18 }); if (w.L) w.L.i = w.L.base = 1.3; }
+      decal(spill(map.seed + 5, 46, 17), x + 2, y + 9);
       // what is left in the vat is still running out across the floor
-      { const lf = leakFrames(map.seed + 3), lm = R.sprite(lf[0].img, { emi: lf[0].emi, x: x + 2, y: y + 8, ax: 30, ay: 0, sortY: 3 }); meshes.push(lm);
+      { const lf = leakFrames(map.seed + 3, 60, side), lm = R.sprite(lf[0].img, { emi: lf[0].emi, x: x + 2, y: y + 8, ax: 30, ay: 0, sortY: 3 }); meshes.push(lm);
         anim.push({ m: lm, frames: lf.map((f) => f.img), emis: lf.map((f) => f.emi), rate: 7, off: 0 });
-        light(x + 2, y + 50, 96, [0.3, 1.0, 0.88], 1.0, 0.12); light(x + 4, y + 92, 110, [0.3, 1.0, 0.88], 1.15, 0.15);
-        emit.push({ k: 'leak', x: x + 2, y: y + 6, len: 84 }); keepOut.push([tx, ty + 3, 1, 3]); }
+        light(x + 2 + side * 6, y + 40, 90, [0.3, 1.0, 0.88], 0.9, 0.12); light(x + 2 + side * 16, y + 74, 100, [0.3, 1.0, 0.88], 1.05, 0.15);
+        emit.push({ k: 'leak', x: x + 2 + side * 8, y: y + 6, len: 66 }); keepOut.push([tx + side, ty + 3, 2, 3]); }
       if (PR.shards) { prop(PR.shards, x - 12, y + 12, { noShadow: true, fixed: true }); prop(PR.shards, x + 16, y + 17, { noShadow: true, fixed: true, flip: true }); }
     }
-    if (r.captive) {
-      const [tx, ty] = r.captive, x = tx * T + 8, y = ty * T + 10, cp = (map.captives || []).find((c) => c.room === r), cage = cp && cp.kind === 'cage';
+    for (const cp of (map.captives || []).filter((c) => c.room === r)) {
+      const tx = cp.tx, ty = cp.ty, x = tx * T + 8, y = ty * T + 10, cage = cp.kind === 'cage';
       const s = cage ? PR.rootCage : PR.rootVat;
       if (s) {
         placed.push([x, y, 22]);
         const bk = prop(s, x, y, { brk: cage ? 'captiveCage' : 'captiveVat', flicker: 0.08 });
         if (cage) bk.L = light(x, y - 20, 110, [1.0, 0.72, 0.4], 1.0, 0.08);
-        bk.captive = true; bk.room = r; captives.push({ x, y, bk, room: r, tx, ty });
-        if (!cage) { put('valve', x - 30, y + 2, { force: true }); put('specimenJar', x + 28, y + 3, { force: true }); }
-        else { put('skullCandle', x - 30, y + 4, { force: true }); put('chainPile', x + 26, y + 6, { force: true }); }
+        bk.captive = true; bk.room = r; captives.push({ x, y, bk, room: r, tx, ty, req: cp.req !== false });
+        put(cage ? 'chainPile' : 'valve', x + (cage ? 26 : -30), y + (cage ? 6 : 2), { force: true });
       }
     }
     if (map.memory && map.memory.room === r) {
@@ -279,86 +291,59 @@ export function setupDungeonScene(R, map, PR = null) {
       anim.push({ m: sm, frames: fr.map((f) => f.img), emis: fr.map((f) => f.emi), rate: 5, off: 0 });
       const L = light(x, top, 150, [0.75, 0.45, 1.0], 1.5, 0.12);
       interact.push({ kind: 'memory', x, y: y + 4, r: 26, label: 'Touch the Anima Shard', mesh: sm, L });
-      for (const [ox, oy] of [[-26, -4], [26, -4], [-18, 14], [18, 14]]) put(rand() < 0.5 ? 'candles' : 'skullCandle', x + ox, y + oy, { force: true });
+      for (const [ox, oy] of [[-26, -4], [26, -4], [-18, 14], [18, 14]]) put('candles', x + ox, y + oy, { force: true });
     }
 
     // --- the room by kind
-    const K = r.kind;
-    const anchors = r.w >= 20 ? [[0.36, 0.36], [0.64, 0.36], [0.35, 0.78], [0.65, 0.78]] : [[0.3, 0.72], [0.7, 0.38]];
-    const isles = (list, chance = 0.8) => { let k = ri(list.length); for (const [fx, fy] of anchors) { if (rand() > (r.role === 'arena' || r.isExit ? chance * 0.5 : chance)) continue; const [main, extras] = list[k++ % list.length]; island(fx + (rand() - 0.5) * 0.04, fy + (rand() - 0.5) * 0.04, main, extras); } };
+    const K = r.kind, wide = r.w >= 26;
+    let lit = false;
     if (K === 'vathall') {
-      // rows of harvesting vats under the pipes, the odd one dark or burst, with the keepers' desks between
-      let last = -1e9, n = 0;
-      for (const [tx, ty] of north) {
-        const x = tx * T + 8; if (x < last + 40) continue;
-        if (n % 4 === 2) { if (station(x, ty * T + 9)) { last = x + 4; n++; } continue; }
-        const roll = rand(), name = n % 7 === 5 ? pickOf(['pipes', 'boiler']) : roll < 0.14 ? 'vatBroken' : roll < 0.24 ? 'vatHusk' : 'vat';
-        const got = put(name, x, ty * T + 9);
-        if (got) { last = x; n++; onPlaced(name, got, x, ty * T + 9); }
-      }
-      if (r.w >= 18 && r.h >= 12) for (const fx of [0.2, 0.8]) {
-        const x = (r.x + r.w * fx) * T, y = (r.y + r.h * 0.56) * T;
-        const got = put(rand() < 0.75 ? 'bigVat' : 'tank', x, y);
-        if (got) cluster(x + (fx < 0.5 ? 22 : -22), y + 6, ['specimenJar', 'barrelBottles', 'flasks', 'valve', 'bucket'], 3);
-      }
-      isles([['slab', ['lamp', 'toolBucket', 'bonePile']], ['smallTable', ['flasks', 'bookPile', 'carboy']], ['tank', ['valve', 'bucket', 'chainPile']], ['basin', ['specimenJar', 'bonePile']]], 0.9);
-      for (const i of [2, 3]) { const [x, y] = corner(i); cluster(x, y, ['crates2', 'barrel', 'carboy', 'bucket', 'spilledBarrel', 'toolBucket'], 3); }
-      if (rand() < 0.7) { const [x, y] = corner(ri(2)); cluster(x, y + 22, ['barrelBottles', 'valve', 'carboy'], 2); }
+      // the harvest: banks of vats under the pipes along the back wall, and the desk of whoever tends them
+      if (r === map.start && map.wokeAt) {
+        const fx = (map.wokeAt[0] + 0.5 - r.x) / r.w, gapT = 3.2 / r.w;
+        bank(['vat', 'vat', 'vatHusk'], fx - gapT, 3, 12, -1); bank(['vat', 'vat', 'vat'], fx + gapT, 3, 12, 1);
+        station(map.spawnAt && map.spawnAt[0] < map.wokeAt[0] ? 0.08 : 0.92, map.spawnAt && map.spawnAt[0] < map.wokeAt[0] ? 1 : -1);
+        // the keepers' fire, where two of the Choir stand warming their hands
+        const kp = (map.keepers || [])[0]; if (kp) lit = !!fire((kp[0] + 1) * T + 8, (kp[1] - 1) * T + 12);
+      } else { bank(['vat', 'vat', 'vatBroken', 'vat', 'vat'], 0.5 - 6.5 / r.w, 5, 12); station(0.86, -1); }
     } else if (K === 'lab') {
-      wallRun(['longBench', 'jarShelf', 'distiller', 'desk', 'bookshelfM', 'alchemyTable', 'condenser', 'jarShelfS', 'bookshelf', 'distillerM'], 4);
-      const lx = (r.x + r.w * 0.26) * T, rx = (r.x + r.w * 0.74) * T, my = (r.y + r.h * 0.58) * T;
-      if (r.w >= 16) { if (put('slab', lx, my)) { put('lamp', lx - 30, my - 8); put('stool', lx + 30, my + 4); put('toolBucket', lx + 4, my + 16); } if (put('cauldron', rx, my)) cluster(rx + 20, my + 8, ['testTubes', 'burner', 'potions', 'mortar', 'flasks'], 3); }
-      isles([['smallTable', ['testTubes', 'potions', 'bookPile']], ['cauldronS', ['mortar', 'burner', 'flasks']], ['armillary', ['bookPile', 'stool']], ['basin', ['flasks', 'carboy']]], 0.7);
-      for (const i of [2, 3, ri(2)]) { const [x, y] = corner(i); cluster(x, y, ['barrelBottles', 'bottleCrate', 'carboy', 'flasks', 'potions', 'bookPile', 'hourglass', 'armillary'], 3); }
+      // the benches: glassware and books in one run on the back wall, and one slab out on the floor with its lamp
+      bank(['longBench', 'distiller', 'jarShelf', 'alchemyTable', 'bookshelfM'], 0.5 - (wide ? 6 : 4.5) / r.w, wide ? 5 : 4, 5);
+      const [x, y] = at(0.27, 0.62); if (put('slab', x, y)) { put('lamp', x - 30, y - 6); put('stool', x + 30, y + 4); }
     } else if (K === 'chapel') {
-      // the Choir's hall: a hooded Shepherd between banners, fires, pews off to the sides
+      // the Choir's hall: a hooded Shepherd between banners and fires, pews in two files facing it
       const mid = north.length ? north.reduce((a, b) => (Math.abs(b[0] - r.cx) < Math.abs(a[0] - r.cx) ? b : a)) : null;
-      if (mid) { const x = mid[0] * T + 8, y = mid[1] * T + 9; const save = keepOut.pop(); if (put('statue', x, y)) { for (const sx of [-1, 1]) { put('bannerM', x + sx * 26, y); const b = put('brazierTall', x + sx * 50, y + 2); if (b) onPlaced('brazierTall', b, x + sx * 50, y + 2); } } keepOut.push(save); }
-      wallRun(['banner', 'candelabra', 'bannerM', 'urn', 'candelabra'], 14, 0.8);
-      const cols = r.isExit ? [r.x + 3.5, r.x + r.w - 3.5] : [r.cx - 4.5, r.cx + 5.5];
-      for (const cxT of cols) for (let ty = r.y + 4; ty < r.y + r.h - 2; ty += 2) put('pew', cxT * T, ty * T + 8);
-      for (const i of [0, 1, 2, 3]) { const [x, y] = corner(i); cluster(x, y + (i < 2 ? 18 : 0), ['skullCandle', 'candles', 'bonePile', 'urn', 'bookPile'], 2); }
+      if (mid) { const x = mid[0] * T + 8, y = mid[1] * T + 9; const save = keepOut.splice(0, keepOut.length); if (put('statue', x, y)) { for (const sx of [-1, 1]) { put('bannerM', x + sx * 26, y); if (put('brazierTall', x + sx * 50, y + 2)) lit = true; } } keepOut.push(...save); }
+      const cols = r.isExit ? [r.x + 3.5, r.x + r.w - 3.5] : [r.cx - 3.5, r.cx + 4.5];
+      for (const cxT of cols) for (let k = 0; k < 3; k++) put('pew', cxT * T, (r.y + 5 + k * 2) * T + 8);
     } else if (K === 'pens') {
-      // the holding pens: cages, hooks and chains, sacks of whatever they feed them
-      wallRun(['cage', 'hookRack', 'smallCage', 'barrelStack', 'cage', 'hangCage', 'crateStack', 'sacks'], 6, 0.9);
-      for (const fx of [0.27, 0.73]) { const x = (r.x + r.w * fx) * T, y = (r.y + r.h * 0.6) * T; if (put(rand() < 0.5 ? 'cage' : 'slab', x, y)) cluster(x + 24, y + 6, ['chainPile', 'bucket', 'bonePile', 'sack', 'skullCandle'], 3); }
-      isles([['butcherSlab', ['bucket', 'bonePile', 'chainPile']], ['smallCage', ['chainPile', 'bonePile']], ['weaponRack', ['sack', 'bucket']]], 0.6);
-      for (const i of [0, 1, 2, 3]) { const [x, y] = corner(i); cluster(x, y + (i < 2 ? 20 : 0), ['smallCage', 'sack', 'chainPile', 'bucket', 'crate', 'bonePile', 'hangCage'], 3); }
+      // the holding pens: a row of cages along the back wall, the feed and the gaoler's coals in one corner
+      bank(['cage', 'smallCage', 'cage', 'hangCage'], 0.5 - 5 / r.w, 4, 8);
+      for (const [fx, fy, sx] of [[0.8, 0.72, -1], [0.2, 0.72, 1]]) { const [x, y] = at(fx, fy); if (put('coals', x, y)) { lit = true; put('sacks', x - sx * 24, y + 8); put('bucket', x + sx * 2, y + 18); break; } }
     } else if (K === 'store') {
-      wallRun(['barrelStack', 'crateStack', 'crates2', 'sacks', 'jarShelfS', 'webCrate', 'barrel', 'urn', 'crate', 'firewood'], 2);
-      for (const i of [0, 1, 2, 3]) { const [x, y] = corner(i); cluster(x, y + (i < 2 ? 20 : 0), ['crates2', 'barrel', 'sack', 'crate', 'sacks', 'wheelbarrow', 'webCrate', 'coalPile'], 4); }
-      if (r.role !== 'treasure') isles([['crateStack', ['sack', 'barrel']], ['wheelbarrow', ['crate', 'sack']], ['barrelStack', ['bucket', 'sack']]], 0.6);
       if (r.role === 'treasure') {
-        // a quiet reward: the chest on its own under candlelight
-        const x = (r.cx + 0.5) * T, y = (r.cy + 0.5) * T + 6; keepOut.length = 0;
-        if (put('chest', x, y, { force: true })) { for (const [ox, oy] of [[-26, -6], [26, -6]]) put('candelabra', x + ox, y + oy, { force: true }); for (const [ox, oy] of [[-16, 12], [18, 12]]) put('candles', x + ox, y + oy, { force: true }); light(x, y - 14, 150, [1.0, 0.72, 0.35], 1.3, 0.06); }
+        // a quiet reward: the chest on its own under candlelight (and whatever guards it)
+        const [cx, cy] = r.chest || [r.cx, r.cy], x = (cx + 0.5) * T, y = (cy + 0.5) * T + 6;
+        if (put('chest', x, y, { force: true })) { for (const ox of [-22, 22]) put('candelabra', x + ox, y - 8, { force: true }); light(x, y - 14, 150, [1.0, 0.72, 0.35], 1.4, 0.06); lit = true; }
+        bank(['barrelStack', 'crateStack', 'sacks'], 0.5 - 3.5 / r.w, 3, 3);
+      } else {
+        // stores: one stack of barrels, crates and sacks along the back wall, one pile by the corner
+        bank(['barrelStack', 'crateStack', 'crates2', 'sacks', 'barrel'], 0.5 - 5 / r.w, 5, 3);
+        const [x, y] = at(0.2, 0.78); if (put('crate', x, y)) { put('sack', x + 20, y + 4); put('barrel', x - 2, y - 16); }
       }
     } else if (K === 'pump') {
-      wallRun(['tank', 'pump', 'boiler', 'pipes', 'valve', 'pump', 'boiler', 'crates2'], 8, 0.85);
-      for (const i of [0, 1, 2, 3]) { const [x, y] = corner(i); cluster(x, y + (i < 2 ? 20 : 0), ['valve', 'bucket', 'barrel', 'toolBucket', 'chainPile', 'coalPile', 'rubble'], 3); }
-      if (!r.cavern) isles([['furnace', ['coalPile', 'anvil', 'toolBucket']], ['valve', ['toolBucket', 'bucket']], ['anvil', ['coalPile', 'bucket']]], 0.6);
-      if (r.cavern) for (let k = 0; k < 6; k++) { const x = (r.x + 3 + rand() * (r.w - 6)) * T, y = (r.y + 3 + rand() * (r.h - 6)) * T; if (put(pickOf(['pump', 'boiler', 'pipes', 'tank']), x, y)) cluster(x + 20, y + 8, ['valve', 'bucket', 'barrel', 'rubble'], 2); }
+      // the works: pumps and boilers piped into the back wall, and the furnace that drives them
+      bank(['pump', 'boiler', 'pipes', 'tank'], (wide ? 0.3 : 0.5) - 5 / r.w, 4, 8);
+      if (r.cavern) bank(['tank', 'pipes', 'boiler', 'pump'], 0.7 - 5 / r.w, 4, 8);
+      for (const [fx, fy] of [[0.26, 0.4], [0.74, 0.4], [0.26, 0.3], [0.74, 0.3]]) { const [x, y] = at(fx, fy); if (put('furnace', x, y)) { lit = true; put('coalPile', x + 24, y + 4); put('anvil', x - 26, y + 6); break; } }
     } else if (K === 'memory') {
-      wallRun(['bookshelfM', 'bannerM', 'lectern', 'candelabra', 'bookshelf', 'bannerM', 'urn'], 6);
-      for (const i of [2, 3]) { const [x, y] = corner(i); cluster(x, y, ['bookPile', 'scrollBox', 'urn', 'bookRow', 'candles'], 3); }
+      // a reading room someone kept: shelves and a lectern behind the shard
+      bank(['bookshelfM', 'lectern', 'bookshelf'], 0.5 - 3.5 / r.w, 3, 6); lit = true;
     }
-    // warm braziers flank the middle of the big halls and the stair room
-    if ((r.big || r.isExit || r === map.start) && K !== 'pump') for (const dx of r === map.start ? [-5, 5] : [-3, 3]) {
-      const x = (r.cx + dx) * T + 8, y = (r === map.start ? r.cy + 3 : r.y + 2) * T + 12; if (!free(x, y, 8)) continue;
-      placed.push([x, y, 8]);
-      const bz = prop({ ...br, name: 'brazier', r: 5, w: 14, h: 14, brk: 'brazier' }, x, y);
-      const fm = flameOn(x, y - 12, y + 1, true, bz); const bl = light(x, y - 8, 210, [1.0, 0.5, 0.18], 2.1, 0.1); if (bz.hp !== undefined) { bz.L = bl; bz.extra = [fm]; }
-    }
-    // no room is left dim: where the dressing brought few lights of its own, lamps stand out on the floor
-    if (lights.length - L0 < 4) for (const fx of [0.2, 0.8]) put(K === 'chapel' || K === 'memory' || K === 'store' ? 'candelabra' : 'lamp', (r.x + r.w * fx) * T, (r.y + r.h * 0.48) * T);
-    // loose life on the open floor: fluid, drains, debris, a few props drifting off the walls
-    const nP = 1 + ri(3);
-    for (let i = 0; i < nP; i++) { const tx = r.x + 2 + ri(Math.max(1, r.w - 4)), ty = r.y + 3 + ri(Math.max(1, r.h - 5)); if (isFloor(tx, ty) && isFloor(tx + 1, ty) && isFloor(tx - 1, ty)) decal(K === 'vathall' || K === 'lab' || K === 'pump' ? spill(ri(999), 14 + ri(14), 6 + ri(4)) : SP.puddle(ri(999), 16 + ri(14), 7 + ri(4)), tx * T + 8, ty * T + 8); }
-    for (let i = 0; i < 1 + ri(3); i++) { const tx = r.x + 3 + ri(Math.max(1, r.w - 6)), ty = r.y + 3 + ri(Math.max(1, r.h - 5)); if (isFloor(tx, ty) && isFloor(tx, ty + 1)) decal(SP.grate(), tx * T + 8, ty * T + 8); }
-    const loose = { pens: ['chainPile', 'bonePile', 'debris', 'sack'], vathall: ['shards', 'debris', 'bucket', 'chainPile'], lab: ['bookPile', 'shards', 'stool', 'debris'], chapel: ['bonePile', 'candles', 'debris'], store: ['sack', 'crate', 'debris', 'barrel'], pump: ['rubble', 'debris', 'chainPile', 'bucket'], memory: ['bookPile', 'candles'] }[K] || ['debris'];
-    for (let i = 0; i < 2 + ri(3); i++) { const x = (r.x + 1.5 + rand() * (r.w - 3)) * T, y = (rand() < 0.6 ? r.y + r.h - 1.4 - rand() * 1.5 : r.y + 2 + rand() * (r.h - 3)) * T; put(pickOf(loose), x, y); }
+    if (!lit) fireSide();
   }
 
+  stats.cur = 'corridor';
   // hazards: spike tiles (animated by the game) and arrow slots on the wall faces
   const SF = spikeFrames(), AS = arrowSprites(), spikes = [], arrows = [];
   for (const sp of map.spikes || []) { const x = sp.tx * T + 8, y = sp.ty * T + 8; const m = R.sprite(SF[0].img, { x, y, ax: SF[0].ax, ay: SF[0].ay, sortY: 2 }); meshes.push(m); spikes.push({ ...sp, x, y, mesh: m, st: 0 }); }
@@ -402,23 +387,21 @@ export function setupDungeonScene(R, map, PR = null) {
     L2(cx, q.y * T, 120, [0.72, 0.46, 1.0], 1.1, 0.06);
     const P2 = (name, x, y, o) => (PR[name] ? prop(PR[name], x, y, o) : null);
     if (q.loot === 'chest') {
-      P2('chest', cx, top + 12); P2('candelabra', cx - 28, top + 6); P2('candelabra', cx + 28, top + 6); P2('crystals', q.x * T + 14, (q.y + q.h) * T - 8); P2('urn', (q.x + q.w) * T - 12, top + 4); P2('ironChest', (q.x + q.w) * T - 16, (q.y + q.h) * T - 8);
+      P2('chest', cx, top + 12); P2('candelabra', cx - 28, top + 6); P2('candelabra', cx + 28, top + 6); P2('crystals', q.x * T + 14, (q.y + q.h) * T - 8);
       L2(cx, top, 150, [1.0, 0.72, 0.35], 1.35, 0.06);
     } else {
-      P2('lectern', cx, top + 10, { fixed: true }); P2('candles', cx - 22, top + 12); P2('candles', cx + 22, top + 12); P2('bookshelfM', q.x * T + 20, top + 4); P2('scrollBox', (q.x + q.w) * T - 14, top + 6); P2('chestS', (q.x + q.w) * T - 16, (q.y + q.h) * T - 8); P2('bookPile', q.x * T + 14, (q.y + q.h) * T - 10);
+      P2('lectern', cx, top + 10, { fixed: true }); P2('candles', cx - 22, top + 12); P2('candles', cx + 22, top + 12); P2('bookshelfM', q.x * T + 20, top + 4); P2('chestS', (q.x + q.w) * T - 16, (q.y + q.h) * T - 8);
       made.interact = { kind: 'lore', id: q.id, x: cx, y: top + 14, r: 24, label: 'Read the hidden page' }; interact.push(made.interact);
       L2(cx, top - 6, 130, [0.75, 0.5, 1.0], 1.3, 0.1);
     }
-    P2('bonePile', cx + 30, (q.y + q.h) * T - 12); P2('webCrate', q.x * T + 12, top + 6);
     return made;
   };
   let stair = null;
   if (map.stairAt) { const x = map.stairAt[0] * T + 8, y = map.stairAt[1] * T + 8, im = stairSprite(false); const m = R.sprite(im.img, { emi: im.emi, x, y, ax: 15, ay: 11, sortY: 2 }); meshes.push(m); stair = { x, y, mesh: m }; light(x, y - 6, 70, [0.7, 0.4, 1.0], 0.5, 0.1); }
   const water = []; for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.cells[y * map.w + x] === 2) water.push([x, y]);
   for (let k = 0; k < water.length; k += 6) { const [x, y] = water[k]; light(x * T + 8, y * T + 8, 40, [0.3, 0.9, 0.8], 0.25, 0.08); }
-  // ---- corridors. The walls either side are black tops, so the passage itself carries the dressing: bracket
-  // lanterns on the side walls throwing amber pools, copper pipe runs along the foot of the wall, and rubble,
-  // crates and sacks pushed against the edges (all breakable, none ever narrowing the way below three tiles)
+  // ---- corridors are kept clean: bracket lanterns on the side walls throwing amber pools to walk between,
+  // and the odd copper pipe run along the foot of a wall. Nothing stands in the way.
   {
     const inRoom = (x, y) => map.rooms.some((r) => x >= r.x - 1 && x <= r.x + r.w && y >= r.y - 1 && y <= r.y + r.h);
     const corr = (x, y) => isFloor(x, y) && !inRoom(x, y);
@@ -430,11 +413,10 @@ export function setupDungeonScene(R, map, PR = null) {
     for (const [x, y] of map.locks || []) mark(x, y, 2);
     for (const q of map.secrets || []) mark(q.dx, q.dy, 3);
     const ok = (x, y) => corr(x, y) && !bad.has(y * 4096 + x);
-    const lan = wallLantern(1), put = [], lastLan = new Map(), LOOSE = ['rubble', 'crate', 'sack', 'bucket', 'bonePile', 'coalPile', 'webCrate', 'firewood', 'rubble', 'sacks', 'spilledBarrel'];
+    const lan = wallLantern(1), lastLan = new Map();
     const pipeImg = (len) => { const im = new Img(5, len); for (let y = 0; y < len; y++) { const br = y % 16 === 7 || y % 16 === 8, st = (y * 7) % 23 < 3;
       const cols = br ? [[40, 44, 58], [96, 104, 124], [134, 150, 164], [70, 80, 98], [40, 44, 58]] : [[22, 16, 22], st ? [64, 96, 76] : [124, 78, 56], [168, 112, 78], st ? [50, 74, 60] : [92, 56, 42], [22, 16, 22]];
       for (let x = 0; x < 5; x++) im.set(x, y, cols[x]); } for (let x = 0; x < 5; x++) { im.set(x, 0, [22, 16, 22]); im.set(x, len - 1, [22, 16, 22]); } return im; };
-    const loose = (x, y, flip) => { if (put.some(([px, py]) => Math.abs(px - x) < 44 && Math.abs(py - y) < 44)) return; const name = pickOf(LOOSE); if (!PR || !PR[name]) return; prop(PR[name], x, y, { flip }); put.push([x, y]); };
     const runs = new Map();   // side walls: 'W12' -> consecutive rows
     for (let y = 2; y < map.h - 2; y++) for (let x = 2; x < map.w - 2; x++) {
       if (!corr(x, y)) continue;
@@ -444,28 +426,25 @@ export function setupDungeonScene(R, map, PR = null) {
         const key = side + x; (runs.get(key) || runs.set(key, []).get(key)).push(y);
         if (!ok(x, y)) continue;
         const prev = lastLan.get(key) ?? -99, any = [...lastLan.entries()].some(([k, v]) => k !== key && Math.abs(Number(k.slice(1)) - x) < 9 && Math.abs(v - y) < 5);
-        if (y - prev >= 6 && !any && rand() < 0.6) {
+        if (y - prev >= 9 && !any && rand() < 0.6) {
           lastLan.set(key, y); const lx = sx < 0 ? x * T + 9 : (x + 1) * T - 10, ly = y * T + 12;
           // an iron bracket out of the wall, the lantern hanging from it
           const bkt = new Img(11, 2); for (let i = 0; i < 11; i++) { bkt.set(i, 0, [96, 104, 124]); bkt.set(i, 1, [40, 44, 58]); }
           meshes.push(R.sprite(bkt, { x: sx < 0 ? x * T : (x + 1) * T - 11, y: ly - lan.ay - 2, ax: 0, ay: 0, sortY: ly }));
           meshes.push(R.sprite(lan.img, { emi: lan.emi, x: lx, y: ly, ax: lan.ax, ay: lan.ay, sortY: ly }));
-          light(lx - sx * 12, ly + 2, 150, [1.0, 0.62, 0.26], 1.7, 0.06);
-        } else if (rand() < 0.3) loose(sx < 0 ? x * T + 9 : x * T + 7, y * T + 12, sx > 0);
+          light(lx - sx * 12, ly + 2, 140, [1.0, 0.62, 0.26], 1.5, 0.06);
+        }
       }
-      // the south edge of a passage running east-west, and the foot of its north face
-      if (horiz && ok(x, y) && !isFloor(x, y + 1) && isFloor(x, y - 1) && isFloor(x, y - 2) && isFloor(x, y - 3) && rand() < 0.16) loose(x * T + 8, y * T + 13, rand() < 0.5);
-      else if (horiz && ok(x, y) && !isFloor(x, y - 1) && isFloor(x, y + 1) && isFloor(x, y + 2) && isFloor(x, y + 3) && rand() < 0.1) loose(x * T + 8, y * T + 9, rand() < 0.5);
     }
     // pipe runs down the foot of the longer side walls
     for (const [key, ys] of runs) {
       let a = 0;
       for (let i = 1; i <= ys.length; i++) if (i === ys.length || ys[i] !== ys[i - 1] + 1) {
-        const n = i - a; if (n >= 4 && rand() < 0.7) { const x = Number(key.slice(1)), y0 = ys[a], len = n * T - 6, im = pipeImg(len);
+        const n = i - a; if (n >= 5 && rand() < 0.5) { const x = Number(key.slice(1)), y0 = ys[a], len = n * T - 6, im = pipeImg(len);
           meshes.push(R.sprite(im, { x: key[0] === 'W' ? x * T + 1 : (x + 1) * T - 6, y: y0 * T + 3, ax: 0, ay: 0, sortY: y0 * T + 4 })); }
         a = i;
       }
     }
   }
-  return { water, map, anim, lights, meshes, solid, breakables, interact, captives, stair, spikes, arrows, plates, emit, secrets: secretList, openSecret, camX: 0, camY: 0, hud: drawHud };
+  return { water, map, anim, lights, meshes, solid, breakables, interact, captives, stair, spikes, arrows, plates, emit, secrets: secretList, openSecret, stats, ambient: [0.4, 0.45, 0.6], camX: 0, camY: 0, hud: drawHud };
 }
