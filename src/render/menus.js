@@ -17,12 +17,13 @@ export function drawPause(ctx, W, H, g) {
     T(ctx, P.sub === 'settings' ? 'Settings' : 'Controls', W / 2, inn.iy - 2, { a: 'c', f: 'T', c: PAL.text });
     divider(ctx, W / 2 - 60, inn.iy + 18, 120);
     if (P.sub === 'settings') {
-      const S = g.settings, rows = [['Screen shake', 'shake'], ['Damage numbers', 'numbers'], ['Hit-stop', 'hitstop'], ['Screen flashes', 'flash']];
+      const S = g.settings, rows = [['Screen shake', 'shake'], ['Damage numbers', 'numbers'], ['Hit-stop', 'hitstop'], ['Screen flashes', 'flash'], ['Music volume', 'music'], ['Sound volume', 'sound']];
       rows.forEach(([label, key], i) => {
         const by = inn.iy + 28 + i * 22, bx = x + 50, bw = pw - 100;
         const hov = inside(m, bx, by, bw, 18); if (hov) hover = i;
         plate(ctx, bx, by, bw, 18, { hot: hov, fill: hov ? '#2c1d36' : undefined });
         T(ctx, label, bx + 10, by + 6, { c: hov ? PAL.gold : PAL.text });
+        if (key === 'music' || key === 'sound') { const v = Number.isFinite(S[key]) ? S[key] : key === 'music' ? 60 : 80; plate(ctx, bx + bw - 62, by + 3, 54, 12, { rivets: false, fill: '#1a1222' }); for (let q = 0; q < 4; q++) R(ctx, v > q * 25 ? '#bd8af0' : '#3a3340', bx + bw - 58 + q * 12, by + 6, 10, 6); T(ctx, v + '%', bx + bw - 68, by + 6, { a: 'r', c: v ? PAL.violet : PAL.dim, sh: false }); return; }
         const on = S[key] !== false; plate(ctx, bx + bw - 44, by + 3, 36, 12, { rivets: false, fill: on ? '#3e1d68' : '#1a1222' });
         R(ctx, on ? '#bd8af0' : '#4e4c56', on ? bx + bw - 22 : bx + bw - 40, by + 6, 12, 6);
         T(ctx, on ? 'ON' : 'OFF', bx + bw - 52, by + 6, { a: 'r', c: on ? PAL.violet : PAL.dim, sh: false });

@@ -2,6 +2,7 @@
 // own sprite shatters into tumbling pixel chunks, with material-specific debris, dust and a punchy
 // hit-stop. Non-lethal hits make the prop wobble and flash.
 import { RGB } from '../art/palette.js';
+import { audio } from '../audio/audio.js';
 
 // hp = hits to break; mat picks the debris look
 export const BRK = {
@@ -49,6 +50,7 @@ const MAT = {
 };
 
 const rnd = (a, b) => a + Math.random() * (b - a);
+const SND = { wood: 'brk_wood', glass: 'brk_glass', metal: 'brk_metal', stone: 'brk_stone', paper: 'brk_paper', hay: 'brk_plant', plant: 'brk_plant', water: 'brk_water', wax: 'brk_paper' };
 
 // Strike every breakable that `test` accepts. Returns how many were hit.
 export function hitBreakables(g, test, dirX, dirY, dmg = 1) {
@@ -59,7 +61,7 @@ export function hitBreakables(g, test, dirX, dirY, dmg = 1) {
     const M = MAT[b.mat] || MAT.wood, cy = b.y - Math.min(14, b.h * 0.5);
     if (b.hp <= 0) shatterProp(g, b, dirX, dirY);
     else {
-      b.wob = 0.24; g.stop(0.03); g.addTrauma(0.06);
+      b.wob = 0.24; g.stop(0.03); g.addTrauma(0.06); audio.play(SND[b.mat] || 'brk_wood', { x: b.x, y: b.y, vol: 0.5, rate: 1.25 });
       g.P.gibs(b.x, b.y, 6, M.deb, 70); g.P.star(b.x, cy, Math.atan2(dirY, dirX), 6, M.ramp); g.P.smoke(b.x, b.y, 3, M.dust, 26);
     }
   }
@@ -70,6 +72,7 @@ export function hitBreakables(g, test, dirX, dirY, dmg = 1) {
 export function shatterProp(g, b, dirX, dirY) {
   const P = g.P, M = MAT[b.mat] || MAT.wood, big = b.h > 26 || b.r > 9;
   b.broken = true;
+  audio.play(b.loot ? 'chest' : SND[b.mat] || 'brk_wood', b);
   g.remove(b.mesh); if (b.shadow) g.remove(b.shadow);
   if (b.col) { const i = g.S.solid.indexOf(b.col); if (i >= 0) g.S.solid.splice(i, 1); }
   for (const c of b.cols || []) { const i = g.S.solid.indexOf(c); if (i >= 0) g.S.solid.splice(i, 1); }

@@ -4,6 +4,7 @@
 //  P3 (<25%)    enraged: faster cadence, radial bursts and a sweeping teal beam
 import * as SP from '../art/sprites.js';
 import { RGB } from '../art/palette.js';
+import { audio } from '../audio/audio.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -17,7 +18,7 @@ export function bossUpdate(g, e, dt) {
     e.phase = phase;
     if (phase > 1) {
       g.banner = { text: phase === 2 ? 'The Vats Awaken' : 'Unstable Anima', sub: phase === 2 ? 'The Alchemist calls its brood' : 'It injects the last of the Blight', t: 0, col: '#3fe0c8' };
-      g.stop(0.12); g.addTrauma(0.6); P.ring(e.x, e.y, 4, 70, 0.6, RGB.teal, 0); P.flash(e.x, e.y - 30, 14, 0.2, RGB.teal);
+      g.stop(0.12); g.addTrauma(0.6); audio.play('boss_phase'); P.ring(e.x, e.y, 4, 70, 0.6, RGB.teal, 0); P.flash(e.x, e.y - 30, 14, 0.2, RGB.teal);
       g.pulse(e.x, e.y - 30, 260, [0.3, 1, 0.85], 2.5, 3);
       e.cd = 1.2; e.state = 'move'; e.dashing = 0;
     }
@@ -40,7 +41,7 @@ export function bossUpdate(g, e, dt) {
       if (pick === 'summon' && g.enemies.filter((q) => q.kind === 'imp' && !q.dead).length > 4) pick = 'spiral';
       e.state = pick; e.st = { flask: 0.6, dash: 0.75, spiral: 2.2, summon: 1.0, burst: 0.7, beam: 2.6 }[pick]; e.step = 0; e.cast = 0;
       if (pick === 'dash') { e.dashDir = [ux, uy];  }
-      if (pick === 'beam') { e.beamA = Math.atan2(dy, dx) - 1.1 * e.orbit; e.beamTele = 0.8; }
+      if (pick === 'beam') { audio.play('lance', { x: e.x, y: e.y, rate: 0.6 }); e.beamA = Math.atan2(dy, dx) - 1.1 * e.orbit; e.beamTele = 0.8; }
     }
   } else if (e.state === 'flask') {
     speed = 0; e.cast += dt;
@@ -48,12 +49,12 @@ export function bossUpdate(g, e, dt) {
       const lead = 0.6, txp = p.x + p.vx * lead + rnd(-30, 30) * e.step * 0.4, typ = p.y + p.vy * lead + rnd(-20, 20) * e.step * 0.4;
       // clamp the landing spot inside the boss room
       const R0 = e.room, cx = R0 ? Math.max((R0.x + 1) * 16, Math.min((R0.x + R0.w - 1) * 16, txp)) : txp, cy = R0 ? Math.max((R0.y + 1) * 16, Math.min((R0.y + R0.h - 1) * 16, typ)) : typ;
-      g.bossFlask(e, cx, cy); e.step++;
+      g.bossFlask(e, cx, cy); e.step++; audio.play('spit', e);
     }
     if (e.st <= 0) { e.state = 'move'; e.cd = rnd(1.4, 2.2); }
   } else if (e.state === 'dash') {
     if (e.st > 0.0 && !e.dashing) { speed = 0; if (Math.random() < dt * 30) P.add({ t: 'spark', x: e.x + rnd(-10, 10), y: e.y - rnd(10, 40), z: 0, vx: 0, vy: 0, vz: 20, g: 0, life: 0.3, ramp: RGB.teal, drag: 1 }); }
-    if (e.st <= 0 && !e.dashing) { e.dashing = 0.42; g.addTrauma(0.2); }
+    if (e.st <= 0 && !e.dashing) { e.dashing = 0.42; audio.play('scythe', e); g.addTrauma(0.2); }
     if (e.dashing) {
       e.dashing -= dt; speed = -1; e.vx = e.dashDir[0] * 330; e.vy = e.dashDir[1] * 330;
       if (Math.random() < dt * 60) g.spawnAfterimage(e);
@@ -70,7 +71,7 @@ export function bossUpdate(g, e, dt) {
     if (e.st <= 0) { e.state = 'move'; e.cd = rnd(1.0, 1.6); }
   } else if (e.state === 'summon') {
     speed = 0;
-    if (e.step === 0) { e.step = 1; P.ring(e.x, e.y, 4, 50, 0.6, RGB.teal, 0); g.pulse(e.x, e.y - 30, 200, [0.3, 1, 0.85], 2, 4); }
+    if (e.step === 0) { e.step = 1; audio.play('portal', { x: e.x, y: e.y, rate: 1.4 }); P.ring(e.x, e.y, 4, 50, 0.6, RGB.teal, 0); g.pulse(e.x, e.y - 30, 200, [0.3, 1, 0.85], 2, 4); }
     if (e.st <= 0) {
       for (let i = 0; i < 3; i++) { const a = Math.random() * Math.PI * 2; const x = e.x + Math.cos(a) * 60, y = e.y + Math.sin(a) * 40; if (!g.solidAt(x, y)) { g.spawnEnemy(x, y, 'imp'); const m = g.enemies[g.enemies.length - 1]; m.room = e.room; } }
       e.state = 'move'; e.cd = rnd(1.5, 2.2);
@@ -81,7 +82,7 @@ export function bossUpdate(g, e, dt) {
       const n = 18, off = Math.random();
       for (let i = 0; i < n; i++) g.enemyShoot(e, off + i / n * Math.PI * 2, 105, g.orbTeal, 16, [0.3, 1, 0.85]);
       for (let i = 0; i < n; i++) g.enemyShoot(e, off + (i + 0.5) / n * Math.PI * 2, 70, g.orbTeal, 16, [0.3, 1, 0.85]);
-      g.addTrauma(0.3); P.flash(e.x, e.y - 30, 10, 0.12, RGB.teal); e.state = 'move'; e.cd = rnd(1.2, 1.8);
+      g.addTrauma(0.3); P.flash(e.x, e.y - 30, 10, 0.12, RGB.teal); audio.play('acolyte_cast', { x: e.x, y: e.y, rate: 0.7, vol: 1.6 }); e.state = 'move'; e.cd = rnd(1.2, 1.8);
     }
   } else if (e.state === 'beam') {
     speed = 0;
@@ -121,7 +122,7 @@ export function updateFlasks(g, dt) {
     g.R.place(f.m, x, y - z, y);
     if (Math.random() < dt * 30) P.add({ t: 'spark', x, y, z, vx: 0, vy: 0, life: 0.25, ramp: RGB.moss, drag: 1 });
     if (k >= 1) {
-      f.done = true; g.remove(f.m);
+      f.done = true; g.remove(f.m); audio.play('acid', { x, y });
       P.flash(x, y, 7, 0.12, RGB.moss, 4); P.gibs(x, y, 10, [RGB.teal[3], RGB.moss[4], [200, 230, 220]], 80); P.ring(x, y, 3, 20, 0.3, RGB.moss, 0);
       g.pulse(x, y - 6, 100, [0.4, 1, 0.5], 1.2, 5); g.addTrauma(0.12);
       if (Math.hypot(p.x - x, (p.y - y) * 1.3) < (f.small ? 12 : 18)) g.hurtPlayer(f.small ? 10 : 18, 0, 0);

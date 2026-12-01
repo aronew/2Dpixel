@@ -12,6 +12,7 @@ import { drawTitle, titleItems, loadTitleArt } from './render/title.js';
 import { loadCharacter } from './art/sheets.js';
 import { Input } from './game/input.js';
 import { Game } from './game/game.js';
+import { audio } from './audio/audio.js';
 import { RAMPS } from './art/palette.js';
 import { shadowBlob } from './art/sprites.js';
 const SP_shadow = shadowBlob(10, 4);
@@ -100,6 +101,7 @@ async function start() {
   // progress is written as you play, not only at doors and stairs
   setInterval(save, 4000); addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   let settings = {}; try { settings = JSON.parse(localStorage.getItem('vaelora-settings') || '{}'); } catch (e) { settings = {}; }
+  audio.init(settings);
   const saveSettings = (st) => { try { localStorage.setItem('vaelora-settings', JSON.stringify(st)); } catch (e) { /* ignore */ } };
   if (params.has('rich')) { profile.gold = 2000; profile.shards = 80; }
   if (params.has('town')) params.get('town').split(',').forEach((kv) => { const [k, v] = kv.split(':'); profile.town[k] = Number(v); });
@@ -124,7 +126,7 @@ async function start() {
     R.lights = S.lights; atmosphere();
     const later = (fn) => (...a) => { pending = pending || (() => fn(...a)); };
     game = new Game(R, S, chars, input, NW, NH, { mode, floor: floorN, onExit: later(nextFloor), onDeath: later(onDeath), onDescend: later(onDescend), onSave: save, profile, icons, iconCanvases, spawn, forceBoss: params.has('boss'), settings });
-    game.onSettings = saveSettings; game.chars = chars; game.onEnter = later(enterBuilding); game.onLeaveInterior = later(leaveBuilding);
+    game.onSettings = (st) => { saveSettings(st); audio.applySettings(st); }; game.chars = chars; game.onEnter = later(enterBuilding); game.onLeaveInterior = later(leaveBuilding);
     if (mode === 'town' && !interiorId) spawnTownNpcs();
     if (interiorId) spawnKeeper();
     window.__game = game;
@@ -234,9 +236,10 @@ async function start() {
       const items = titleItems(title.hasSave, title.confirm > 0); if (title.confirm > 0) title.confirm -= Math.min(0.1, real);
       if (input.pressed.has('KeyS') || input.pressed.has('ArrowDown')) title.sel = (title.sel + 1) % items.length;
       if (input.pressed.has('KeyW') || input.pressed.has('ArrowUp')) title.sel = (title.sel + items.length - 1) % items.length;
+      if (input.pressed.has('KeyS') || input.pressed.has('ArrowDown') || input.pressed.has('KeyW') || input.pressed.has('ArrowUp') || (title.hover >= 0 && title.hover !== title.lastHover)) audio.play('ui_move'); title.lastHover = title.hover;
       const click = input.mouse.down && !title.wasDown; title.wasDown = input.mouse.down;
       if (input.pressed.has('Enter') || input.pressed.has('Space') || (click && title.hover >= 0)) {
-        const it = items[click ? title.hover : title.sel];
+        const it = items[click ? title.hover : title.sel]; audio.play('ui_select');
         if (it === 'Continue') { title = null; game.banner = { text: 'Vaelora', sub: 'The town remembers you', t: 0, col: '#e0b56c' }; }
         else if (it === 'New Game' && title.hasSave) title.confirm = 4;
         else if (it === 'New Game' || it === 'Erase save?') { Object.assign(profile, fresh()); save(); teardown(); title = null; build([52 * 16, 35 * 16]); game.banner = { text: 'You Wake', sub: 'Half your Anima drained. The Spire hums above Vaelora.', t: 0, col: '#bd8af0' }; }
@@ -250,6 +253,8 @@ async function start() {
     const cx = game.cam.x + game.shake.x, cy = game.cam.y + game.shake.y;
     game.P.draw(cx, cy);
     R.render(cx, cy, game.t);
+    audio.listen(game.cam.x + NW / 2, game.cam.y + NH / 2 + 12); audio.muffle(!!(game.pause || game.paused || game.perkChoice || game.reading));
+    audio.music(title ? 'title' : interiorId ? 'interior' : game.mode === 'town' ? 'town' : game.boss ? 'boss' : game.enemies.some((e) => !e.dead && !e.dormant && !(e.spawnT > 0) && Math.hypot(e.x - game.player.x, e.y - game.player.y) < 300) ? 'combat' : 'dungeon');
     HUD_STATE.hp = game.player.hp / game.player.maxHp; glc.style.filter = (game.pause || game.paused || game.perkChoice) ? 'blur(2px) brightness(0.7) saturate(0.8)' : ''; HUD_STATE.ghost = Math.max(HUD_STATE.hp, (HUD_STATE.ghost ?? 1) - dt * 0.4); HUD_STATE.hpText = `${Math.ceil(game.player.hp)}/${game.player.maxHp}`;
     HUD_STATE.portrait = chars.hero.rot.south.img; HUD_STATE.map = game.map.rooms ? game.map : null; HUD_STATE.px = game.player.x; HUD_STATE.py = game.player.y; HUD_STATE.enemies = game.enemies; HUD_STATE.boss = game.boss && game.boss.spawnT <= 0 ? { name: 'The Alchemist', hp: Math.max(0, game.boss.hp / game.boss.maxHp), ghost: (HUD_STATE.bossGhost = Math.max(game.boss.hp / game.boss.maxHp, (HUD_STATE.bossGhost ?? 1) - dt * 0.25)) } : null; HUD_STATE.potions = profile.potions; HUD_STATE.gold = profile.gold; HUD_STATE.shards = profile.shards; HUD_STATE.iconCanvases = iconCanvases;
     HUD_STATE.en = game.anima / game.maxAnima; HUD_STATE.enText = `${Math.floor(game.anima)} / ${game.maxAnima}`; HUD_STATE.cds = [Math.max(0, game.player.dashCd) / 0.6, game.cds.nova / 6, game.cds.lance / 5, game.cds.orb / 8]; HUD_STATE.level = profile.level; HUD_STATE.xp = profile.xp / (40 * Math.pow(1.35, profile.level - 1));

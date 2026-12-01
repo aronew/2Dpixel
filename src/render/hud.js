@@ -85,7 +85,8 @@ export function drawHud(ctx, W, H, st = {}) {
     // objective tracker under the minimap: what the floor asks of you, ticked off as you go
     const ob = st.objective;
     if (ob) {
-      let y = st.map ? 104 : 40; T(ctx, ob.title, W - 10, y, { a: 'r', f: 'b', c: PAL.gold }); y += 11;
+      let y = st.map ? 104 : 40; const bw = Math.max(...ob.lines.map((l) => TW(l.text)), TW(ob.section || ''), 60) + 26; ctx.fillStyle = 'rgba(8,5,12,0.62)'; ctx.fillRect(W - 6 - bw, y - 3, bw, 16 + ob.lines.length * 10 + (ob.section ? 10 : 0)); R(ctx, '#3a2c44', W - 6 - bw, y - 3, bw, 1);
+      T(ctx, ob.title, W - 10, y, { a: 'r', f: 'b', c: PAL.gold }); y += 11;
       if (ob.section) { T(ctx, ob.section, W - 10, y, { a: 'r', c: '#3fe0c8' }); y += 10; }
       for (const l of ob.lines) { const c = l.done ? '#6f8f6a' : l.hot ? '#f0dcff' : l.optional ? PAL.dim : PAL.text; T(ctx, l.text, W - 20, y, { a: 'r', c }); R(ctx, PAL.ink, W - 17, y, 7, 7); R(ctx, l.done ? '#8fe07f' : l.hot ? '#bd8af0' : '#3a3344', W - 16, y + 1, 5, 5); if (l.done) { R(ctx, PAL.ink, W - 15, y + 3, 1, 2); R(ctx, PAL.ink, W - 14, y + 4, 1, 1); R(ctx, PAL.ink, W - 13, y + 2, 1, 2); } y += 10; }
     }
