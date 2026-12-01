@@ -19,6 +19,15 @@ Emberville references (see CLAUDE.md, "The benchmark"), fix the top issues, then
 
 - [x] 9e. QA pass and fix pass 1 (see `docs/QA_REPORT.md`): stair never spawns in a wall, every room is reachable (fords are laid where water cuts ground off), lockdown gates always seal, no death-skip on the stair, GPU textures freed on every transition, props can't wedge the hero into walls, autosave plus validated save loading, input buffer for dash, melee and skills, focus-loss key release, window resize, guarded frame loop. Regression checks live in `tools/qa/`.
 
+- [x] 9g. Skills and menu from the 1 Dec feedback: Tide Lance is a fat channelled beam, Prism Orb fires fast, anchors, pulls and detonates; title screen has painted key art, a native-pixel wordmark and a list menu.
+
+## In progress (1 Dec feedback round; these come before everything below)
+- [ ] F1. Town rebuilt to the user's references: bigger, terraced, water, dense props, life.
+- [ ] F2. Interiors rebuilt: dense, cosy, rich back walls.
+- [ ] F3. Vat Depths rebuilt as the teal alchemy lab with a story: rescue objectives, memory fragments, pre-placed defenders instead of waves, front-facing props, Vexari Warden replaces the Carapax, bigger floors.
+- [ ] F4. Audio: ElevenLabs SFX for every action, four music loops, Web Audio engine, volume settings.
+- [ ] F5. Blind critic round on town, interior, dungeon and title against the Emberville and user references; fix until we win or tie.
+
 ## Next
 - [ ] 9f. QA leftovers: enemy pathfinding and line of sight (m13), gamepad menus (m16), a real stair object instead of bare rings, floors beyond 3 and a difficulty curve across runs
 - [ ] 10. Biomes 2–3: Blighted Mire, Deep-Glow Caverns (tilesets, props, enemy variants, a tethered Vexari or Orun boss)
