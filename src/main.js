@@ -169,7 +169,7 @@ async function start() {
     }
     teardown(); floorN++; save(); build();
   }
-  function onDeath(retreat) { profile.runs++; if (!retreat && expStart) { const lost = Math.max(0, profile.shards - expStart.shards); profile.shards -= lost; lostShards = lost; } toTown(retreat ? { text: 'Home to Vaelora', sub: 'You slip out of the Spire with your spoils', t: 0, col: '#e0b56c' } : { text: 'The Spire Releases You', sub: 'You wake by the well. Vaelora remembers.', t: 0, col: '#c2664a' }); }
+  function onDeath(retreat) { if (!retreat) window.__deaths = [...(window.__deaths || []), { floor: game.floor, outing: game.outing, t: Math.round(game.t), kills: game.kills }]; profile.runs++; if (!retreat && expStart) { const lost = Math.max(0, profile.shards - expStart.shards); profile.shards -= lost; lostShards = lost; } toTown(retreat ? { text: 'Home to Vaelora', sub: 'You slip out of the Spire with your spoils', t: 0, col: '#e0b56c' } : { text: 'The Spire Releases You', sub: 'You wake by the well. Vaelora remembers.', t: 0, col: '#c2664a' }); }
   function onDescend() { expStart = { shards: profile.shards }; profile.contract = null; teardown(); mode = 'dungeon'; floorN = 1; profile.potions = Math.max(profile.potions, game.stats.potionCap || 3); save(); build(); game.banner = { text: 'The Vat Depths', sub: 'Spire Floor 1', t: 0, col: '#3fe0c8' }; }
   function enterBuilding(id) { teardown(); interiorId = id; save(); build(); game.player.face = -Math.PI / 2; }
   function leaveBuilding() { const b = BUILDINGS.find((q) => q.id === interiorId); interiorId = null; teardown(); build([b.cx * 16, (b.by + 2) * 16]); }
@@ -199,7 +199,7 @@ async function start() {
   if (params.has('sim')) { input.mouse.x = 470; input.mouse.y = 215; input.mouse.down = true; }
   // auto-pilot for screenshots/critic captures: path to the nearest uncleared room (BFS on tiles),
   // aim at the nearest enemy, strafe while fighting, dash now and then.
-  let path = [], pathT = 0, apCap = null, apKills = 0, fightT = 0, giveUp = 0, stuckT = 0, stuckAt = [0, 0];
+  let path = [], pathT = 0, apCap = null, apUse = null, apStone = null, apKills = 0, fightT = 0, giveUp = 0, stuckT = 0, stuckAt = [0, 0];
   const bfs = (sx, sy, goal) => {
     const map = game.map, W = map.w, prev = new Int32Array(W * map.h).fill(-1), q = [sy * W + sx]; prev[q[0]] = q[0];
     while (q.length) { const c = q.shift(); const x = c % W, y = (c / W) | 0; if (goal(x, y)) { const out = []; let k = c; while (k !== prev[k]) { out.push([k % W, (k / W) | 0]); k = prev[k]; } return out.reverse(); }
@@ -215,7 +215,13 @@ async function start() {
     if (game.kills !== apKills || !best) { apKills = game.kills; fightT = 0; }
     if (best && bd < 260 && (!best.dormant || bd < 150) && giveUp <= 0) { fightT += dt; if (fightT > 14) { giveUp = 6; fightT = 0; } } else giveUp -= dt;
     if (game.reading) { if (game.reading.t > 0.6) input.pressed.add('KeyE'); input.mouse.down = false; return; }
-    if (best && bd < 260 && (!best.dormant || bd < 150) && giveUp <= 0) {
+    const reel = game.enemies.filter((e) => !e.dead && e.stagT > 0.25).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    if (reel && Math.hypot(reel.x - p.x, reel.y - p.y) < 150 && p.hp < p.maxHp * 0.95) {
+      // a reeling enemy is a heal: run at it and dash through
+      const dx = reel.x - p.x, dy = reel.y - p.y, d = Math.hypot(dx, dy) || 1; mx = dx / d; my = dy / d;
+      input.mouse.x = reel.x - game.cam.x; input.mouse.y = reel.y - 12 - game.cam.y; input.mouse.down = true;
+      if (d < 85 && p.dashCd <= 0) input.pressed.add('Space');
+    } else if (best && bd < 260 && (!best.dormant || bd < 150) && giveUp <= 0) {
       input.mouse.x = best.x - game.cam.x; input.mouse.y = best.y - 12 - game.cam.y; input.mouse.down = true;
       const a = game.t * 0.9; mx = Math.cos(a) * 0.7 - (best.x - p.x) / bd * (bd < 60 ? 1 : 0); my = Math.sin(a) * 0.7 - (best.y - p.y) / bd * (bd < 60 ? 1 : 0);
       if (Math.floor(game.t * 0.7) !== Math.floor((game.t - dt) * 0.7)) input.pressed.add('Space');
@@ -230,8 +236,12 @@ async function start() {
         const near = (px, py, rad = 1) => { const gx = Math.floor(px / 16), gy = Math.floor(py / 16); return bfs(tx, ty, (x, y) => Math.abs(x - gx) <= rad && Math.abs(y - gy) <= rad); };
         const inRoom = (r) => bfs(tx, ty, (x, y) => x > r.x + 2 && x < r.x + r.w - 3 && y > r.y + 2 && y < r.y + r.h - 3);
         const rooms = game.map.rooms, caps = (S.captives || []).filter((c) => !c.freed), st = game.obj ? game.stage : -1;
-        apCap = null; path = [];
+        apCap = null; apUse = null; apStone = null; path = [];
+        const things = S.interact || [];
         if (game.portal) path = near(game.portal.x, game.portal.y, 0);
+        else if (game.outing === 'district') { const want = params.get('door') || ['vat', 'cache', 'shrine'][seed0 % 3]; const d = things.find((i) => i.kind === 'descent' && i.type === want) || things.find((i) => i.kind === 'descent'); if (d) { apUse = d; path = near(d.x, d.y + 8, 1); } }
+        else if (game.outing === 'shrine' && game.puz && !game.puz.solved) { apStone = game.puz.stones.find((q) => q.n === game.puz.next); if (apStone) path = near(apStone.x, apStone.y + 16, 1); }
+        else if (game.outing === 'shrine' && !game.escape) { const m = things.find((i) => i.kind === 'memory' && !i.used); if (m) { apUse = m; path = near(m.x, m.y + 8, 1); } }
         else if (!game.obj) { const target = rooms.find((r) => !r.cleared); if (target) path = inRoom(target); }
         else if (st === 0 || st === 1) { const mine = caps.filter((c) => c.req !== false).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y)); for (const c of mine) { path = near(c.x, c.y + 20, 1); if (path.length || Math.hypot(c.x - p.x, c.y + 20 - p.y) < 30) { apCap = c; break; } } }
         else if (st === 2 && game.keyObj) path = near(game.keyObj.x, game.keyObj.y, 0);
@@ -242,6 +252,9 @@ async function start() {
       }
       // at a cage: swing at it until the captive is out
       if (apCap && !apCap.freed && Math.hypot(apCap.x - p.x, apCap.y + 20 - p.y) < 34) { input.mouse.x = apCap.x - game.cam.x; input.mouse.y = apCap.y - 16 - game.cam.y; if (Math.floor(game.t * 4) !== Math.floor((game.t - dt) * 4)) input.pressed.add('KeyV'); }
+      // at a door or the shard: use it. At a resonance stone: strike it
+      if (apUse && Math.hypot(apUse.x - p.x, apUse.y - p.y) < (apUse.r || 24) - 4 && Math.floor(game.t * 3) !== Math.floor((game.t - dt) * 3)) input.pressed.add('KeyE');
+      if (apStone && Math.hypot(apStone.x - p.x, apStone.y + 16 - p.y) < 30) { input.mouse.x = apStone.x - game.cam.x; input.mouse.y = apStone.y - 14 - game.cam.y; if (Math.floor(game.t * 3) !== Math.floor((game.t - dt) * 3)) input.pressed.add('KeyV'); }
       // wedged on a prop: break it, sidestep, dash
       stuckT += dt; if (stuckT > 1.2) { const moved = Math.hypot(p.x - stuckAt[0], p.y - stuckAt[1]); stuckAt = [p.x, p.y]; stuckT = 0; if (moved < 6 && path.length) { input.pressed.add('KeyV'); input.pressed.add('Space'); pathT = 0; } }
       const nxt = path.find(([x, y]) => Math.hypot((x + 0.5) * 16 - p.x, (y + 0.5) * 16 - p.y) > 10);

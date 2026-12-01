@@ -149,7 +149,7 @@ export class Game {
   hurtPlayerDot(dmg) {
     const p = this.player; if (p.dead || p.dashT > 0 || this.onStair) return;
     dmg = Math.round(dmg * this.dangerK * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; if (this.settings.flash !== false) this.flashRed = Math.max(this.flashRed, 0.15);
-    this.num(p.x, p.y - 30, dmg, false, '#9fe07f');
+    this.num(p.x, p.y - 30, dmg, false, '#9fe07f'); this.tookDmg = (this.tookDmg || 0) + dmg;
     if (p.hp <= 0) { p.hp = 0; p.dead = 2.2; audio.play('player_death'); this.P.ring(p.x, p.y, 3, 40, 0.6, RGB.violet); this.addTrauma(0.8); }
   }
   // ---- skills
@@ -462,7 +462,7 @@ export class Game {
   // Anima Siphon: tearing through a staggered enemy rips its stolen Anima free. This is the hero's main heal.
   siphon(e) {
     const p = this.player, P = this.P, dx = p.dashDir ? p.dashDir[0] : 1, dy = p.dashDir ? p.dashDir[1] : 0;
-    e.stagT = 0; e.stagCd = e.D.boss ? 6 : 3;
+    e.stagT = 0; e.stagCd = e.D.boss ? 6 : 3; this.siphons = (this.siphons || 0) + 1;
     const heal = Math.round(p.maxHp * (e.D.boss || e.D.big ? 0.25 : 0.18) * (1 + (this.stats.siphon || 0)));
     if (this.stats.siphonNova) { for (const o of this.enemies) { const d = Math.hypot(o.x - e.x, o.y - e.y); if (o !== e && !o.dead && d < 60) this.hurtEnemy(o, Math.round(20 * (1 + this.stats.dmg)), (o.x - e.x) / (d || 1), (o.y - e.y) / (d || 1), false); } P.shock(e.x, e.y, 4, 60, 0.3, RGB.ember, 4, 3); } p.hp = Math.min(p.maxHp, p.hp + heal); this.anima = Math.min(this.maxAnima, this.anima + 14);
     this.num(p.x, p.y - 34, '+' + heal, false, '#7fe07f');
@@ -548,7 +548,7 @@ export class Game {
     const p = this.player; if (p.iframes > 0 || p.dashT > 0 || p.dead || this.onStair) return;
     dmg = Math.round(dmg * this.dangerK * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; p.iframes = 0.5; audio.play('hurt'); audio.play('hero_hurt'); this.flashRed = this.settings.flash === false ? 0 : 0.35; this.stop(0.06); this.addTrauma(0.5);
     p.vx += dx * 160; p.vy += dy * 160;
-    this.num(p.x, p.y - 30, dmg, false, '#ff5a4a');
+    this.num(p.x, p.y - 30, dmg, false, '#ff5a4a'); this.tookDmg = (this.tookDmg || 0) + dmg;
     this.P.sparks(p.x, p.y, Math.atan2(dy, dx), 10, RGB.rust, 120, 1.2);
     this.P.gibs(p.x, p.y, 6, [RGB.rust[2], RGB.rust[3]], 70);
     if (p.hp <= 0 && this.stats.secondWind && !this.usedWind) { this.usedWind = true; p.hp = 1; p.iframes = 2; this.banner = { text: 'Second Wind', sub: 'Not yet.', t: 0, col: '#f3d7a4' }; this.P.shock(p.x, p.y, 4, 70, 0.4, RGB.ember, 4, 4); for (const e of this.enemies) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < 90) { e.vx += (e.x - p.x) / (d || 1) * 300; e.vy += (e.y - p.y) / (d || 1) * 300; } } }
