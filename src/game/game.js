@@ -38,6 +38,10 @@ const GOALS = [
   { text: 'Defeat {keeper}', why: 'It holds the stair down.', head: 'Defeat the Warden', say: 'The bars fall. {keeperSub}' },
   { text: 'Take the stair down', why: 'Deeper into the Spire.', head: 'The Stair Opens', say: 'Nothing stands between you and the way down.' },
 ];
+// How tough the Spire's creatures are: base hit points (ENEMIES[kind].hp) times this. Raise ENEMY_TOUGHNESS to
+// make every fight longer; the second term is the climb per floor.
+export const ENEMY_TOUGHNESS = 3.4;
+export const enemyHpScale = (floor = 1) => ENEMY_TOUGHNESS * (1 + 0.28 * (floor - 1));
 const SECTION_SUB = { waking: 'Where they drained you', pens: 'Cages for those awaiting the vats', labs: "The Alchemist's benches. Its key is kept here.", chapel: 'The Choir sings the Shepherds\' lie', pump: 'Flooded works. Mind the floor.', gate: 'Beyond it, the stair' };
 const NOTES = [
   ['Batch nine. The Rootlings yield little Anima, but they do not sour.', 'The Lirien yield more, and scream less each day. Curious.', 'The rot in us slows. It does not stop. Build more vats.'],
@@ -62,9 +66,9 @@ export const ENEMIES = {
   carapax: { hp: 280, r: 11, speed: 24, range: 18, fps: 5, glow: [1.0, 0.5, 0.15], rim: [1.0, 0.7, 0.4], gib: [RGB.metal[2], RGB.metal[3], RGB.rust[3], RGB.ember[3]], splat: [[34, 26, 24], [70, 44, 30]], xp: 40, big: true },
   warden: { hp: 240, r: 9, speed: 50, range: 20, fps: 9, glow: [0.3, 1.0, 0.85], rim: [0.6, 1.0, 0.9], gib: [RGB.bone[4], RGB.bone[3], RGB.teal[2], RGB.metal[2], RGB.cloth[1]], splat: [[20, 54, 50], [36, 110, 96]], xp: 45, big: true },
   alchemist: ALCHEMIST,
-  biter: { hp: 14, r: 4, speed: 92, range: 8, fps: 10, glow: [1.0, 0.75, 0.3], rim: [1.0, 0.8, 0.6], gib: [RGB.rust[3], RGB.rust[4], RGB.bone[4], RGB.violet[2]], splat: [[60, 20, 40], [110, 40, 50]], xp: 3, hop: 1 },
-  spitter: { hp: 22, r: 5, speed: 40, range: 120, fps: 8, glow: [0.5, 1.0, 0.3], rim: [0.8, 1.0, 0.6], gib: [RGB.moss[4], RGB.moss[5], RGB.violet[2], [160, 255, 90]], splat: [[40, 80, 30], [90, 170, 50]], xp: 5, hop: 1 },
-  imp: { hp: 16, r: 4, speed: 82, range: 8, fps: 12, glow: [1.0, 0.7, 0.2], rim: [1.0, 0.85, 0.5], gib: [RGB.violet[1], RGB.violet[2], RGB.fungus[4], RGB.fungus[3]], splat: [[40, 22, 56], [120, 70, 20]], xp: 4 },
+  biter: { hp: 13, r: 4, speed: 92, range: 8, fps: 10, glow: [1.0, 0.75, 0.3], rim: [1.0, 0.8, 0.6], gib: [RGB.rust[3], RGB.rust[4], RGB.bone[4], RGB.violet[2]], splat: [[60, 20, 40], [110, 40, 50]], xp: 3, hop: 1 },
+  spitter: { hp: 26, r: 5, speed: 40, range: 120, fps: 8, glow: [0.5, 1.0, 0.3], rim: [0.8, 1.0, 0.6], gib: [RGB.moss[4], RGB.moss[5], RGB.violet[2], [160, 255, 90]], splat: [[40, 80, 30], [90, 170, 50]], xp: 5, hop: 1 },
+  imp: { hp: 18, r: 4, speed: 82, range: 8, fps: 12, glow: [1.0, 0.7, 0.2], rim: [1.0, 0.85, 0.5], gib: [RGB.violet[1], RGB.violet[2], RGB.fungus[4], RGB.fungus[3]], splat: [[40, 22, 56], [120, 70, 20]], xp: 4 },
 };
 
 export class Game {
@@ -336,7 +340,7 @@ export class Game {
   // ------------------------------------------------------------------ helpers
   spawnEnemy(x, y, kind = 'acolyte', quiet = false) {
     const D = ENEMIES[kind]; const ch = this.chars[kind];
-    const HK = this.mode === 'dungeon' && !D.boss ? 3.4 * (1 + 0.28 * ((this.floor || 1) - 1)) : 1, hp0 = Math.round(D.hp * HK);
+    const HK = this.mode === 'dungeon' && !D.boss ? enemyHpScale(this.floor) : 1, hp0 = Math.round(D.hp * HK);
     const e = { kind, D, ch, x, y, hp: hp0, maxHp: hp0, r: D.r, flash: 0, animT: Math.random() * 3, face: Math.PI / 2, vx: 0, vy: 0, think: Math.random(), strafe: 0, state: 'move', st: 0, cd: rnd(1, 2.5), spawnT: quiet ? 0 : 0.45 };
     const shImg = kind === 'alchemist' ? (this.shadowB || (this.shadowB = SP.shadowBlob(38, 11))) : D.big ? (kind === 'warden' ? (this.shadowW || (this.shadowW = SP.shadowBlob(22, 7))) : (this.shadowXL || (this.shadowXL = SP.shadowBlob(30, 9)))) : kind === 'penitent' ? this.shadowL : this.shadow;
     e.shadow = this.R.sprite(shImg, { kind: 2, x, y, ax: shImg.w >> 1, ay: Math.round(shImg.h * 0.6) });

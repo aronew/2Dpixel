@@ -4,6 +4,54 @@
 import { FLOOR, WALL, PIT } from '../art/terrain.js';
 import { mulberry32 } from '../art/rng.js';
 
+// ---- hazard set pieces. Layout-independent: give it any map ({ w, h, cells } with FLOOR = 0, WALL = 1, plus the
+// arrays spikes / arrows / plates / sets, created here if missing) and a tile to build around. Returns the
+// set's record (also pushed to map.sets) or null when the piece does not fit there; nothing is left half-laid.
+//   placeHazardSet(map, 'ring', tx, ty, { name, ph })       spikes in a ring two tiles out, rising together
+//   placeHazardSet(map, 'plates', tx, ty)                    three pressure plates on the row south of (tx, ty),
+//                                                            wired to launchers in the walls east and west of it
+//   placeHazardSet(map, 'gauntlet', tx, ty)                  (tx, ty) boxed in by four arrow lanes loosing in turn
+//   placeHazardSet(map, 'spikeRun', tx, ty, { horiz, wid, len })  a rippling run of spikes `len` rows long across
+//                                                            a corridor `wid` wide whose centre line passes (tx, ty)
+// opts.blocked(x, y) vetoes single tiles (doorways, locks, anything that must stay clear).
+export function placeHazardSet(map, kind, tx, ty, o = {}) {
+  const W = map.w, spikes = map.spikes || (map.spikes = []), arrows = map.arrows || (map.arrows = []), plates = map.plates || (map.plates = []), sets = map.sets || (map.sets = []);
+  const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= map.h ? WALL : map.cells[y * W + x]);
+  const blocked = o.blocked || (() => false), ok = (x, y) => get(x, y) === FLOOR && (!map.reach || map.reach[y * W + x]) && !blocked(x, y);
+  const name = o.name || kind, n0 = [spikes.length, arrows.length, plates.length];
+  const undo = () => { spikes.length = n0[0]; arrows.length = n0[1]; plates.length = n0[2]; return null; };
+  const spike = (x, y, ph) => { if (ok(x, y) && !spikes.some((q) => q.tx === x && q.ty === y)) spikes.push({ tx: x, ty: y, ph, set: name }); };
+  // a launcher at the end of a lane: walk from (x, y) against the firing direction to the wall it is let into
+  const launcher = (x, y, dir, past, ph, plate) => {
+    const [bx, by] = dir === 'S' ? [0, -1] : dir === 'E' ? [-1, 0] : [1, 0];
+    let lx = x, ly = y, n = 0; while (n < 16 && ok(lx + bx, ly + by)) { lx += bx; ly += by; n++; }
+    if (!ok(x, y) || get(lx + bx, ly + by) !== WALL || n < 2 || (dir === 'S' && get(lx, ly - 2) !== WALL)) return false;
+    arrows.push({ dir, tx: lx, ty: ly, len: n + past, ph, plate, set: name }); return true;
+  };
+  const firstOf = (tries) => tries.some((t) => launcher(...t));
+  const done = (extra) => { const rec = { kind: name, tx, ty, ...extra }; sets.push(rec); return rec; };
+  if (kind === 'ring') {
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.max(Math.abs(i), Math.abs(j)) === 2) spike(tx + i, ty + j, o.ph || 0);
+    return spikes.length - n0[0] >= 12 ? done({}) : undo();
+  }
+  if (kind === 'plates') {
+    const id = plates.length;
+    for (const row of [ty + 1, ty + 2]) { launcher(tx - 2, row, 'E', 3, 0, id); launcher(tx + 2, row, 'W', 3, 0, id); if (arrows.length > n0[1]) { plates.push({ id, cells: [[tx - 1, row], [tx, row], [tx + 1, row]], set: name }); return done({ lanes: arrows.length - n0[1] }); } }
+    return undo();
+  }
+  if (kind === 'gauntlet') {
+    firstOf([[tx - 2, ty, 'S', 3, 0, -1], [tx - 3, ty, 'S', 3, 0, -1]]); firstOf([[tx + 3, ty - 2, 'W', 4, 0.25, -1], [tx + 3, ty - 3, 'W', 4, 0.25, -1]]);
+    firstOf([[tx + 2, ty, 'S', 3, 0.5, -1], [tx + 3, ty, 'S', 3, 0.5, -1]]); firstOf([[tx - 3, ty + 2, 'E', 4, 0.75, -1], [tx - 3, ty + 3, 'E', 4, 0.75, -1]]);
+    return arrows.length - n0[1] >= 3 ? done({ lanes: arrows.length - n0[1] }) : undo();
+  }
+  if (kind === 'spikeRun') {
+    const wid = o.wid || 4, len = o.len || 5, horiz = !!o.horiz;
+    for (let i = 0; i < len; i++) for (let j = 0; j < wid; j++) { const a = i - (len >> 1), b = j - (wid >> 1); spike(horiz ? tx + a : tx + b, horiz ? ty + b : ty + a, i * 0.16); }
+    return spikes.length > n0[0] ? done({ horiz, ...(o.info || {}) }) : undo();
+  }
+  return null;
+}
+
 export function generateFloor(seed = 1, opts = {}) {
   const R = mulberry32(seed);
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
@@ -303,36 +351,14 @@ export function generateFloor(seed = 1, opts = {}) {
   //   gauntlet  the other treasure chest, boxed in by four arrow lanes loosing in turn
   //   shortcut  a loop corridor (there is always a longer way round) with a rippling run of spikes
   const inRoom = (x, y) => rooms.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
-  const spikes = [], arrows = [], plates = [], sets = [], spikeSet = new Set();
-  const addSpike = (x, y, ph, set) => { const k = y * W + x; if (spikeSet.has(k) || !ok(x, y) || lockSet.has(k)) return; spikeSet.add(k); spikes.push({ tx: x, ty: y, ph, set }); };
   const nearAnyDoor = (x, y, d) => rooms.some((r) => r.doors.some(([dx, dy]) => Math.abs(dx - x) < d && Math.abs(dy - y) < d));
-  if (key && key.ring) {
-    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.max(Math.abs(i), Math.abs(j)) === 2) addSpike(key.tx + i, key.ty + j, 0, 'keyring');
-    sets.push({ kind: 'keyring', tx: key.tx, ty: key.ty, room: key.room.id });
-  }
-  // a launcher at the end of a lane: walk from (x, y) against the firing direction to the wall it is let into
-  const launcher = (x, y, dir, reach2, ph, plate, set) => {
-    const [bx, by] = dir === 'S' ? [0, -1] : dir === 'E' ? [-1, 0] : [1, 0];
-    let lx = x, ly = y, n = 0; while (n < 16 && ok(lx + bx, ly + by) && !nearSecret(lx + bx, ly + by)) { lx += bx; ly += by; n++; }
-    if (get(lx + bx, ly + by) !== WALL || n < 2 || nearAnyDoor(lx, ly, 2) || nearSecret(lx, ly) || (dir === 'S' && get(lx, ly - 2) !== WALL)) return false;
-    arrows.push({ dir, tx: lx, ty: ly, len: n + reach2, ph, plate, set }); return true;
-  };
+  const hz = { w: W, h: H, cells, reach, spikes: [], arrows: [], plates: [], sets: [] }, { spikes, arrows, plates, sets } = hz;
+  const veto = (x, y) => lockSet.has(y * W + x) || nearAnyDoor(x, y, 2) || nearSecret(x, y);
+  if (key && key.ring) { const rec = placeHazardSet(hz, 'ring', key.tx, key.ty, { name: 'keyring', blocked: veto }); if (rec) rec.room = key.room.id; }
   // each treasure room's chest stands on the open tile nearest the middle with clear floor all round it
   const chestRooms = rooms.filter((r) => r.role === 'treasure');
   for (const r of chestRooms) { let best = null; for (let y = r.y + 3; y < r.y + r.h - 3; y++) for (let x = r.x + 3; x < r.x + r.w - 3; x++) { let clear = true; for (let j = -2; j <= 2 && clear; j++) for (let i = -2; i <= 2; i++) if (!ok(x + i, y + j)) { clear = false; break; } if (!clear) continue; const d = Math.hypot(x - r.cx, y - r.cy); if (!best || d < best[2]) best = [x, y, d]; } r.chest = best ? [best[0], best[1]] : null; }
-  const ringOf = (cx, cy, set, r) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.max(Math.abs(i), Math.abs(j)) === 2) addSpike(cx + i, cy + j, 0.8, set); sets.push({ kind: set, tx: cx, ty: cy, room: r.id }); };
-  const firstOf = (tries) => tries.some((t) => launcher(...t));
-  { const r = chestRooms[0];
-    if (r && r.chest) { const [cx, cy] = r.chest, id = plates.length, n0 = arrows.length; let row = cy + 1;
-      for (const rw of [cy + 1, cy + 2]) { row = rw; launcher(cx - 2, rw, 'E', 3, 0, id, 'plates'); launcher(cx + 2, rw, 'W', 3, 0, id, 'plates'); if (arrows.length > n0) break; }
-      if (arrows.length > n0) { plates.push({ id, cells: [[cx - 1, row], [cx, row], [cx + 1, row]], set: 'plates' }); sets.push({ kind: 'plates', tx: cx, ty: cy, room: r.id, lanes: arrows.length - n0 }); }
-      else ringOf(cx, cy, 'chestring', r); } }
-  { const r = chestRooms[1];
-    if (r && r.chest) { const [cx, cy] = r.chest, n0 = arrows.length;
-      firstOf([[cx - 2, cy, 'S', 3, 0, -1, 'gauntlet'], [cx - 3, cy, 'S', 3, 0, -1, 'gauntlet']]); firstOf([[cx + 3, cy - 2, 'W', 4, 0.25, -1, 'gauntlet'], [cx + 3, cy - 3, 'W', 4, 0.25, -1, 'gauntlet']]);
-      firstOf([[cx + 2, cy, 'S', 3, 0.5, -1, 'gauntlet'], [cx + 3, cy, 'S', 3, 0.5, -1, 'gauntlet']]); firstOf([[cx - 3, cy + 2, 'E', 4, 0.75, -1, 'gauntlet'], [cx - 3, cy + 3, 'E', 4, 0.75, -1, 'gauntlet']]);
-      if (arrows.length - n0 >= 3) sets.push({ kind: 'gauntlet', tx: cx, ty: cy, room: r.id, lanes: arrows.length - n0 });
-      else { arrows.length = n0; ringOf(cx, cy, 'chestring', r); } } }
+  chestRooms.forEach((r, i) => { if (!r.chest || i > 1) return; const rec = placeHazardSet(hz, i ? 'gauntlet' : 'plates', r.chest[0], r.chest[1], { blocked: veto }) || placeHazardSet(hz, 'ring', r.chest[0], r.chest[1], { name: 'chestring', ph: 0.8, blocked: veto }); if (rec) rec.room = r.id; });
   // the shortcut: of the loop corridors, the clean straight stretch whose way round is longest
   { let best = null;
     const cross = (run, [x, y]) => { const out = []; for (let j = -1; j <= run.wid; j++) out.push(run.horiz ? [x, y - (run.wid >> 1) + j] : [x - (run.wid >> 1) + j, y]); return out; };
@@ -351,7 +377,8 @@ export function generateFloor(seed = 1, opts = {}) {
           a = -1; }
       }
     }
-    if (best) { best.rows.forEach((pt, i) => { for (const [x, y] of cross(best.run, pt).slice(1, -1)) addSpike(x, y, i * 0.16, 'shortcut'); }); const mid = best.rows[2]; sets.push({ kind: 'shortcut', tx: mid[0], ty: mid[1], round: best.round, horiz: best.run.horiz }); } }
+    if (best) { const mid = best.rows[2], wid = best.run.wid, hzn = best.run.horiz;
+      placeHazardSet(hz, 'spikeRun', mid[0], mid[1], { name: 'shortcut', horiz: hzn, wid, len: 5, blocked: veto, info: { round: best.round } }); } }
   // idle keepers of the vat hall: two of the Choir at the far end from the hero's vat, in plain view
   const keepers = [];
   { const side = spawnAt[0] <= start.cx ? 1 : -1; let best = null;
