@@ -57,7 +57,7 @@ export function drawPause(ctx, W, H, g) {
 // ---------------------------------------------------------------- TOOLTIP
 export function tooltip(ctx, W, H, it, mx, my, cmp) {
   const Rr = RARITY[it.rarity], ls = itemLines(it);
-  const head = `${Rr.name} ${it.slot}  ilvl ${it.level}`;
+  const head = `${Rr.name} ${it.slot}  ilvl ${it.level}`; if (it.slot === 'weapon') ls.unshift({ text: ({ scatter: 'Scatter Prism: six short-range shards', lancer: 'Bone Lancer: slow heavy piercing bolts', arc: 'Arc Caster: bolts jump to two more', repeater: 'Repeater: fast steady bolts' })[it.base.gun || 'repeater'], col: '#f3d7a4' });
   const tw = Math.max(TW(it.name, 'b'), TW(head), ...ls.map((l) => TW(l.text)), 90) + 18;
   const th = 32 + ls.length * 10 + (cmp ? 12 : 0);
   const x = Math.min(W - tw - 4, mx + 12), y = Math.min(H - th - 4, my + 8);
@@ -134,7 +134,8 @@ export function drawPerks(ctx, W, H, g) {
     for (let r = 24; r > 0; r -= 2) { ctx.fillStyle = `rgba(189,138,240,${(hov ? 0.06 : 0.035) * (24 - r) / 4})`; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); }
     plate(ctx, cx - 21, cy - 21, 42, 42, { hot: hov, fill: hov ? '#3a2448' : '#24162c' });
     const ic = g.iconCanvases[o.icon]; if (ic) ctx.drawImage(ic, Math.round(cx - ic.width / 2), Math.round(cy - ic.height / 2));
-    T(ctx, o.name, cx, y + 104, { a: 'c', f: 'b', c: hov ? PAL.gold : PAL.violet });
+    T(ctx, o.name, cx, y + 104, { a: 'c', f: 'b', c: o.cursed ? PAL.red : hov ? PAL.gold : PAL.violet });
+    if (o.tag) T(ctx, o.tag, cx, y + 92, { a: 'c', c: o.cursed ? PAL.red : PAL.dim, sh: false });
     divider(ctx, cx - 40, y + 116, 80);
     wrap(o.desc, CW - 44).forEach((l, li) => T(ctx, l, cx, y + 124 + li * 10, { a: 'c', c: PAL.text, sh: false }));
     const owned = g.profile.perks.filter((p) => p === o.id).length;

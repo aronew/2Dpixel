@@ -57,6 +57,13 @@ const HIDDEN_PAGES = [
   ['The Rootlings sing to the ones in the glass so they will not be afraid.', 'I have hidden what Anima I could steal back in this room.', 'Take it. Climb. Do not let the Choir sing you to sleep.'],
 ];
 const BUBBLE = [[30, 120, 116], [70, 190, 176], [150, 240, 226], [226, 255, 250]], DUST = [[50, 52, 62], [96, 98, 112], [150, 152, 166], [196, 198, 208]];
+// The hero's guns. Each plays differently; the weapon's base decides which one you are holding.
+export const GUNS = {
+  repeater: { name: 'Repeater', cd: 0.13, shots: 1, fan: 0.16, jit: 0.035, speed: 360, life: 0.85, dmg: 1, pierce: 0, arc: 0, pitch: 1, vol: 1, tip: 'Fast, steady bolts' },
+  scatter: { name: 'Scatter Prism', cd: 0.5, shots: 6, fan: 0.11, jit: 0.05, speed: 330, life: 0.3, dmg: 1.0, pierce: 0, arc: 0, pitch: 0.82, vol: 1.3, tip: 'Six short-range shards: stand close' },
+  lancer: { name: 'Bone Lancer', cd: 0.55, shots: 1, fan: 0.16, jit: 0.01, speed: 520, life: 1.0, dmg: 3.6, pierce: 2, arc: 0, pitch: 0.68, vol: 1.4, tip: 'Slow, heavy bolts that pierce a line' },
+  arc: { name: 'Arc Caster', cd: 0.2, shots: 1, fan: 0.16, jit: 0.03, speed: 380, life: 0.8, dmg: 0.95, pierce: 0, arc: 2, pitch: 1.25, vol: 0.9, tip: 'Bolts jump to two more enemies' },
+};
 const SPLATS = new Map();
 const splatImg = (pal, w, h) => { const v = (Math.random() * 6) | 0, k = pal.join() + ':' + v + ':' + w + ':' + h; let s = SPLATS.get(k); if (!s) SPLATS.set(k, s = SP.splat(pal, v * 131 + 7, w, h)); return s; };
 
@@ -252,7 +259,7 @@ export class Game {
         // it swells and shudders before it goes
         const k = o.anchored / HOLD; o.L.i = 1.6 + k * 1.2 + Math.sin(o.t * 40) * 0.2 * k;
         if (o.anchored >= HOLD) {
-           audio.play('orb_boom', o);o.dead = true; const R0 = 84, base = 42 * (1 + this.stats.dmg);
+           audio.play('orb_boom', o);o.dead = true; const R0 = 84, base = 42 * (1 + this.stats.dmg) * (1 + (this.stats.orbDmg || 0));
           for (const e of this.enemies) { const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy * 1.3); if (!e.dead && d < R0 + e.r) { const crit = Math.random() < this.stats.crit; this.hurtEnemy(e, Math.round(base * (crit ? 1 + this.stats.critDmg : 1)), dx / (d || 1), dy / (d || 1), crit); e.vx += dx / (d || 1) * 240; e.vy += dy / (d || 1) * 240; } }
           hitBreakables(this, (b) => Math.hypot(b.x - o.x, (b.y - o.y) * 1.3) < R0 + b.r, 0, -1, 3);
           P.shock(o.x, o.y, 6, R0 + 10, 0.42, RGB.violet, 6, 6); P.shock(o.x, o.y, 3, R0 * 0.6, 0.3, [RGB.violet[2], RGB.violet[3], RGB.violet[4], RGB.violet[5], [255, 255, 255], [255, 255, 255]], 10, 4);
@@ -276,11 +283,11 @@ export class Game {
     for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt);
     this.anima = Math.min(this.maxAnima, this.anima + dt * 9);
     if (!p.dead && this.mode !== 'town') {
-      const spend = (c) => { if (this.anima < c) { this.toast('Not enough Anima', '#bd8af0'); audio.play('ui_back'); return false; } this.anima -= c; return true; };
+      const spend = (c) => { if (this.anima < c) { this.toast('Not enough Anima', '#bd8af0'); audio.play('ui_back'); return false; } this.anima -= c; return true; }; const cost = (c) => Math.round(c * (1 - (this.stats.skillCost || 0)));
       const B = this.buf;
-      if (B.nova > 0 && this.cds.nova <= 0) { B.nova = 0; if (spend(30)) this.castNova(); }
-      if (B.lance > 0 && this.cds.lance <= 0) { B.lance = 0; if (spend(25)) this.castLance(); }
-      if (B.orb > 0 && this.cds.orb <= 0) { B.orb = 0; if (spend(35)) this.castOrb(); }
+      if (B.nova > 0 && this.cds.nova <= 0) { B.nova = 0; if (spend(cost(30))) this.castNova(); }
+      if (B.lance > 0 && this.cds.lance <= 0) { B.lance = 0; if (spend(cost(25))) this.castLance(); }
+      if (B.orb > 0 && this.cds.orb <= 0) { B.orb = 0; if (spend(cost(35))) this.castOrb(); }
     }
     this.updateBeams(dt, rawDt); this.updateOrbs(dt);
   }
@@ -323,7 +330,9 @@ export class Game {
     else if (l.kind === 'shard') { this.shards += 1; audio.play('item_rare', { vol: 0.6, rate: 1.3 }); this.P.sparks(l.x, l.y, -Math.PI / 2, 4, RGB.violet, 60, 1); }
     else if (l.kind === 'item') {
       const it = l.item, cur = this.equip[it.slot]; audio.play('item');
-      if (!cur || (itemScore(it) > itemScore(cur) && this.inv.length < 32)) { if (cur) this.inv.push(cur); this.equip[it.slot] = it; this.applyStats(); this.toast('Equipped ' + it.name, RARITY[it.rarity].col); }
+      const otherGun = cur && it.slot === 'weapon' && (it.base.gun || 'repeater') !== (cur.base.gun || 'repeater');   // a different gun is a choice, never an automatic swap
+      if (otherGun && this.inv.length < 32) { this.inv.push(it); this.toast('New gun: ' + GUNS[it.base.gun || 'repeater'].name + ' (open the pack to try it)', '#f3d7a4'); }
+      else if (!cur || (itemScore(it) > itemScore(cur) && this.inv.length < 32)) { if (cur) this.inv.push(cur); this.equip[it.slot] = it; this.applyStats(); this.toast('Equipped ' + it.name, RARITY[it.rarity].col); }
       else if (this.inv.length < 32) { this.inv.push(it); this.toast('+ ' + it.name, RARITY[it.rarity].col); }
       else { this.gold += 5 + it.rarity * 10; this.toast('Pack full - salvaged', '#8f8b98'); }
       this.P.ring(l.x, l.y, 2, 14, 0.3, RGB.violet, 0);
@@ -438,11 +447,23 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ combat events
+  // lightning that jumps from a struck enemy to the nearest others
+  chain(from, dmg, n) {
+    let src = from; const done = new Set([from]);
+    for (let k = 0; k < n; k++) {
+      let best = null, bd = 80; for (const o of this.enemies) { if (o.dead || done.has(o)) continue; const d = Math.hypot(o.x - src.x, o.y - src.y); if (d < bd) { bd = d; best = o; } }
+      if (!best) break; done.add(best);
+      this.P.add({ t: 'arc', x: src.x, y: src.y - 12, x1: best.x, y1: best.y - 12, ramp: RGB.teal, life: 0.14 }); this.P.star(best.x, best.y - 10, 0, 5, RGB.teal);
+      this.hurtEnemy(best, dmg, 0, 0, false); src = best;
+    }
+  }
+  grantCard() { this.levelUps = (this.levelUps || 0) + 1; this.gainXp(0); }
   // Anima Siphon: tearing through a staggered enemy rips its stolen Anima free. This is the hero's main heal.
   siphon(e) {
     const p = this.player, P = this.P, dx = p.dashDir ? p.dashDir[0] : 1, dy = p.dashDir ? p.dashDir[1] : 0;
     e.stagT = 0; e.stagCd = e.D.boss ? 6 : 3;
-    const heal = Math.round(p.maxHp * (e.D.boss || e.D.big ? 0.22 : 0.14)); p.hp = Math.min(p.maxHp, p.hp + heal); this.anima = Math.min(this.maxAnima, this.anima + 14);
+    const heal = Math.round(p.maxHp * (e.D.boss || e.D.big ? 0.22 : 0.14) * (1 + (this.stats.siphon || 0)));
+    if (this.stats.siphonNova) { for (const o of this.enemies) { const d = Math.hypot(o.x - e.x, o.y - e.y); if (o !== e && !o.dead && d < 60) this.hurtEnemy(o, Math.round(20 * (1 + this.stats.dmg)), (o.x - e.x) / (d || 1), (o.y - e.y) / (d || 1), false); } P.shock(e.x, e.y, 4, 60, 0.3, RGB.ember, 4, 3); } p.hp = Math.min(p.maxHp, p.hp + heal); this.anima = Math.min(this.maxAnima, this.anima + 14);
     this.num(p.x, p.y - 34, '+' + heal, false, '#7fe07f');
     P.slash(e.x, e.y + 2, Math.atan2(dy, dx), 1, 6, 30, 3.0, [RGB.teal[1], RGB.teal[2], RGB.teal[3], RGB.teal[4], RGB.teal[5], [255, 255, 255]], 0.22);
     P.shock(e.x, e.y, 3, 34, 0.3, RGB.teal, 6, 3); P.flash(e.x, e.y - 8, 8, 0.1, RGB.teal); P.sparks(e.x, e.y - 8, Math.atan2(dy, dx), 18, RGB.teal, 220, 1.2);
@@ -454,6 +475,7 @@ export class Game {
   hurtEnemy(e, dmg, dirX, dirY, crit) {
     const heavy = e.kind === 'alchemist' ? 30 : e.D.big ? 8 : e.kind === 'penitent' ? 2.5 : 1;
     if (e.dormant) this.wakePack(e);
+    if (e.stagT > 0 && this.stats.stagDmg) dmg = Math.round(dmg * (1 + this.stats.stagDmg));
     // a Cantor's ward soaks most of a blow; a Penitent's plate turns blows that land on its front
     if (e.ward > 0) { dmg = Math.max(1, Math.round(dmg * 0.3)); if (Math.random() < 0.5) this.P.star(e.x, e.y - 12, Math.atan2(dirY, dirX) + Math.PI, 5, RGB.violet); }
     else if (e.kind === 'penitent' && !(e.stagT > 0) && e.state !== 'recover' && (dirX || dirY) && dirX * Math.cos(e.face) + dirY * Math.sin(e.face) < -0.35) {
@@ -465,7 +487,7 @@ export class Game {
     if (crit) { this.stop(0.035); this.addTrauma(0.12); audio.play('crit', e); } if (e.hp > 0) audio.vox(e, 'hurt');
     // stagger: sustained punishment makes an enemy reel, open to an Anima Siphon (dash into it)
     if (e.hp > 0 && !(e.stagT > 0) && !(e.stagCd > 0)) {
-      e.stag = (e.stag || 0) + dmg * (crit ? 1.5 : 1);
+      e.stag = (e.stag || 0) + dmg * (crit ? 1.5 : 1) * (1 + (this.stats.stagger || 0));
       if (e.stag >= e.maxHp * (e.D.boss ? 0.16 : e.D.big ? 0.3 : 0.42)) {
         e.stag = 0; e.stagT = e.D.boss ? 1.0 : 1.6; e.vx *= 0.3; e.vy *= 0.3;
         this.P.ring(e.x, e.y, 3, 22, 0.3, RGB.teal, 6); this.P.star(e.x, e.y - 14, -Math.PI / 2, 9, RGB.teal); this.P.sparks(e.x, e.y - 10, -Math.PI / 2, 10, RGB.teal, 120, 1.6);
@@ -477,6 +499,8 @@ export class Game {
   }
   killEnemy(e, dx, dy) {
     e.dead = true; this.kills++; this.dropsFor(e); this.gainXp(e.D.xp);
+    if (this.stats.animaKill) this.anima = Math.min(this.maxAnima, this.anima + this.stats.animaKill);
+    if (this.stats.burnSpread && e.burn > 0) for (const o of this.enemies) if (!o.dead && o !== e && Math.hypot(o.x - e.x, o.y - e.y) < 60) o.burn = 3;
     if (this.stats.lifeOnKill) { const p = this.player; p.hp = Math.min(p.maxHp, p.hp + this.stats.lifeOnKill); }
     const big = e.kind === 'penitent' || e.D.big || e.kind === 'alchemist';
     audio.play(e.kind === 'alchemist' ? 'boss_death' : big ? 'death_big' : 'death_small', e); audio.vox(e, 'die');
@@ -526,6 +550,7 @@ export class Game {
     this.num(p.x, p.y - 30, dmg, false, '#ff5a4a');
     this.P.sparks(p.x, p.y, Math.atan2(dy, dx), 10, RGB.rust, 120, 1.2);
     this.P.gibs(p.x, p.y, 6, [RGB.rust[2], RGB.rust[3]], 70);
+    if (p.hp <= 0 && this.stats.secondWind && !this.usedWind) { this.usedWind = true; p.hp = 1; p.iframes = 2; this.banner = { text: 'Second Wind', sub: 'Not yet.', t: 0, col: '#f3d7a4' }; this.P.shock(p.x, p.y, 4, 70, 0.4, RGB.ember, 4, 4); for (const e of this.enemies) { const d = Math.hypot(e.x - p.x, e.y - p.y); if (d < 90) { e.vx += (e.x - p.x) / (d || 1) * 300; e.vy += (e.y - p.y) / (d || 1) * 300; } } }
     if (p.hp <= 0) { p.hp = 0; p.dead = 2.2; audio.play('player_death'); this.P.ring(p.x, p.y, 3, 40, 0.6, RGB.violet); this.P.sparks(p.x, p.y, 0, 30, RGB.violet, 160, 3.2); this.addTrauma(0.8); }
   }
   enemyShoot(e, ang, spd, img, dmg, lc = [1.0, 0.5, 0.2]) {
@@ -599,20 +624,22 @@ export class Game {
       p.dashT -= dt; p.vx = p.dashDir[0] * 340; p.vy = p.dashDir[1] * 340;
       p.ghostT -= dt; if (p.ghostT <= 0) { p.ghostT = 0.03; this.spawnGhost(); }
       for (const e of this.enemies) if (!e.dead && e.stagT > 0 && Math.hypot(e.x - p.x, (e.y - p.y) * 1.2) < e.r + 14) this.siphon(e);
+      if (this.stats.dashDmg) for (const e of this.enemies) if (!e.dead && e.dashHit !== p.dashCd && Math.hypot(e.x - p.x, (e.y - p.y) * 1.2) < e.r + 10) { e.dashHit = p.dashCd; this.hurtEnemy(e, Math.round(this.stats.dashDmg * (1 + this.stats.dmg)), p.dashDir[0], p.dashDir[1], false); P.star(e.x, e.y - 10, 0, 6, RGB.violet); }
     } else { const acc = 1 - Math.exp(-dt * 18); p.vx += (mv.x * SPEED - p.vx) * acc; p.vy += (mv.y * SPEED - p.vy) * acc; }
     this.collide(p, p.x + p.vx * dt, p.y + p.vy * dt);
     p.moving = Math.hypot(p.vx, p.vy) > 12; p.face = p.aim;
     // ---- fire
     if (!p.dead && this.mode !== 'town' && inp.fire() && p.fireCd <= 0 && p.dashT <= 0) {
       const ST = this.stats;
-      p.fireCd = 0.13 / (1 + ST.fireRate); audio.play('bolt');
-      const shots = 1 + Math.round(ST.multishot);
+      const GN = GUNS[(this.equip.weapon && this.equip.weapon.base.gun) || 'repeater'];
+      p.fireCd = GN.cd / (1 + ST.fireRate); audio.play('bolt', { rate: GN.pitch, vol: GN.vol });
+      const shots = GN.shots + Math.round(ST.multishot);
       for (let si = 0; si < shots; si++) {
-      const a = p.aim + rnd(-0.035, 0.035) + (si - (shots - 1) / 2) * 0.16, sp = 360;
+      const a = p.aim + rnd(-GN.jit, GN.jit) + (si - (shots - 1) / 2) * GN.fan, sp = GN.speed * (GN.shots > 1 ? rnd(0.85, 1.1) : 1);
       const mx = p.x + Math.cos(a) * 10, my = p.y - 12 + Math.sin(a) * 7;
       const m = this.R.sprite(this.boltImg, { kind: 1, x: mx, y: my, ax: 9, ay: 3, rot: a });
       const L = { x: mx, y: my, r: 54, c: [0.7, 0.35, 1.0], i: 0.55, base: 0.55 }; this.S.lights.push(L);
-      this.bolts.push({ x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.85, m, L, a, pierce: Math.round(ST.pierce), hitSet: new Set() });
+      this.bolts.push({ x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: GN.life, m, L, a, pierce: GN.pierce + Math.round(ST.pierce), mul: GN.dmg, arc: GN.arc, hitSet: new Set() });
       }
       const a = p.aim, mx = p.x + Math.cos(a) * 10, my = p.y - 12 + Math.sin(a) * 7;
       P.muzzle(mx, my + 12, a, 21, RGB.violet, 12, true); P.sparks(mx, my + 12, a, 9, RGB.violet, 230, 0.55); P.add({ t: 'gib', x: p.x, y: p.y, z: 12, vx: -Math.sin(a) * 40 + rnd(-10, 10), vy: Math.cos(a) * 20, vz: 60, g: 300, life: 0.6, col: RGB.violet[2], size: 1, drag: 2 });
@@ -637,7 +664,7 @@ export class Game {
         const dx = e.x - p.x, dy = (e.y - 8) - cy0, dd = Math.hypot(dx, dy * 1.2);
         let da = Math.atan2(dy, dx) - a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
         if (dd < reach + e.r && Math.abs(da) < arc / 2 + 0.2) {
-          const crit = Math.random() < this.stats.crit + (heavy ? 0.15 : 0), base = (heavy ? 26 : 15) * (1 + this.stats.dmg);
+          const crit = Math.random() < this.stats.crit + (heavy ? 0.15 : 0), base = (heavy ? 26 : 15) * (1 + this.stats.dmg) * (1 + (this.stats.meleeDmg || 0));
           const dmg = Math.round(base * (crit ? 1 + this.stats.critDmg : 1) * rnd(0.9, 1.1)), l = dd || 1;
           this.hurtEnemy(e, dmg, dx / l, dy / l, crit);
           const kb = (heavy ? 260 : 150) / (e.D.big || e.D.boss ? 6 : e.kind === 'penitent' ? 2.5 : 1); e.vx += dx / l * kb; e.vy += dy / l * kb;
@@ -658,9 +685,10 @@ export class Game {
         b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
         if (this.wallAt(b.x, b.y + 12)) { hit = true; hitBreakables(this, (q) => q.secret && Math.abs(b.x - q.x) < 17 && Math.abs(b.y + 12 - q.y) < 26, Math.cos(b.a), Math.sin(b.a), 1); audio.play('hit_stone', b); P.sparks(b.x, b.y + 12, b.a + Math.PI, 6, RGB.violet, 110, 1.0); P.star(b.x, b.y + 12, b.a + Math.PI, 5, RGB.violet); this.pulse(b.x, b.y, 50, [0.75, 0.45, 1.0], 0.6, 16); P.smoke(b.x, b.y + 12, 2, [50, 44, 60], 12); }
         for (const e of this.enemies) if (!e.dead && !b.hitSet.has(e) && Math.abs(b.x - e.x) < e.r + 3 && b.y + 12 > e.y - (e.kind === 'alchemist' ? 70 : e.D.big ? 46 : e.kind === 'penitent' ? 30 : 22) && b.y + 12 < e.y + 3) {
-          const ST = this.stats, crit = Math.random() < ST.crit; const dmg = Math.round(rnd(6, 9) * (1 + ST.dmg) * (crit ? 1 + ST.critDmg : 1));
+          const ST = this.stats, crit = Math.random() < ST.crit; const dmg = Math.round(rnd(6, 9) * (b.mul || 1) * (1 + ST.dmg) * (crit ? 1 + ST.critDmg : 1));
           if (Math.random() < ST.burn) { e.burn = 3; }
           const l = Math.hypot(b.vx, b.vy); this.hurtEnemy(e, dmg, b.vx / l, b.vy / l, crit); audio.play('hit_flesh', e);
+          if (b.arc || (crit && ST.critArc)) this.chain(e, Math.round(dmg * 0.6), (b.arc || 0) + (crit ? ST.critArc || 0 : 0));
           P.sparks(b.x, b.y + 12, b.a, crit ? 12 : 7, crit ? RGB.ember : RGB.violet, 160, 0.7); P.star(b.x, b.y + 12, b.a, crit ? 9 : 6, crit ? RGB.ember : RGB.violet); P.scorch(b.x, b.y + 13, 2); this.pulse(b.x, b.y, crit ? 90 : 60, crit ? [1, 0.6, 0.3] : [0.75, 0.45, 1.0], crit ? 1.2 : 0.7, 16);
           b.hitSet.add(e); if (b.pierce > 0) { b.pierce--; } else { hit = true; } break;
         }
@@ -683,7 +711,7 @@ export class Game {
     for (const s of this.eshots) if (s.life <= 0) { this.remove(s.m); if (!s.L.skip) this.dropLight(s.L); }
     this.eshots = this.eshots.filter((s) => s.life > 0);
     // ---- potions
-    if (inp.pressed.has('KeyF') && this.profile.potions > 0 && !p.dead && p.hp < p.maxHp) {
+    if (inp.pressed.has('KeyF') && this.profile.potions > 0 && !p.dead && p.hp < p.maxHp && !this.stats.noPotion) {
       this.profile.potions--; audio.play('potion'); const h = Math.round(p.maxHp * 0.25 * (this.stats.potionPower || 1)); p.hp = Math.min(p.maxHp, p.hp + h);
       this.num(p.x, p.y - 30, '+' + h, false, '#7fe07f'); P.ring(p.x, p.y, 2, 20, 0.4, RGB.rust, 0); this.pulse(p.x, p.y - 10, 90, [1, 0.3, 0.3], 1.0, 4);
     }
@@ -758,7 +786,7 @@ export class Game {
       this.wasDownP = inp.mouse.down;
       if (this.panel) this.panel.t += dt;
     } else if (best && !this.leaving && (inp.pressed.has('KeyE') || (inp.usingPad && inp.pad?.buttons[0]?.pressed))) {
-      if (best.kind === 'portal') { audio.play('portal'); this.P.ring(p.x, p.y, 2, 50, 0.8, RGB.violet); this.addTrauma(0.4); this.leaving = 0.9; this.leaveTo = 'spire'; }
+      if (best.kind === 'portal') { audio.play('gate_down', { rate: 0.8 }); this.leaving = 0.8; this.fadeDur = 0.8; this.leaveTo = 'spire'; }
       else if (best.kind === 'door') { audio.play('ui_select'); this.leaving = 0.25; this.leaveTo = 'in:' + best.id; this.P.smoke(p.x, p.y, 4, [60, 50, 50], 20); }
       else if (best.kind === 'exit') { this.leaving = 0.2; this.leaveTo = 'out'; }
       else { this.panel = { it: best, t: 0 }; audio.play('ui_select'); }
@@ -911,9 +939,8 @@ export class Game {
     }
     if (this.portal) {
       const q = this.portal; q.t += dt;
-      if (Math.random() < dt * 40) this.P.add({ t: 'spark', x: q.x + rnd(-10, 10), y: q.y + rnd(-4, 4), z: rnd(0, 6), vx: 0, vy: 0, vz: rnd(20, 50), g: 0, life: rnd(0.5, 1), ramp: RGB.violet, drag: 1 });
-      if (Math.random() < dt * 6) this.P.ring(q.x, q.y, 2, 16, 0.8, RGB.violet, 0);
-      if (!this.leaving && !p.dead && Math.hypot(p.x - q.x, (p.y - q.y) * 1.4) < 12) { this.leaving = 1.0; audio.play('portal', { rate: 1.25 }); this.P.ring(p.x, p.y, 2, 50, 0.8, RGB.violet); this.addTrauma(0.4); }
+      // a way out is a stair you walk down (or up): no glow, no ring. Stepping onto it fades the scene.
+      if (!this.leaving && !p.dead && Math.hypot(p.x - q.x, (p.y - q.y) * 1.4) < 12) { this.leaving = 0.8; this.fadeDur = 0.8; audio.play('gate_down', { rate: 0.8 }); this.P.smoke(p.x, p.y, 5, [50, 46, 56], 20); }
     }
     if (this.leaving) { this.leaving -= dt; if (this.leaving <= 0 && this.onExit) { this.leaving = 0; this.onExit(); } }
   }
@@ -926,9 +953,9 @@ export class Game {
     // the stair stands where the generator put it: the reachable open tile nearest the room's centre
     const st = this.S.stair, x = st ? st.x : (r.cx + 0.5) * T, y = st ? st.y : (r.cy + 0.5) * T;
     if (st) { const im = stairSprite(true); this.R.setImage(st.mesh, im.img, im.emi); }
-    const L = { x, y: y - 10, r: 160, c: [0.75, 0.45, 1.0], i: 1.4, base: 1.4 }; this.S.lights.push(L);
-    this.portal = { x, y, t: 0, L }; audio.play('portal', { x, y });
-    this.P.shock(x, y, 4, 60, 0.5, RGB.violet, 2, 4); this.P.sparks(x, y, -Math.PI / 2, 40, RGB.violet, 220, 1.6); this.pulse(x, y - 10, 300, [0.8, 0.5, 1.0], 2.4, 2); this.addTrauma(0.35);
+    const L = { x, y: y - 10, r: 160, c: [1.0, 0.8, 0.55], i: 0.9, base: 0.9 }; this.S.lights.push(L);
+    this.portal = { x, y, t: 0, L }; audio.play('gate_down', { x, y });
+    this.P.smoke(x, y, 14, [70, 66, 80], 50); this.P.gibs(x, y, 14, [RGB.stone[2], RGB.stone[3]], 90); this.addTrauma(0.35);
   }
 
   // ------------------------------------------------------------------ objectives and story beats
@@ -990,11 +1017,19 @@ export class Game {
   openLift() {
     if (this.portal) return; const sa = this.map.spawnAt || [this.map.start.cx, this.map.start.cy], x = (sa[0] + 0.5) * T, y = (sa[1] + 0.5) * T;
     const L = { x, y: y - 10, r: 150, c: [0.4, 1.0, 0.85], i: 1.4, base: 1.4 }; this.S.lights.push(L);
-    this.portal = { x, y, t: 0, L, lift: true }; audio.play('portal', { x, y });
+    const im = stairSprite(true); this.liftMesh = this.R.sprite(im.img, { emi: im.emi, x, y: y + 6, ax: im.img.w >> 1, ay: im.img.h - 4, sortY: y - 14 });
+    this.portal = { x, y, t: 0, L, lift: true }; audio.play('gate_down', { x, y });
   }
   updateOuting() {
     const o = this.obj, p = this.player, m = this.outing;
     if (m === 'district') { if (this.map.exit && this.map.exit.cleared) this.tryOpenStair(); return true; }
+    if (m === 'cache' && this.map.exit && this.map.exit.cleared && !o.paid) {
+      o.paid = true; const ex = this.map.exit, x = (ex.cx + 0.5) * T, y = (ex.cy + 2.5) * T, have = (this.equip.weapon && this.equip.weapon.base.gun) || 'repeater';
+      const want = ['scatter', 'lancer', 'arc', 'repeater'].filter((g) => g !== have && !this.inv.some((i) => i.slot === 'weapon' && i.base.gun === g))[0] || 'arc';
+      let it = null; for (let k = 0; k < 60 && !(it && it.slot === 'weapon' && it.base.gun === want); k++) it = rollItem(this.floor + 1, 2, 1);
+      if (it) this.dropLoot(x, y, 'item', it); this.grantCard(); this.banner = { text: 'The Vault Opens', sub: 'A gun the Alchemist kept for itself, and a memory of how to use it', t: 0, col: '#f3d7a4', hold: 3 };
+    }
+    if (m === 'shrine' && o.memory && !o.paid) { o.paid = true; this.grantCard(); }
     if (m === 'vat') {
       if (this.stage >= 1 && o.freed >= o.total && !this.portal) { this.stage = 9; this.openLift(); o.goalT = 0; this.banner = { text: 'Get Them Out', sub: 'Rootling: "The lift! The one you came down in. Hurry, before the Choir counts its vats!"', t: 0, col: '#f2b154', hold: 3.4, goal: true }; audio.play('ui_select'); }
       return this.stage >= 9;
@@ -1079,7 +1114,7 @@ export class Game {
     this.pulse(x, y - 24, 240, [0.8, 0.55, 1.0], 2.2, 2);
     for (let i = 0; i < 2; i++) this.dropLoot((q.cx + 0.5) * T, (q.cy + 1.5) * T, 'shard');
     this.banner = { text: 'A Hidden Room', sub: q.loot === 'chest' ? 'Something the Alchemist kept for itself' : 'Someone hid here, and wrote', t: 0, col: '#d7b2f6' };
-    this.gainXp(15 + this.floor * 5);
+    this.gainXp(15 + this.floor * 5); this.grantCard();
     return made;
   }
   // things that move in the lab: fluid bubbling in the vats, drips off the pipes, steam, the hero's vat
@@ -1147,7 +1182,7 @@ export class Game {
     this.dprompt = p.dead ? null : best;
     if (this.dprompt && inp.pressed.has('KeyE')) {
       this.buf.lance = 0; const it = best;
-      if (it.kind === 'descent') { this.profile.contract = it.type; this.leaving = 0.7; this.dprompt = null; audio.play('gate_down'); this.P.smoke(p.x, p.y, 8, [40, 34, 44], 30); this.banner = { text: it.head, sub: 'You go down.', t: 0, col: it.col, hold: 1.2 }; }
+      if (it.kind === 'descent') { this.profile.contract = it.type; this.leaving = 0.8; this.fadeDur = 0.8; this.dprompt = null; audio.play('gate_down'); this.P.smoke(p.x, p.y, 8, [40, 34, 44], 30); this.banner = { text: it.head, sub: 'You go down.', t: 0, col: it.col, hold: 1.2 }; }
       else if (it.kind === 'memory') {
         it.used = true; o.memory = true; audio.play('memory'); if (it.mesh) it.mesh.visible = false; if (it.L) { it.L.i = it.L.base = 0.35; }
         const pr = this.profile; pr.memories = pr.memories || [];
@@ -1444,6 +1479,9 @@ export class Game {
   drawOverlay(ctx) {
     const now = performance.now(), udt = this.udt = Math.min(0.05, (now - (this._ovT || now)) / 1000); this._ovT = now;
     if (this.mode === 'town') this.drawTown(ctx);
+    // walking through a door or down a stair: the scene fades out, and the next one fades in
+    this.arrive = Math.max(0, (this.arrive ?? 0.45) - udt);
+    { const k = this.leaving > 0 && this.fadeDur ? Math.min(1, 1 - this.leaving / this.fadeDur + 0.15) : this.arrive / 0.45; if (k > 0.02) { ctx.fillStyle = `rgba(6,4,9,${Math.min(1, k).toFixed(2)})`; ctx.fillRect(0, 0, this.NW, this.NH); } }
     const cx = Math.round(this.cam.x + this.shake.x), cy = Math.round(this.cam.y + this.shake.y);
     for (const e of this.enemies) {
       if (e.stagT > 0) { const X = Math.round(e.x - cx), Y = Math.round(e.y - cy) - (e.D.boss ? 84 : e.D.big ? 58 : e.kind === 'penitent' ? 44 : e.D.hop ? 28 : 38), a = this.t * 9; for (let k = 0; k < 3; k++) { const sx = X + Math.round(Math.cos(a + k * 2.094) * 7), sy = Y + Math.round(Math.sin(a + k * 2.094) * 2.5); ctx.fillStyle = '#0b080d'; ctx.fillRect(sx - 1, sy - 1, 3, 3); ctx.fillStyle = k === 0 ? '#ffffff' : '#3fe0c8'; ctx.fillRect(sx, sy, 1, 1); } }

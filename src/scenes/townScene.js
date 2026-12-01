@@ -171,7 +171,7 @@ export function setupTownScene(R, map, A, profile) {
   const gx = TOWN.gate[0] * T, gy = TOWN.gate[1] * T + 4;
   put(A.portal, gx, gy, { shadowScale: 0.7 });
   light(gx, gy - 40, 180, VIOLET, 1.4, 0.06);
-  interact.push({ kind: 'portal', x: gx, y: gy + 6, r: 26, label: 'Descend into the Spire' });
+  interact.push({ kind: 'portal', x: gx, y: gy + 6, r: 26, label: 'Take the stair into the Spire' });
 
   // ---- bridges: railings stand in front of and behind whoever crosses
   for (const [bx, by, bw] of map.bridgeRects || []) {
