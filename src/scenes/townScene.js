@@ -329,7 +329,7 @@ export function setupTownScene(R, map, A, profile) {
       { x: 26 * T, y: 62.4 * T, b: B(24, 31, 61.8, 63) },         // outside the Hearth
       { x: 76 * T, y: 58.4 * T, b: B(75, 80, 58, 59) },           // fishing the stream
       { x: 34 * T, y: 34.6 * T, b: B(28, 42, 34, 35.2) },         // on the forge road
-      { x: 19 * T, y: 17.6 * T, b: B(15, 20.5, 17.2, 18) },         // by the tarn
+      { x: 19 * T, y: 17.6 * T, b: B(15.5, 19.5, 17.4, 18) },         // by the tarn
       { x: 84 * T, y: 20 * T, b: B(80, 92, 19.4, 20.6) },         // at the Hall
       { x: 52 * T, y: 50 * T, b: B(50, 54, 46, 53) },             // the farm lane
     ],
@@ -338,7 +338,7 @@ export function setupTownScene(R, map, A, profile) {
   const critters = [
     { ch: hen, x: 18 * T, y: 68.4 * T, b: B(14, 24, 67.8, 68.8) }, { ch: brown, x: 21 * T, y: 68 * T, b: B(14, 24, 67.8, 68.8) }, { ch: chick, x: 19.6 * T, y: 68.6 * T, b: B(15, 23, 68, 68.8) }, { ch: hen, x: 44 * T, y: 60 * T, b: B(38, 50, 59.6, 60.6) },
     { ch: brown, x: 60 * T, y: 59 * T, b: B(56, 64, 58.6, 59.4) }, { ch: duck, x: 9 * T, y: 62.6 * T, b: B(7.4, 13.6, 62, 64) }, { ch: duck, x: 11.6 * T, y: 63.4 * T, b: B(7.4, 13.6, 62, 64) }, { ch: duck, x: 14 * T, y: 12.4 * T, b: B(11, 19, 11.4, 14) },
-    { ch: cat, x: 48 * T, y: 34 * T, b: B(47.5, 53.5, 33, 36) }, { ch: rabbit, x: 40 * T, y: 46 * T, b: B(38, 46, 45.4, 46.6) }, { ch: rabbit, x: 88 * T, y: 26.6 * T, b: B(80, 96, 26, 28) }, { ch: crow, x: 49 * T, y: 19 * T, b: B(47, 51, 18, 20.6) },
+    { ch: cat, x: 48 * T, y: 34 * T, b: B(47.5, 53.5, 33, 36) }, { ch: rabbit, x: 39 * T, y: 45.8 * T, b: B(38, 41.5, 45.4, 46.2) }, { ch: rabbit, x: 78 * T, y: 27 * T, b: B(76.5, 80.5, 26.2, 27.6) }, { ch: crow, x: 49 * T, y: 19 * T, b: B(47, 51, 18, 20.6) },
     { ch: hen, x: 93 * T, y: 59.6 * T, b: B(90.5, 97, 59.4, 60.4) }, { ch: chick, x: 43 * T, y: 60.4 * T, b: B(38, 50, 59.6, 60.6) },
   ];
   return { map, anim, lights, meshes, solid, interact, buildings, assets: A, camX: 0, camY: 0, hud: drawHud, town: true, restored, breakables, water, spots, critters };

@@ -113,7 +113,7 @@ async function start() {
       // the more of Vaelora is restored, the brighter and clearer the town
       const k = BUILDINGS.filter((b) => (profile.town[b.id] || 0) > 0).length / BUILDINGS.length;
       R.ambient.setRGB(0.5 + 0.48 * k, 0.56 + 0.4 * k, 0.74 + 0.16 * k);
-      u.fogAmt.value = 0.62 - 0.3 * k; u.fogCol.value.setRGB(0.34, 0.5, 0.46); u.vign.value = 0.5 - 0.15 * k;
+      u.fogAmt.value = 0.4 - 0.16 * k; u.fogCol.value.setRGB(0.34, 0.5, 0.46); u.vign.value = 0.5 - 0.15 * k;
     } else { R.ambient.setRGB(0.42, 0.45, 0.62); u.fogAmt.value = 0.3; u.fogCol.value.setRGB(0.24, 0.27, 0.36); u.vign.value = 0.45; }
   };
   const build = (spawn) => {
@@ -230,7 +230,7 @@ async function start() {
     } else if (title) {
       // title screen: the world idles while the camera drifts slowly across Vaelora
       title.t += dt; input.poll(); game.t += dt; game.P.motes(game.cam.x, game.cam.y); game.P.update(dt);
-      game.cam.x = 14 * 16 + Math.sin(title.t * 0.05) * 160; game.cam.y = 10 * 16 + Math.sin(title.t * 0.035) * 60;
+      game.cam.x = 32 * 16 + Math.sin(title.t * 0.05) * 160; game.cam.y = 21 * 16 + Math.sin(title.t * 0.035) * 60;
       const items = titleItems(title.hasSave, title.confirm > 0); if (title.confirm > 0) title.confirm -= Math.min(0.1, real);
       if (input.pressed.has('KeyS') || input.pressed.has('ArrowDown')) title.sel = (title.sel + 1) % items.length;
       if (input.pressed.has('KeyW') || input.pressed.has('ArrowUp')) title.sel = (title.sel + items.length - 1) % items.length;
