@@ -16,6 +16,7 @@ import { ALCHEMIST, bossUpdate, makeFlask, updateFlasks, clearBossEffects } from
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
+const LANCE = [[6, 40, 52], [10, 78, 92], [16, 128, 138], [28, 176, 172], [70, 226, 208], [225, 255, 248]];
 const SPLATS = new Map();
 const splatImg = (pal, w, h) => { const v = (Math.random() * 6) | 0, k = pal.join() + ':' + v + ':' + w + ':' + h; let s = SPLATS.get(k); if (!s) SPLATS.set(k, s = SP.splat(pal, v * 131 + 7, w, h)); return s; };
 
@@ -106,30 +107,125 @@ export class Game {
     for (const e of this.enemies) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy * 1.3); if (!e.dead && d < R0) { const crit = Math.random() < this.stats.crit; this.hurtEnemy(e, Math.round(base * (crit ? 1 + this.stats.critDmg : 1)), dx / (d || 1), dy / (d || 1), crit); e.vx += dx / (d || 1) * 160; e.vy += dy / (d || 1) * 160; if (Math.random() < 0.5) e.burn = 2; } }
     hitBreakables(this, (b) => Math.hypot(b.x - p.x, (b.y - p.y) * 1.3) < R0 + b.r, 0, -1, 3);
   }
+  // ---- E: Tide Lance. A fat channelled beam that sweeps with the aim, ticking damage along its length.
   castLance() {
-    const p = this.player, P = this.P, a = p.aim, len = 220, x0 = p.x + Math.cos(a) * 10, y0 = p.y - 12 + Math.sin(a) * 7;
-    this.cds.lance = 4;
-    // stop at walls
-    let L = 0; for (; L < len; L += 4) if (this.wallAt(x0 + Math.cos(a) * L, y0 + 12 + Math.sin(a) * L)) break;
-    this.beams.push({ x0, y0, a, len: L, t: 0 });
-    const base = 30 * (1 + this.stats.dmg) * (1 + (this.stats.lanceDmg || 0));
-    for (const e of this.enemies) {
-      const ex = e.x - x0, ey = (e.y - 12) - y0, along = ex * Math.cos(a) + ey * Math.sin(a), perp = Math.abs(-ex * Math.sin(a) + ey * Math.cos(a));
-      if (!e.dead && along > 0 && along < L && perp < e.r + 6) { const crit = Math.random() < this.stats.crit; this.hurtEnemy(e, Math.round(base * (crit ? 1 + this.stats.critDmg : 1)), Math.cos(a), Math.sin(a), crit); P.star(e.x, e.y - 10, a, 8, RGB.teal); }
+    const p = this.player; this.cds.lance = 5;
+    const mk = () => { const L = { x: p.x, y: p.y, r: 110, c: [0.3, 1, 0.9], i: 1.5, base: 1.5 }; this.S.lights.push(L); return L; };
+    this.beams.push({ a: p.aim, t: 0, dur: 0.62, tick: 0, n: 0, len: 0, lights: [mk(), mk(), mk()], hit: new Map() });
+    const x0 = p.x + Math.cos(p.aim) * 10, y0 = p.y + Math.sin(p.aim) * 7;
+    this.P.flash(x0, y0, 9, 0.12, LANCE, 12); this.P.shock(x0, y0, 2, 26, 0.22, LANCE, 12, 3); this.P.sparks(x0, y0, p.aim, 18, RGB.teal, 240, 0.9);
+    this.stop(0.05); this.addTrauma(0.35);
+  }
+  updateBeams(dt, rawDt) {
+    const p = this.player, P = this.P;
+    for (const b of this.beams) {
+      b.t += dt; const u = b.t / b.dur;
+      // the beam leans after the aim (limited turn rate) so it can be swept across a pack
+      let da = p.aim - b.a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+      b.a += clamp(da, -2.6 * dt, 2.6 * dt);
+      const ca = Math.cos(b.a), sa = Math.sin(b.a), x0 = p.x + ca * 10, y0 = p.y + sa * 7;
+      let L = 0; for (; L < 250; L += 4) if (this.wallAt(x0 + ca * L, y0 + sa * L)) break;
+      b.len = L;
+      const w = u < 0.1 ? 1.5 + u * 55 : u > 0.78 ? Math.max(0, 7 * (1 - (u - 0.78) / 0.22)) : 6.2 + Math.sin(b.t * 50) * 0.8;
+      P.add({ t: 'beam', once: true, x: x0, y: y0, z: 12, ang: b.a, len: L, w, ramp: LANCE, ph: b.t, life: 1 });
+      // muzzle bloom, impact burst at the far end, crackle along the length
+      P.add({ t: 'flash', once: true, x: x0, y: y0, z: 12, r: 4 + w * 0.7, ramp: LANCE, life: 1 });
+      const ex = x0 + ca * L, ey = y0 + sa * L;
+      if (w > 1) { P.add({ t: 'flash', once: true, x: ex, y: ey, z: 12, r: 3 + w * 0.9, ramp: LANCE, life: 1 }); if (Math.random() < dt * 60) P.sparks(ex, ey, b.a + Math.PI, 3, RGB.teal, 170, 1.4); if (Math.random() < dt * 16) P.scorch(ex, ey + 1, 3); }
+      for (let k = 0; k < 3; k++) if (Math.random() < dt * 50) { const q = Math.random() * L; P.add({ t: 'spark', x: x0 + ca * q, y: y0 + sa * q, z: 12, vx: -sa * rnd(-90, 90), vy: ca * rnd(-90, 90), vz: rnd(-10, 40), g: 80, life: rnd(0.15, 0.35), ramp: RGB.teal, drag: 3 }); }
+      b.lights.forEach((Lt, i) => { const q = L * (0.12 + i * 0.4); Lt.x = x0 + ca * q; Lt.y = y0 + sa * q - 12; Lt.i = 1.5 * Math.min(1, w / 5); });
+      // hold the stance while channelling: slowed, no bolts, steady kick
+      p.vx *= Math.exp(-dt * 9); p.vy *= Math.exp(-dt * 9); p.vx -= ca * 160 * dt; p.vy -= sa * 160 * dt; p.fireCd = Math.max(p.fireCd, 0.08);
+      this.trauma = Math.max(this.trauma, 0.22 * Math.min(1, w / 5));
+      // damage ticks
+      b.tick -= dt;
+      if (b.tick <= 0 && u < 0.85) {
+        b.tick = 0.09; b.n++;
+        const base = 8 * (1 + this.stats.dmg) * (1 + (this.stats.lanceDmg || 0)); let hits = 0;
+        for (const e of this.enemies) {
+          const ex2 = e.x - x0, ey2 = e.y - y0, along = ex2 * ca + ey2 * sa, perp = Math.abs(-ex2 * sa + ey2 * ca);
+          if (e.dead || along < -4 || along > L + e.r || perp > e.r + 9) continue;
+          const crit = Math.random() < this.stats.crit; this.hurtEnemy(e, Math.round(base * (crit ? 1 + this.stats.critDmg : 1) * rnd(0.9, 1.1)), ca * 0.6, sa * 0.6, crit);
+          P.star(e.x, e.y - 10, b.a, 8, RGB.teal); P.sparks(e.x, e.y - 8, b.a, 5, RGB.teal, 190, 1.1); hits++;
+        }
+        hits += hitBreakables(this, (q) => { const ex2 = q.x - x0, ey2 = q.y - y0, al = ex2 * ca + ey2 * sa; return al > 0 && al < L + q.r && Math.abs(-ex2 * sa + ey2 * ca) < q.r + 8; }, ca, sa, 1);
+        if (hits && b.n === 1) this.stop(0.05);
+      }
     }
-    hitBreakables(this, (b) => { const ex = b.x - x0, ey = (b.y - 12) - y0, al = ex * Math.cos(a) + ey * Math.sin(a); return al > 0 && al < L && Math.abs(-ex * Math.sin(a) + ey * Math.cos(a)) < b.r + 8; }, Math.cos(a), Math.sin(a), 3);
-    P.flash(x0, y0 + 12, 6, 0.1, RGB.teal, 12); this.pulse(x0 + Math.cos(a) * L / 2, y0 + Math.sin(a) * L / 2, 160, [0.3, 1, 0.9], 1.8, 6);
-    this.addTrauma(0.25); p.vx -= Math.cos(a) * 60; p.vy -= Math.sin(a) * 60;
+    for (const b of this.beams) if (b.t >= b.dur) for (const Lt of b.lights) this.dropLight(Lt);
+    this.beams = this.beams.filter((b) => b.t < b.dur);
   }
+  // ---- R: Prism Orb. Fired fast, it anchors in the pack, drags enemies in while arcing lightning
+  // into them, then detonates.
   castOrb() {
-    const p = this.player; this.cds.orb = 10;
-    const img = this.orbBigImg || (this.orbBigImg = SP.orb(RGB.violet, 5));
-    const m = this.R.sprite(img, { kind: 1, x: p.x, y: p.y - 14, ax: img.w >> 1, ay: img.h >> 1 });
-    const L = { x: p.x, y: p.y - 14, r: 120, c: [0.75, 0.45, 1.0], i: 1.2, base: 1.2 }; this.S.lights.push(L);
-    this.orbs.push({ x: p.x + Math.cos(p.aim) * 10, y: p.y, vx: Math.cos(p.aim) * 45, vy: Math.sin(p.aim) * 45, t: 0, zap: 0, m, L });
+    const p = this.player; this.cds.orb = 8;
+    const img = this.orbBigImg || (this.orbBigImg = SP.orb(RGB.violet, 8));
+    const x = p.x + Math.cos(p.aim) * 12, y = p.y + Math.sin(p.aim) * 8;
+    const m = this.R.sprite(img, { kind: 1, x, y: y - 14, ax: img.w >> 1, ay: img.h >> 1 });
+    const L = { x, y: y - 14, r: 150, c: [0.75, 0.45, 1.0], i: 1.6, base: 1.6 }; this.S.lights.push(L);
+    this.orbs.push({ x, y, vx: Math.cos(p.aim) * 420, vy: Math.sin(p.aim) * 420, t: 0, zap: 0, m, L, anchored: 0, fly: 0 });
+    this.P.muzzle(x, y, p.aim, 16, RGB.violet); this.P.ring(x, y, 3, 22, 0.25, RGB.violet, 8); this.P.sparks(x, y, p.aim, 14, RGB.violet, 220, 0.6);
+    this.addTrauma(0.2); p.vx -= Math.cos(p.aim) * 90; p.vy -= Math.sin(p.aim) * 90;
   }
-  updateSkills(dt) {
-    const P = this.P, inp = this.input, p = this.player;
+  updateOrbs(dt) {
+    const P = this.P, HOLD = 2.4, PULL = 118;
+    for (const o of this.orbs) {
+      o.t += dt;
+      if (!o.anchored) {
+        // flight: quick, with drag; it plants itself on the first enemy or wall it meets, or when it runs out of push
+        o.fly += dt; const k = Math.exp(-dt * 3.2); o.vx *= k; o.vy *= k;
+        const nx = o.x + o.vx * dt, ny = o.y + o.vy * dt, sp = Math.hypot(o.vx, o.vy);
+        const touch = this.enemies.some((e) => !e.dead && Math.hypot(e.x - nx, (e.y - ny) * 1.2) < e.r + 12);
+        if (this.wallAt(nx, ny) || touch || sp < 90 || o.fly > 0.7) {
+          if (!this.wallAt(nx, ny)) { o.x = nx; o.y = ny; }
+          o.anchored = 0.0001; o.vx = o.vy = 0;
+          P.shock(o.x, o.y, 60, 8, 0.28, RGB.violet, 10, 3); P.ring(o.x, o.y, 4, 34, 0.3, RGB.violet, 8); P.flash(o.x, o.y, 8, 0.1, RGB.violet, 14);
+          this.pulse(o.x, o.y - 14, 180, [0.8, 0.5, 1.0], 1.6, 6); this.addTrauma(0.25); this.stop(0.03);
+        } else { o.x = nx; o.y = ny; P.add({ t: 'spark', x: o.x + rnd(-3, 3), y: o.y + rnd(-2, 2), z: 14 + rnd(-3, 3), vx: -o.vx * 0.1, vy: -o.vy * 0.1, life: 0.3, ramp: RGB.violet, drag: 2 }); }
+      } else {
+        o.anchored += dt; o.zap -= dt;
+        // gravity well: drag the pack toward the orb
+        for (const e of this.enemies) {
+          if (e.dead || e.D.boss) continue; const dx = o.x - e.x, dy = o.y - e.y, d = Math.hypot(dx, dy);
+          if (d < PULL && d > 6) { const f = (e.kind === 'carapax' ? 60 : e.kind === 'penitent' ? 190 : 420) * (1 - d / PULL * 0.5); e.vx += dx / d * f * dt; e.vy += dy / d * f * dt; if (e.dormant) this.wakePack(e); }
+        }
+        // streaks falling into the well
+        for (let k = 0; k < 2; k++) if (Math.random() < dt * 60) { const a = rnd(0, 6.28), r = rnd(40, PULL); P.add({ t: 'spark', x: o.x + Math.cos(a) * r, y: o.y + Math.sin(a) * r * 0.7, z: 14, vx: -Math.cos(a) * r * 3, vy: -Math.sin(a) * r * 2.1, life: 0.3, ramp: RGB.violet, drag: 0 }); }
+        if (Math.random() < dt * 5) P.shock(o.x, o.y, PULL * 0.8, 10, 0.32, RGB.violet, 2, 1);
+        if (o.zap <= 0) {
+          o.zap = 0.2; let n = 0;
+          const near = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - o.x, e.y - o.y) < PULL + 14).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y)).slice(0, 5);
+          for (const e of near) {
+            P.add({ t: 'arc', x: o.x, y: o.y - 14, x1: e.x, y1: e.y - 12, ramp: RGB.violet, life: 0.12 });
+            this.hurtEnemy(e, Math.round(7 * (1 + this.stats.dmg) * rnd(0.9, 1.1)), 0, 0, false); P.star(e.x, e.y - 10, rnd(0, 6.28), 6, RGB.violet); n++;
+          }
+          n += hitBreakables(this, (b) => Math.hypot(b.x - o.x, (b.y - o.y) * 1.3) < 30 + b.r, 0, -1, 1);
+          if (n) { this.pulse(o.x, o.y - 14, 120, [0.8, 0.5, 1.0], 1.0, 12); this.addTrauma(0.06); }
+        }
+        // it swells and shudders before it goes
+        const k = o.anchored / HOLD; o.L.i = 1.6 + k * 1.2 + Math.sin(o.t * 40) * 0.2 * k;
+        if (o.anchored >= HOLD) {
+          o.dead = true; const R0 = 84, base = 42 * (1 + this.stats.dmg);
+          for (const e of this.enemies) { const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy * 1.3); if (!e.dead && d < R0 + e.r) { const crit = Math.random() < this.stats.crit; this.hurtEnemy(e, Math.round(base * (crit ? 1 + this.stats.critDmg : 1)), dx / (d || 1), dy / (d || 1), crit); e.vx += dx / (d || 1) * 240; e.vy += dy / (d || 1) * 240; } }
+          hitBreakables(this, (b) => Math.hypot(b.x - o.x, (b.y - o.y) * 1.3) < R0 + b.r, 0, -1, 3);
+          P.shock(o.x, o.y, 6, R0 + 10, 0.42, RGB.violet, 6, 6); P.shock(o.x, o.y, 3, R0 * 0.6, 0.3, [RGB.violet[2], RGB.violet[3], RGB.violet[4], RGB.violet[5], [255, 255, 255], [255, 255, 255]], 10, 4);
+          P.ring(o.x, o.y, 6, R0 + 24, 0.5, RGB.violet, 0); P.flash(o.x, o.y, 16, 0.14, RGB.violet, 14); P.sparks(o.x, o.y, 0, 60, RGB.violet, 300, Math.PI); P.embers(o.x, o.y, 26, RGB.violet); P.smoke(o.x, o.y, 12, [50, 36, 70], 70); P.scorch(o.x, o.y, 9);
+          this.pulse(o.x, o.y - 10, 300, [0.85, 0.55, 1.0], 3, 4); this.stop(0.1); this.addTrauma(0.7);
+        }
+      }
+      if (Math.random() < dt * 40) P.add({ t: 'spark', x: o.x + rnd(-8, 8), y: o.y + rnd(-4, 4), z: 14 + rnd(-8, 8), vx: 0, vy: 0, vz: rnd(-10, 10), life: 0.3, ramp: RGB.violet, drag: 1 });
+      o.L.x = o.x; o.L.y = o.y - 14;
+      const bob = o.anchored ? Math.sin(o.t * 9) * 1.5 + (o.anchored > HOLD - 0.5 ? rnd(-1.5, 1.5) : 0) : 0;
+      this.R.place(o.m, o.x, o.y - 14 + bob, o.y + 2);
+      // a spinning halo and a ground ring sell it as a hovering sphere
+      P.add({ t: 'halo', once: true, x: o.x, y: o.y, z: 14 - bob, r: 12 + Math.sin(o.t * 12) * 1.5 + (o.anchored / HOLD) * 4, ph: o.t * 7, ramp: RGB.violet, life: 1 });
+      if (o.anchored) P.add({ t: 'ring', once: true, x: o.x, y: o.y, z: 0, r0: 10, r1: 10, ramp: [RGB.violet[2], RGB.violet[2]], life: 1 });
+    }
+    for (const o of this.orbs) if (o.dead) { this.remove(o.m); this.dropLight(o.L); }
+    this.orbs = this.orbs.filter((o) => !o.dead);
+  }
+  updateSkills(dt, rawDt) {
+    const p = this.player;
     for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt);
     this.anima = Math.min(this.maxAnima, this.anima + dt * 9);
     if (!p.dead && this.mode !== 'town') {
@@ -137,39 +233,9 @@ export class Game {
       const B = this.buf;
       if (B.nova > 0 && this.cds.nova <= 0) { B.nova = 0; if (spend(30)) this.castNova(); }
       if (B.lance > 0 && this.cds.lance <= 0) { B.lance = 0; if (spend(25)) this.castLance(); }
-      if (B.orb > 0 && this.cds.orb <= 0) { B.orb = 0; if (spend(40)) this.castOrb(); }
+      if (B.orb > 0 && this.cds.orb <= 0) { B.orb = 0; if (spend(35)) this.castOrb(); }
     }
-    for (const b of this.beams) {
-      b.t += dt; const k = 1 - b.t / 0.28;
-      for (let L = 0; L < b.len; L += 2) {
-        const x = b.x0 + Math.cos(b.a) * L, y = b.y0 + 12 + Math.sin(b.a) * L, w = Math.max(0, Math.round(3 * k));
-        for (let o = -w; o <= w; o++) P.add({ t: 'spark', x: x - Math.sin(b.a) * o, y: y + Math.cos(b.a) * o, z: 12, vx: 0, vy: 0, life: 0.03, ramp: [RGB.teal[1], RGB.teal[2], RGB.teal[3], RGB.teal[4], RGB.teal[5], RGB.teal[Math.abs(o) < w * 0.4 ? 5 : 3]], drag: 0 });
-        if (Math.random() < 0.08) P.add({ t: 'spark', x, y, z: 12, vx: rnd(-30, 30), vy: rnd(-30, 30), vz: rnd(0, 40), g: 60, life: 0.3, ramp: RGB.teal, drag: 2 });
-      }
-    }
-    this.beams = this.beams.filter((b) => b.t < 0.28);
-    for (const o of this.orbs) {
-      o.t += dt; o.x += o.vx * dt; o.y += o.vy * dt; o.zap -= dt;
-      if (this.wallAt(o.x, o.y)) { o.x -= o.vx * dt; o.y -= o.vy * dt; if (this.wallAt(o.x + o.vx * dt, o.y)) o.vx *= -1; if (this.wallAt(o.x, o.y + o.vy * dt)) o.vy *= -1; }
-      if (o.zap <= 0) {
-        o.zap = 0.28; let n = 0;
-        const near = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - o.x, e.y - o.y) < 90).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y)).slice(0, 3);
-        let px0 = o.x, py0 = o.y - 14;
-        for (const e of near) {
-          // jagged lightning segment
-          const ex = e.x, ey = e.y - 12, steps = Math.ceil(Math.hypot(ex - px0, ey - py0) / 5);
-          for (let i = 0; i <= steps; i++) { const t2 = i / steps; P.add({ t: 'spark', x: px0 + (ex - px0) * t2 + rnd(-2, 2), y: py0 + (ey - py0) * t2 + rnd(-2, 2) + 12, z: 12, vx: 0, vy: 0, life: 0.08, ramp: RGB.violet, drag: 0 }); }
-          this.hurtEnemy(e, Math.round(9 * (1 + this.stats.dmg)), 0, 0, false); P.star(ex, ey + 12, 0, 5, RGB.violet);
-          px0 = ex; py0 = ey; n++;
-        }
-        n += hitBreakables(this, (b) => Math.hypot(b.x - o.x, (b.y - o.y) * 1.3) < 26 + b.r, o.vx / 45, o.vy / 45, 1);
-        if (n) this.pulse(o.x, o.y - 14, 100, [0.8, 0.5, 1.0], 0.9, 10);
-      }
-      if (Math.random() < dt * 30) P.add({ t: 'spark', x: o.x + rnd(-5, 5), y: o.y + rnd(-3, 3), z: 14 + rnd(-5, 5), vx: 0, vy: 0, vz: rnd(-10, 10), life: 0.3, ramp: RGB.violet, drag: 1 });
-      o.L.x = o.x; o.L.y = o.y - 14; this.R.place(o.m, o.x, o.y - 14 + Math.sin(o.t * 6) * 2, o.y);
-    }
-    for (const o of this.orbs) if (o.t > 4) { this.remove(o.m); this.dropLight(o.L); this.P.ring(o.x, o.y, 2, 22, 0.3, RGB.violet, 6); }
-    this.orbs = this.orbs.filter((o) => o.t <= 4);
+    this.updateBeams(dt, rawDt); this.updateOrbs(dt);
   }
   toast(text, col) { this.toasts.push({ text, col, t: 0 }); if (this.toasts.length > 4) this.toasts.shift(); }
   dropLoot(x, y, kind, item) {

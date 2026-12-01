@@ -61,6 +61,24 @@ log are in `docs/ROADMAP.md`.
     room another battle... too predictable."
   - UI, HUD and menus must look AAA (ornate frames, liquid orbs). Fog is liked ("the fog is
     rad").
+- **Feedback of 1 Dec 2026** (with five reference screenshots, saved in `refs/user/1-5.webp`,
+  gitignored; 1 is the hub, 2 to 5 are dungeon/zone sections). Treat these as standing rules:
+  - The hub must be big, dense and alive like reference 1, 3 and 5: dark teal ground, organic
+    cobble and dirt paths (never straight bright brick strips on a grid), terraces with stone
+    retaining walls and stairs, water with bridges, fences, stone lanterns, clutter, NPCs doing
+    things. "Lame, small, not much going on" was the verdict on the old town.
+  - Interiors must be dense and cosy with a rich back wall; the old ones "don't look good".
+  - Dungeons must be **places with a story**, not rooms of waves: themed zones like the
+    references (camp, ruined village, alchemy lab), objectives and lore beats that progress the
+    story, enemies standing in the world rather than popping in. They should also be bigger.
+  - **Enemies must make sense in the world.** No unexplained machines (the Carapax "big metal
+    machine" was called out).
+  - **Props face the camera** (front view with a little top, like the references). Nothing drawn
+    at an isometric three-quarter turn (the old chest and bookshelf were called out).
+  - Skills must read and feel great: no slow projectiles that never arrive, no thin blink-and-miss
+    beams. E is now a fat channelled beam, R a fast orb that anchors, pulls and detonates.
+  - The main menu must look premium: painted key art, crisp native-pixel logo. **Never scale text
+    or sprites with smoothing** (the old 4x-scaled title font was "blurry, amateur").
 - They originally asked for a `/loop` workflow. Implement a roadmap item, then have a **harsh,
   separate critic subagent** blind-compare screenshots against Emberville, and repeat until the
   critic is wowed. See section 5.
@@ -122,7 +140,8 @@ log are in `docs/ROADMAP.md`.
 - `ui.js`: UI kit. Silkscreen pixel font as glyph canvases; PixelLab frames for orbs, bars, slots
   and windows (nine-slice).
 - `hud.js`, `menus.js`: pause, inventory, perks, building panel. `title.js`: title screen and
-  main menu.
+  main menu (key art `public/ui/title.png`, wordmark built in code from glyph bitmaps via
+  Scale2x, list menu).
 
 **`src/world/`**
 - `dungeon.js`: the floor generator. 140×104 tiles, about 13 rooms joined by an MST plus loops,
@@ -321,6 +340,14 @@ the system reminder. Don't commit `dist/`, `dist-single/`, `refs/` or `shots/tmp
   `game.pulse()`.
 - The particle matter layer is lit by scene lights. Things that must read in the dark need a
   glow-layer contribution (see the `bright` / `glow` options on `shatter`).
+- Transitions (`onExit`, `onDeath`, `onDescend`, `onEnter`, `onLeaveInterior`) are queued by
+  `main.js` and run between frames, never from inside `Game.update`. Tests must wait a frame.
+- One-frame particle primitives use `once: true` (drawn once, removed on the next update). Use
+  them for anything re-emitted every frame (beams, halos) instead of tiny `life` values.
+- `tools/qa/` holds the regression checks (generator fuzz and Playwright probes). Run
+  `node tools/qa/genfuzz.mjs` after touching `dungeon.js` and `node tools/qa/t_core.mjs` /
+  `t_more.mjs` after touching collision, transitions or saves. `docs/QA_REPORT.md` lists what
+  they cover.
 - Probing for missing animation frames returns 404s by design (`sheets.js` stops at the first
   missing frame).
 - Keep the user's lore names and spelling exact: Vaelora, Oru'Vex, Vexari, Orun, Lirien,
