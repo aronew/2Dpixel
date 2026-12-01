@@ -7,7 +7,8 @@ import { framesFor } from '../art/sheets.js';
 import { Particles } from '../render/particles.js';
 import { text, textOutlined, drawStinger } from '../render/hud.js';
 import { rollItem, deriveStats, itemScore, RARITY } from './loot.js';
-import { drawInventory } from '../render/inventory.js';
+import { drawInventory, drawPause, drawPerks as drawPerkCards, drawBuildingPanel, prompt as drawPrompt, PAUSE_ITEMS } from '../render/menus.js';
+import { T as UT, PAL } from '../render/ui.js';
 import { rollPerks, applyPerks, xpForLevel, PERKS } from './perks.js';
 import { BUILDINGS, COSTS, MAX_LEVEL } from '../world/town.js';
 import { ALCHEMIST, bossUpdate, makeFlask, updateFlasks, clearBossEffects } from './boss.js';
@@ -46,7 +47,7 @@ export class Game {
     // persistent run profile (survives floor changes)
     this.profile = opts.profile || { gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null };
     this.profile.level ??= 1; this.profile.xp ??= 0; this.profile.perks ??= [];
-    this.cds = { nova: 0, lance: 0, orb: 0 }; this.flasks = []; this.pools = []; this.orbTeal = SP.orb(RGB.teal, 3.5); this.boss = null; this.beams = []; this.orbs = []; this.perkChoice = null;
+    this.cds = { nova: 0, lance: 0, orb: 0 }; this.settings = opts.settings || {}; this.anima = 100; this.maxAnima = 100; this.pause = null; this.flasks = []; this.pools = []; this.orbTeal = SP.orb(RGB.teal, 3.5); this.boss = null; this.beams = []; this.orbs = []; this.perkChoice = null;
     this.icons = opts.icons || []; this.iconCanvases = opts.iconCanvases || [];
     this.loot = []; this.toasts = []; this.paused = false;
     this.coinImg = SP.coin(); this.orbHp = SP.orb(RGB.rust, 2.5); this.shardImg = SP.orb(RGB.violet, 2.5);
@@ -119,10 +120,12 @@ export class Game {
   updateSkills(dt) {
     const P = this.P, inp = this.input, p = this.player;
     for (const k in this.cds) this.cds[k] = Math.max(0, this.cds[k] - dt);
+    this.anima = Math.min(this.maxAnima, this.anima + dt * 9);
     if (!p.dead && this.mode !== 'town') {
-      if ((inp.pressed.has('KeyQ')) && this.cds.nova <= 0) this.castNova();
-      if ((inp.pressed.has('KeyE') || (inp.usingPad && inp.pad?.buttons[4]?.pressed)) && this.cds.lance <= 0) this.castLance();
-      if (inp.pressed.has('KeyR') && this.cds.orb <= 0) this.castOrb();
+      const spend = (c) => { if (this.anima < c) { this.toast('Not enough Anima', '#bd8af0'); return false; } this.anima -= c; return true; };
+      if ((inp.pressed.has('KeyQ')) && this.cds.nova <= 0 && spend(30)) this.castNova();
+      if ((inp.pressed.has('KeyE') || (inp.usingPad && inp.pad?.buttons[4]?.pressed)) && this.cds.lance <= 0 && spend(25)) this.castLance();
+      if (inp.pressed.has('KeyR') && this.cds.orb <= 0 && spend(40)) this.castOrb();
     }
     for (const b of this.beams) {
       b.t += dt; const k = 1 - b.t / 0.28;
@@ -224,8 +227,8 @@ export class Game {
     if (!quiet) { this.P.ring(x, y, 2, 14, 0.4, RGB.violet, 1); this.P.smoke(x, y, 6, [30, 22, 40]); }
   }
   pulse(x, y, r, c, i, decay) { const L = { x, y, r, c, i, base: i }; this.S.lights.push(L); this.pulses.push({ L, decay }); }
-  addTrauma(a) { this.trauma = Math.min(1, this.trauma + a); }
-  stop(s) { this.hitstop = Math.max(this.hitstop, s); }
+  addTrauma(a) { if (this.settings.shake === false) return; this.trauma = Math.min(1, this.trauma + a); }
+  stop(s) { if (this.settings.hitstop === false) return; this.hitstop = Math.max(this.hitstop, s); }
   solidAt(px, py) {
     const tx = Math.floor(px / T), ty = Math.floor(py / T);
     if (this.gateCells && this.gateCells.has(ty * 10000 + tx)) return true;
@@ -280,6 +283,7 @@ export class Game {
   remove(mesh) { this.R.scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }
   dropLight(L) { const i = this.S.lights.indexOf(L); if (i >= 0) this.S.lights.splice(i, 1); }
   num(x, y, v, crit, col, who) {
+    if (this.settings.numbers === false) return;
     // merge rapid hits on the same target into one ticking number
     const prev = who && this.nums.find((n) => n.who === who && n.t < 0.35);
     if (prev) { prev.v += v; prev.crit = prev.crit || crit; prev.t = Math.min(prev.t, 0.04); prev.y = y; return; }
@@ -334,7 +338,7 @@ export class Game {
   }
   hurtPlayer(dmg, dx, dy) {
     const p = this.player; if (p.iframes > 0 || p.dashT > 0 || p.dead) return;
-    dmg = Math.round(dmg * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; p.iframes = 0.7; this.flashRed = 0.35; this.stop(0.06); this.addTrauma(0.5);
+    dmg = Math.round(dmg * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; p.iframes = 0.7; this.flashRed = this.settings.flash === false ? 0 : 0.35; this.stop(0.06); this.addTrauma(0.5);
     p.vx += dx * 160; p.vy += dy * 160;
     this.num(p.x, p.y - 30, dmg, false, '#ff5a4a');
     this.P.sparks(p.x, p.y, Math.atan2(dy, dx), 10, RGB.rust, 120, 1.2);
@@ -351,6 +355,14 @@ export class Game {
   // ------------------------------------------------------------------ update
   update(rawDt) {
     const inp0 = this.input;
+    if (inp0.pressed.has('Escape')) {
+      if (this.pause) { if (this.pause.sub) this.pause.sub = null; else this.pause = null; }
+      else if (this.paused) this.paused = false;
+      else if (this.panel) this.panel = null;
+      else if (!this.perkChoice) this.pause = { sub: null, sel: 0 };
+      inp0.pressed.delete('Escape');
+    }
+    if (this.pause) { inp0.poll(); this.handlePauseInput(); inp0.endFrame(); return; }
     if (inp0.pressed.has('KeyI') || inp0.pressed.has('Tab')) { this.paused = !this.paused; }
     if (this.paused) { inp0.poll(); this.handleInventoryClicks(); inp0.endFrame(); return; }
     if (this.perkChoice) {
@@ -507,7 +519,8 @@ export class Game {
     this.prompt = best;
     if (this.panel) {
       if (inp.pressed.has('Escape') || (this.panel.it !== best && !this.panel.sticky)) this.panel = null;
-      else if (inp.pressed.has('KeyE') && this.panel.t > 0.15) this.panelAction();
+      else if ((inp.pressed.has('KeyE') || (inp.mouse.down && !this.wasDownP && this.panel.btnHover)) && this.panel.t > 0.15) this.panelAction();
+      this.wasDownP = inp.mouse.down;
       if (this.panel) this.panel.t += dt;
     } else if (best && (inp.pressed.has('KeyE') || (inp.usingPad && inp.pad?.buttons[0]?.pressed))) {
       if (best.kind === 'portal') { this.P.ring(p.x, p.y, 2, 50, 0.8, RGB.violet); this.addTrauma(0.4); this.leaving = 0.9; this.leaveTo = 'spire'; }
@@ -546,40 +559,11 @@ export class Game {
   }
   drawTown(ctx) {
     const cx = Math.round(this.cam.x + this.shake.x), cy = Math.round(this.cam.y + this.shake.y);
-    if (this.prompt && !this.panel) {
-      const it = this.prompt, s = it.label.toUpperCase(), x = Math.round(it.x - cx), y = Math.round(it.y - cy) - (it.kind === 'portal' ? 100 : 96);
-      const w = s.length * 4 + 18;
-      ctx.fillStyle = 'rgba(11,8,13,0.8)'; ctx.fillRect(x - w / 2, y - 3, w, 11);
-      ctx.fillStyle = '#8a5e34'; ctx.fillRect(x - w / 2, y - 3, w, 1); ctx.fillRect(x - w / 2, y + 7, w, 1);
-      ctx.fillStyle = '#e0b56c'; ctx.fillRect(x - w / 2 + 2, y - 1, 7, 7); text(ctx, 'E', x - w / 2 + 4, y, '#0b080d', null);
-      text(ctx, s, x - w / 2 + 12, y, '#f2e8dc');
-    }
-    if (!this.panel || this.panel.it.kind !== 'building') return;
-    const it = this.panel.it, b = BUILDINGS.find((q) => q.id === it.id), pr = this.profile, L = pr.town[b.id] || 0;
-    const W = 230, H = 112, x = Math.round(this.NW / 2 - W / 2), y = Math.round(this.NH / 2 - H / 2) - 30;
-    const R2 = (c, a, b2, w, h) => { ctx.fillStyle = c; ctx.fillRect(a, b2, w, h); };
-    R2('#0b080d', x - 2, y - 2, W + 4, H + 4); R2('#8a5e34', x - 1, y - 1, W + 2, H + 2);
-    for (let j = 0; j < H; j++) R2(`rgb(${40 - j / 8 | 0},${30 - j / 10 | 0},${50 - j / 6 | 0})`, x, y + j, W, 1);
-    textOutlined(ctx, (L ? b.name : 'Ruins of the ' + b.name.split(' ').slice(-1)[0]).toUpperCase(), x + 8, y + 7, '#f6dc9c');
-    text(ctx, L ? `LEVEL ${L} / ${MAX_LEVEL}` : 'ABANDONED', x + 8, y + 16, '#8f8b98', null);
-    const line = L ? b.lines[Math.floor(this.t / 6) % b.lines.length] : 'Rubble, ivy and silence. It could live again.';
-    const words = ('"' + line + '"').toUpperCase().split(' '); let ln = '', ly = y + 28;
-    for (const w of words) { if ((ln + ' ' + w).length * 4 > W - 16) { text(ctx, ln.trim(), x + 8, ly, '#c4c0bf', null); ly += 8; ln = ''; } ln += ' ' + w; }
-    text(ctx, ln.trim(), x + 8, ly, '#c4c0bf', null);
-    R2('#5e3c22', x + 8, y + 58, W - 16, 1);
-    if (L) text(ctx, 'NOW: ' + b.bonus(L).toUpperCase(), x + 8, y + 64, '#7fe07f', null);
-    if (L < MAX_LEVEL) {
-      const c = COSTS[L], ok = pr.gold >= c.gold && pr.shards >= c.shards;
-      text(ctx, (L ? 'NEXT: ' : 'REBUILD: ') + b.bonus(L + 1).toUpperCase(), x + 8, y + 74, '#e6c6ff', null);
-      const ic = this.iconCanvases;
-      if (ic[29]) ctx.drawImage(ic[29], 8, 8, 16, 16, x + 8, y + 84, 10, 10); text(ctx, `${c.gold}`, x + 20, y + 87, pr.gold >= c.gold ? '#f6dc9c' : '#e0603a', null);
-      if (ic[30]) ctx.drawImage(ic[30], 8, 8, 16, 16, x + 52, y + 84, 10, 10); text(ctx, `${c.shards}`, x + 64, y + 87, pr.shards >= c.shards ? '#e6c6ff' : '#e0603a', null);
-      const bx = x + W - 86, by = y + 82, flashErr = this.panel.err > 0 && Math.floor(this.t * 20) % 2;
-      if (this.panel.err) this.panel.err -= 1 / 60;
-      R2('#0b080d', bx - 1, by - 1, 80, 14); R2(ok ? (flashErr ? '#e0603a' : '#8a5e34') : '#332c3a', bx, by, 78, 12);
-      textOutlined(ctx, (L ? 'E  UPGRADE' : 'E  REBUILD'), bx + 10, by + 4, ok ? '#f6dc9c' : '#6a6074');
-    } else text(ctx, 'FULLY RESTORED', x + 8, y + 74, '#e0b56c', null);
-    text(ctx, 'ESC CLOSE', x + W - 44, y + H - 9, '#6a6074', null);
+    if (this.prompt && !this.panel && !this.pause) { const it = this.prompt; drawPrompt(ctx, Math.round(it.x - cx), Math.round(it.y - cy) - (it.kind === 'portal' ? 104 : 100), it.label); }
+    if (!this.panel || this.panel.it.kind !== 'building' || this.pause) return;
+    const it = this.panel.it, b = BUILDINGS.find((q) => q.id === it.id), L = this.profile.town[b.id] || 0;
+    if (this.panel.err) this.panel.err -= 1 / 60;
+    this.panel.btnHover = drawBuildingPanel(ctx, this.NW, this.NH, this, b, L, MAX_LEVEL, COSTS);
   }
 
   roomAt(x, y) {
@@ -768,64 +752,39 @@ export class Game {
     for (const n of this.nums) {
       const k = n.t / 0.8, rise = 16 * Math.sqrt(k) + (n.crit ? 6 : 0) - 10 * k * k;
       const x = Math.round(n.x + n.vx * n.t - cx), y = Math.round(n.y - cy - rise);
-      const col = n.col || (n.crit ? '#f7d27a' : '#e6e2da');
+      const col = n.col || (n.crit ? '#ffd27a' : '#f2ece4');
       if (k > 0.8 && Math.floor(n.t * 30) % 2) continue;
-      const sc = n.crit && n.t < 0.09 ? 2 : 1;
-      const s = String(n.v), w = s.length * 4 * sc;
-      ctx.save(); ctx.translate(x - (w >> 1), y - 2 * sc); ctx.scale(sc, sc);
-      for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) text(ctx, s, ox, oy, '#0b080d', null);
-      text(ctx, s, 0, 0, col, '#0b080d'); ctx.restore();
+      UT(ctx, n.v, x, y - 4, { a: 'c', f: n.crit ? (n.t < 0.12 ? 'T' : 'b') : 'b', c: col });
     }
-    this.toasts.forEach((t, i) => { if (t.t > 2.0 && Math.floor(t.t * 20) % 2) return; textOutlined(ctx, t.text.toUpperCase(), 12, 220 + i * 9, t.col); });
+    this.toasts.forEach((t, i) => { if (t.t > 2.0 && Math.floor(t.t * 20) % 2) return; UT(ctx, t.text, 12, 230 + i * 11, { c: t.col }); });
+    if (this.pause) { this.pause.hover = drawPause(ctx, this.NW, this.NH, this); this.drawCursor(ctx); return; }
     if (this.paused) { this.invHover = drawInventory(ctx, this.NW, this.NH, this, this.iconCanvases); this.drawCursor(ctx); return; }
-    if (this.perkChoice) { this.drawPerks(ctx); this.drawCursor(ctx); return; }
+    if (this.perkChoice) { drawPerkCards(ctx, this.NW, this.NH, this); this.drawCursor(ctx); return; }
     if (this.banner) { this.banner.t += 1 / 60; if (this.banner.t > 1.75) this.banner = null; else drawStinger(ctx, this.NW, this.banner); }
     this.drawCursor(ctx);
   }
 
-  drawPerks(ctx) {
-    const pc = this.perkChoice, W = this.NW, H = this.NH, k = Math.min(1, pc.t / 0.25);
-    const R = (col, a, b, w, h) => { ctx.fillStyle = col; ctx.fillRect(a, b, w, h); };
-    // heavy vignette dim so the cards own the screen
-    R(`rgba(6,3,9,${0.78 * k})`, 0, 0, W, H);
-    for (let i = 0; i < 40; i++) { ctx.fillStyle = `rgba(6,3,9,${0.02 * k})`; ctx.fillRect(i * 4, 0, W - i * 8, H); }
-    const title = 'A MEMORY RETURNS';
-    ctx.save(); ctx.translate(Math.round(W / 2 - title.length * 4), 46); ctx.scale(2, 2);
-    for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) text(ctx, title, ox / 2, oy / 2, '#0b080d', null);
-    text(ctx, title, 0, 0, '#e6c6ff', null); ctx.restore();
-    const sub = `LEVEL ${this.profile.level}  -  CHOOSE AN ECHO`;
-    text(ctx, sub, Math.round(W / 2 - sub.length * 2), 64, '#b9874a', null);
-    const CW = 118, CH = 176, gap = 14, x0 = Math.round(W / 2 - (CW * 3 + gap * 2) / 2);
-    const mx = this.input.mouse.x, my = this.input.mouse.y; pc.hover = -1;
-    pc.options.forEach((o, i) => {
-      const delay = Math.max(0, Math.min(1, (pc.t - i * 0.07) / 0.2));
-      const x = x0 + i * (CW + gap), hov = mx >= x && mx < x + CW && my >= 80 && my < 80 + CH;
-      const y = 80 + Math.round((1 - delay) * 40) - (hov ? 3 : 0);
-      if (delay <= 0) return; if (hov) pc.hover = i;
-      // card body: bronze frame, gradient fill, corner studs
-      R('#0b080d', x - 2, y - 2, CW + 4, CH + 4);
-      R(hov ? '#e0b56c' : '#8a5e34', x - 1, y - 1, CW + 2, CH + 2);
-      for (let j = 0; j < CH; j++) { const t = j / CH; R(`rgb(${Math.round(42 - 20 * t)},${Math.round(30 - 16 * t)},${Math.round(58 - 26 * t)})`, x, y + j, CW, 1); }
-      R('#0b080d', x + 4, y + 4, CW - 8, 1); R('#0b080d', x + 4, y + CH - 5, CW - 8, 1);
-      for (const [cx, cy] of [[x + 3, y + 3], [x + CW - 4, y + 3], [x + 3, y + CH - 4], [x + CW - 4, y + CH - 4]]) { R('#0b080d', cx - 1, cy - 1, 3, 3); R('#f6dc9c', cx, cy, 1, 1); }
-      // icon medallion with glow halo
-      const cx = x + CW / 2, cy = y + 46;
-      for (let r = 26; r > 0; r -= 2) { ctx.fillStyle = `rgba(185,127,224,${(hov ? 0.05 : 0.03) * (26 - r) / 4})`; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); }
-      R('#0b080d', cx - 21, cy - 21, 42, 42); R(hov ? '#b9874a' : '#5e3c22', cx - 20, cy - 20, 40, 40); R('#1a1222', cx - 18, cy - 18, 36, 36); R(hov ? '#4a2a6a' : '#2e1c42', cx - 16, cy - 16, 32, 32);
-      const ic = this.iconCanvases[o.icon]; if (ic) ctx.drawImage(ic, Math.round(cx - ic.width / 2), Math.round(cy - ic.height / 2));
-      // divider + name + description
-      R('#5e3c22', x + 14, y + 78, CW - 28, 1); R('#b9874a', x + CW / 2 - 2, y + 77, 4, 3);
-      const nm = o.name.toUpperCase(); textOutlined(ctx, nm, Math.round(cx - nm.length * 2), y + 86, hov ? '#f6dc9c' : '#e6c6ff');
-      const words = o.desc.toUpperCase().split(' '); const lines = []; let line = '';
-      for (const w of words) { if ((line + ' ' + w).trim().length * 4 > CW - 16) { lines.push(line.trim()); line = ''; } line += ' ' + w; }
-      lines.push(line.trim());
-      lines.forEach((l, li) => text(ctx, l, Math.round(cx - l.length * 2), y + 102 + li * 9, '#c4c0bf', null));
-      // owned count + key hint plate
-      const owned = this.profile.perks.filter((p) => p === o.id).length;
-      if (owned) text(ctx, `OWNED ${owned}`, Math.round(cx - 16), y + CH - 32, '#8f8b98', null);
-      R('#0b080d', cx - 8, y + CH - 20, 16, 11); R(hov ? '#b9874a' : '#5e3c22', cx - 7, y + CH - 19, 14, 9);
-      textOutlined(ctx, String(i + 1), cx - 1, y + CH - 17, '#f6dc9c');
-    });
+  handlePauseInput() {
+    const P = this.pause, inp = this.input, click = inp.mouse.down && !this.wasDown; this.wasDown = inp.mouse.down;
+    const n = P.rows || 1;
+    if (inp.pressed.has('KeyS') || inp.pressed.has('ArrowDown')) P.sel = (P.sel + 1) % n;
+    if (inp.pressed.has('KeyW') || inp.pressed.has('ArrowUp')) P.sel = (P.sel + n - 1) % n;
+    const go = inp.pressed.has('Enter') || inp.pressed.has('Space') || (click && P.hover >= 0);
+    if (!go) return;
+    const i = click ? P.hover : P.sel;
+    if (P.sub === 'settings') {
+      const keys = ['shake', 'numbers', 'hitstop', 'flash'];
+      if (i < keys.length) { this.settings[keys[i]] = this.settings[keys[i]] === false; this.onSettings && this.onSettings(this.settings); }
+      else { P.sub = null; P.sel = 2; }
+      return;
+    }
+    if (P.sub === 'controls') { P.sub = null; P.sel = 3; return; }
+    const item = PAUSE_ITEMS(this.mode)[i];
+    if (item === 'Resume') this.pause = null;
+    else if (item === 'Inventory') { this.pause = null; this.paused = true; }
+    else if (item === 'Settings') { P.sub = 'settings'; P.sel = 0; }
+    else if (item === 'Controls') { P.sub = 'controls'; P.sel = 0; }
+    else if (item === 'Retreat to Vaelora') { this.pause = null; this.onDeath && this.onDeath(true); }
   }
 
   handleInventoryClicks() {
