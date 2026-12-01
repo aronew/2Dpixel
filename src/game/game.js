@@ -820,11 +820,10 @@ export class Game {
     for (const e of this.enemies) if (e.alertT > 0) {
       const k = 1 - e.alertT / 0.55, pop = k < 0.15 ? -2 : 0, h = e.kind === 'carapax' ? 54 : e.D.boss ? 80 : e.kind === 'penitent' ? 40 : e.D.hop ? 26 : 34;
       if (e.alertT < 0.12 && Math.floor(e.alertT * 40) % 2) continue;
-      const X = Math.round(e.x - cx) - 1, Y = Math.round(e.y - cy) - h - 10 + pop;
+      const X = Math.round(e.x - cx), Y = Math.round(e.y - cy) - h - 6 + pop;
       const R2 = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, hh); };
-      R2('#0b080d', X - 1, Y - 1, 5, 9); R2('#0b080d', X - 1, Y + 9, 5, 5);
-      R2('#ffd24a', X, Y, 3, 7); R2('#fff3c4', X, Y, 1, 6); R2('#c47a1a', X + 2, Y + 1, 1, 6);
-      R2('#ffd24a', X, Y + 10, 3, 3); R2('#fff3c4', X, Y + 10, 1, 1);
+R2('#0b080d', X - 1, Y - 1, 3, 6); R2('#0b080d', X - 1, Y + 5, 3, 3);
+      R2('#ffd24a', X, Y, 1, 4); R2('#ffd24a', X, Y + 6, 1, 1);
     }
     for (const n of this.nums) {
       const k = n.t / 0.8, rise = 16 * Math.sqrt(k) + (n.crit ? 6 : 0) - 10 * k * k;
