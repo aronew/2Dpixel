@@ -118,6 +118,10 @@ log are in `docs/ROADMAP.md`.
     sends you to the next level.
   - "Right now it is a bunch of randomness with tight rooms" and "all the same looking": each
     section needs its own identity.
+- **Town must read as an actual town** (1 Dec, reference `refs/user/13.png`): streets lined with
+  buildings, each building with its own character and a fenced yard that shows what it is (the
+  reference has a house with a huge cauldron and pipes beside it), paved lanes between them. "Not
+  a square with a bunch of random carts and boxes everywhere."
 - They originally asked for a `/loop` workflow. Implement a roadmap item, then have a **harsh,
   separate critic subagent** blind-compare screenshots against Emberville, and repeat until the
   critic is wowed. See section 5.
