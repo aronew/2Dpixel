@@ -1,20 +1,29 @@
-# Vaelora roadmap (one item per /loop iteration, critic-gated)
+# Vaelora roadmap
 
-Each item: implement, screenshot, blind side-by-side critic vs Emberville references, fix the top
-issues, commit.
+Work one item per loop iteration: implement it, screenshot it, run the blind critic against the
+Emberville references (see CLAUDE.md, "The benchmark"), fix the top issues, then commit.
 
-- [x] 1. Wanderer and Acolyte in-engine: PixelLab sprites (8 directions, idle and walk animations), palette-matched, in the test scene
-- [x] 2. Core twin-stick controls: WASD/stick move, mouse/right-stick aim, Anima bolt fire, wing-dash with i-frames, wall collision, smooth pixel-snapped camera
-- [ ] 3. Combat feel: hit flash, knockback, hit-stop, trauma screen shake, damage numbers, impact particles, muzzle flash, death bursts, light pulses
-- [ ] 4. Enemy roster v1 with AI: Ashen Acolyte (ranged censer orbs), Hollow Penitent (hooded brute charge), Blight Brood (bursts into mites), plus telegraphs
-- [ ] 5. Procedural Spire floors: room-graph generator, Vat Depths biome tileset (teal labs, vats, pipes), doors, room-clear lock-ins
-- [x] 6. Loot: rarity tiers, drop beams, pickups, affix-rolled gear, inventory/equipment UI
-- [x] 7. Progression: XP, levels, perks; 4 skills with cooldowns
-- [x] 8. Boss: the Alchemist (multi-phase, arena, intro)
-- [x] 9. Hub town Vaelora: buildings, rescued Rootlings, vendors, upgrades, return portal
-- [ ] 10. Biomes 2-3: Blighted Mire, Deep-Glow Caverns (plus enemy variants, tethered Vexari/Orun boss)
-- [ ] 11. Audio: SFX and music
-- [ ] 12. Title screen, pause/settings, save/load, run summary
+## Done
+- [x] 1. Wanderer and the Choir enemies in-engine: PixelLab chibi sprites (8 directions, idle and walk/run)
+- [x] 2. Twin-stick controls: move, aim, Anima bolts, wing-dash with i-frames, collision, pixel-snapped camera with room framing
+- [x] 3. Combat feel: hit flash, knockback, hit-stop, trauma shake, merged damage numbers, slash and muzzle VFX, light pulses, a red "!" when an enemy notices you (no red attack telegraphs, by the user's request)
+- [x] 4. Enemy roster: acolyte, penitent, imp, biter, spitter, Carapax elite
+- [x] 5. Procedural Spire floors: rooms with an MST plus loops, a cavern per floor, terraces, water and fords, gates, flagstone zones
+- [x] 6. Loot: rarity tiers, beams, affixes, inventory and equipment UI
+- [x] 7. Progression: XP, levels, perk cards, Q/E/R skills that cost Anima
+- [x] 8. Boss: the Alchemist (multi-phase, intro, arena)
+- [x] 9. Hub town Vaelora: restorable buildings, Rootlings, keepers, the portal to the Spire
+- [x] 9b. Building interiors (hall plus two wings, Emberville-style walls), title screen, pause and settings, save
+- [x] 9c. Everything is breakable (props shatter into sprite chunks); enemy deaths shatter the body and release Anima souls
+- [x] 9d. Pacing: roaming camps in open rooms, only 1–2 lockdown arenas per floor, treasure and quiet rooms
+
+## Next
+- [ ] 10. Biomes 2–3: Blighted Mire, Deep-Glow Caverns (tilesets, props, enemy variants, a tethered Vexari or Orun boss)
+- [ ] 11. Audio: SFX for every hit, break and death, plus music (PixelLab has music and SFX generation)
+- [ ] 12. A run summary screen, and more hub-upgrade depth (vendors with stock, a stash, a kitchen)
+- [ ] 13. Exploration rewards: secret rooms, shrines with buffs, lore pages (memory fragments from LORE.md), elite packs with modifiers
+- [ ] 14. Controller polish, a settings audit, performance pass (particle counts, dormant enemy cost)
+- [ ] 15. Re-run the critic loop on the newest builds (the last critic round predates interiors, breakables and the pacing changes)
 
 ## Critic log
 - Round 7: our dungeon frame beat the Emberville reference in pair 0 (6.5 vs 5.5), winning on environment, props and lighting. Pair 1 was lost to the Spider Matriarch boss shot. That led to the Carapax elite, room-framing camera, wall-top rubble and no-repeat set pieces.
