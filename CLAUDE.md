@@ -86,6 +86,8 @@ log are in `docs/ROADMAP.md`.
   - Secret rooms; locked doors whose key must be found; floor spikes that rise on a cycle
     (dashing over them is safe); wall arrow traps that need timing.
   - **It must be challenging.** "Enemies are really easy to kill and the player never dies."
+- **Hero readability (1 Dec):** a little soft bloom around the hero is wanted, with edges faded so
+  no circle is visible. No hard-edged discs or rings of light around characters.
 - They originally asked for a `/loop` workflow. Implement a roadmap item, then have a **harsh,
   separate critic subagent** blind-compare screenshots against Emberville, and repeat until the
   critic is wowed. See section 5.
