@@ -116,7 +116,7 @@ async function start() {
       const k = BUILDINGS.filter((b) => (profile.town[b.id] || 0) > 0).length / BUILDINGS.length;
       R.ambient.setRGB(0.5 + 0.48 * k, 0.56 + 0.4 * k, 0.74 + 0.16 * k);
       u.fogAmt.value = 0.4 - 0.16 * k; u.fogCol.value.setRGB(0.34, 0.5, 0.46); u.vign.value = 0.5 - 0.15 * k;
-    } else { R.ambient.setRGB(0.42, 0.45, 0.62); u.fogAmt.value = 0.3; u.fogCol.value.setRGB(0.24, 0.27, 0.36); u.vign.value = 0.45; }
+    } else { R.ambient.setRGB(0.6, 0.66, 0.82); u.fogAmt.value = 0.22; u.fogCol.value.setRGB(0.24, 0.27, 0.36); u.vign.value = 0.45; }
   };
   const build = (spawn) => {
     if (mode === 'arena') { S = setupTestScene(R, { dynamic: true }); }

@@ -99,6 +99,6 @@ const FUZZ = (opts) => {
       p.x = (sx + .5) * T; p.y = (sy + .5) * T; p.iframes = 1e9; window.__step(40);
       const seen = bfs(g, sx, sy); return { genSeed: g.map.seed, roomActive: !!room.active, gatesRaised: (g.gates || []).length, startRoomReachableWhileLocked: !!seen[st.cy * g.map.w + st.cx] }; }, tiles); await ctx.close(); }
   { const { page, logs, ctx } = await open('/?notitle&scene=dungeon&scale=1&fresh&seed=-907'); await page.evaluate(STEP); // generator seed 70
-    out.T21_exitUnreachable = await page.evaluate((src) => { const bfs = eval(src); const g = window.__game, st = g.map.start, ex = g.map.exit; const seen = bfs(g, st.cx, st.cy); let any = false; for (let y = ex.y; y < ex.y + ex.h; y++) for (let x = ex.x; x < ex.x + ex.w; x++) if (seen[y * g.map.w + x]) any = true; return { genSeed: g.map.seed, exitRoomReachableFromStart: any }; }, tiles); await ctx.close(); }
+    out.T21_exitUnreachable = await page.evaluate((src) => { const bfs = eval(src); const g = window.__game, st = g.map.start, ex = g.map.exit; g.lockCells = null; /* the Warden's Gate is locked by design; test the ground itself */ const seen = bfs(g, st.cx, st.cy); let any = false; for (let y = ex.y; y < ex.y + ex.h; y++) for (let x = ex.x; x < ex.x + ex.w; x++) if (seen[y * g.map.w + x]) any = true; return { genSeed: g.map.seed, exitRoomReachableFromStart: any }; }, tiles); await ctx.close(); }
 }
 console.log(JSON.stringify(out, null, 1)); await browser.close();

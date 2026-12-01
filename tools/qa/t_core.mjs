@@ -17,7 +17,7 @@ const out = {};
     const g = window.__game, ex = g.map.exit, T = 16, p = g.player; const r = { genSeed: g.map.seed, exit: [ex.x, ex.y, ex.w, ex.h, ex.cx, ex.cy] };
     // drop the hero well inside the exit room
     let sx = 0, sy = 0; for (let y = ex.y + 2; y < ex.y + ex.h - 2 && !sx; y++) for (let x = ex.x + 2; x < ex.x + ex.w - 2; x++) if (!g.solidAt((x + .5) * T, (y + .5) * T)) { sx = (x + .5) * T; sy = (y + .5) * T; break; }
-    p.x = sx; p.y = sy; p.iframes = 1e9;
+    p.x = sx; p.y = sy; p.iframes = 1e9; (g.S.captives || []).forEach((c) => g.freeCaptive(c));
     window.__step(5); r.activated = !!ex.active; r.gates = (g.gates || []).length;
     for (let k = 0; k < 400 && !g.portal; k++) { for (const e of g.enemies) if (e.room === ex && !e.dead) { e.hp = 0; g.killEnemy(e, 1, 0); } window.__step(2); }
     r.portal = g.portal && [g.portal.x, g.portal.y]; if (!g.portal) return r;
@@ -34,7 +34,7 @@ const out = {};
   const { page, logs, ctx } = await open('/?notitle&scene=dungeon&scale=1&fresh&seed=-976'); await page.evaluate(STEP);
   out.T3_dieWhileLeaving = await page.evaluate(async () => {
     const g = window.__game, ex = g.map.exit, T = 16, p = g.player; const r = { genSeed: g.map.seed, floor: g.floor };
-    p.x = (ex.cx + .5) * T; p.y = (ex.y + ex.h - 3) * T; p.iframes = 1e9; window.__step(5);
+    p.x = (ex.cx + .5) * T; p.y = (ex.y + ex.h - 3) * T; p.iframes = 1e9; (g.S.captives || []).forEach((c) => g.freeCaptive(c)); /* the stair also needs the captives freed */ window.__step(5);
     for (let k = 0; k < 400 && !g.portal; k++) { for (const e of g.enemies) if (e.room === ex && !e.dead) { e.hp = 0; g.killEnemy(e, 1, 0); } window.__step(2); }
     if (!g.portal) return { ...r, err: 'no portal' };
     r.portalSolid = g.solidAt(g.portal.x, g.portal.y);
