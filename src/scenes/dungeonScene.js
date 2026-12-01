@@ -25,13 +25,13 @@ function wallLantern(tone = 0) {
 // glints travelling along it (four frames)
 function leakFrames(seed, len = 78) {
   const w = 60, h = len + 16, pts = []; let x = w / 2;
-  for (let y = 0; y < len; y++) { x += (fbm(y / 17, seed * 0.37, seed + 1, 2) - 0.5) * 1.5 + (y > len * 0.5 ? 0.12 : -0.06); x = Math.max(8, Math.min(w - 16, x)); pts.push([x, y]); }
+  for (let y = 0; y < len; y++) { x += Math.sin(y / 9 + seed) * 0.55 + (fbm(y / 13, seed * 0.37, seed + 1, 2) - 0.5) * 1.6; x = Math.max(8, Math.min(w - 16, x)); pts.push([x, y]); }
   const ex = pts[len - 1][0] + 2, ey = len + 5;
   return [0, 1, 2, 3].map((f) => {
     const img = new Img(w, h), emi = new Img(w, h);
     const px = (X, Y, c, e) => { X = Math.round(X); Y = Math.round(Y); img.set(X, Y, c); emi.set(X, Y, c, e); };
     for (let j = -8; j <= 8; j++) for (let i = -17; i <= 17; i++) { const d = (i * i) / 289 + (j * j) / 64 + (fbm((ex + i) / 5, (ey + j) / 4, seed + 4, 2) - 0.5) * 0.5; if (d > 1) continue; const rip = Math.abs(d - ((f * 0.22 + 0.15) % 1)) < 0.07; px(ex + i, ey + j, d > 0.78 ? [18, 80, 84] : rip ? [120, 226, 210] : [30, 128, 124], d > 0.78 ? 30 : rip ? 150 : 64); }
-    pts.forEach(([cx, y], i) => { const wd = 2.2 + (i / len) * 1.8 + Math.sin(i / 7 + seed) * 0.9; for (let dx = -Math.ceil(wd) - 1; dx <= Math.ceil(wd) + 1; dx++) { const a = Math.abs(dx); if (a > wd + 1) continue; const gl = (((i - f * 6) % 24) + 24) % 24 < 3 && a < wd * 0.6; px(cx + dx, y, a > wd ? [18, 80, 84] : gl ? [170, 244, 232] : (dx < 0 && a > wd - 1.2) ? [54, 170, 158] : [30, 128, 124], a > wd ? 24 : gl ? 190 : 58); } });
+    pts.forEach(([cx, y], i) => { const wd = 2.2 + (i / len) * 1.8 + Math.sin(i / 7 + seed) * 0.9; for (let dx = -Math.ceil(wd) - 1; dx <= Math.ceil(wd) + 1; dx++) { const a = Math.abs(dx); if (a > wd + 1) continue; const gl = (((i - f * 6) % 24) + 24) % 24 < 3 && a < wd * 0.6; px(cx + dx, y, a > wd ? [18, 80, 84] : gl ? [170, 244, 232] : (dx < 0 && a > wd - 1.2) ? [54, 170, 158] : [30, 128, 124], a > wd ? 16 : gl ? 170 : 40); } });
     return { img, emi };
   });
 }
@@ -188,6 +188,7 @@ export function setupDungeonScene(R, map, PR = null) {
   let notes = 0;
   for (const r of map.rooms) {
     const placed = []; // [x, y, halfWidth] footprints already taken in this room
+    const L0 = lights.length;
     const doors = r.doors || [];
     const keepOut = [];  // [tx, ty, rx, ry] tile boxes nothing may stand in
     if (r.captive) keepOut.push([r.captive[0], r.captive[1], 2, 2]);
@@ -348,6 +349,8 @@ export function setupDungeonScene(R, map, PR = null) {
       const bz = prop({ ...br, name: 'brazier', r: 5, w: 14, h: 14, brk: 'brazier' }, x, y);
       const fm = flameOn(x, y - 12, y + 1, true, bz); const bl = light(x, y - 8, 210, [1.0, 0.5, 0.18], 2.1, 0.1); if (bz.hp !== undefined) { bz.L = bl; bz.extra = [fm]; }
     }
+    // no room is left dim: where the dressing brought few lights of its own, lamps stand out on the floor
+    if (lights.length - L0 < 4) for (const fx of [0.2, 0.8]) put(K === 'chapel' || K === 'memory' || K === 'store' ? 'candelabra' : 'lamp', (r.x + r.w * fx) * T, (r.y + r.h * 0.48) * T);
     // loose life on the open floor: fluid, drains, debris, a few props drifting off the walls
     const nP = 1 + ri(3);
     for (let i = 0; i < nP; i++) { const tx = r.x + 2 + ri(Math.max(1, r.w - 4)), ty = r.y + 3 + ri(Math.max(1, r.h - 5)); if (isFloor(tx, ty) && isFloor(tx + 1, ty) && isFloor(tx - 1, ty)) decal(K === 'vathall' || K === 'lab' || K === 'pump' ? spill(ri(999), 14 + ri(14), 6 + ri(4)) : SP.puddle(ri(999), 16 + ri(14), 7 + ri(4)), tx * T + 8, ty * T + 8); }
