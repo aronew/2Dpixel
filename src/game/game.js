@@ -80,7 +80,7 @@ export class Game {
     this.boltImg = SP.bolt(); this.orbImg = SP.orb(RGB.ember);
     this.P = new Particles(R, NW, NH);
     const st0 = scene.map.start, sa = scene.map.spawnAt, st = sa ? { cx: sa[0], cy: sa[1] } : st0;   // beside the vat the hero woke in
-    const p = this.player = { x: opts.spawn ? opts.spawn[0] : st ? (st.cx + 0.5) * T : 18 * T, y: opts.spawn ? opts.spawn[1] : st ? (st.cy + 0.5) * T : 14 * T, vx: 0, vy: 0, aim: 0, face: Math.PI / 2, dashT: 0, dashCd: 0, fireCd: 0, moving: false, animT: 0, r: 4, hp: 240, maxHp: 240, iframes: 0, ghostT: 0, dead: 0 };
+    const p = this.player = { x: opts.spawn ? opts.spawn[0] : st ? (st.cx + 0.5) * T : 18 * T, y: opts.spawn ? opts.spawn[1] : st ? (st.cy + 0.5) * T : 14 * T, vx: 0, vy: 0, aim: 0, face: Math.PI / 2, dashT: 0, dashCd: 0, fireCd: 0, moving: false, animT: 0, r: 4, hp: 130, maxHp: 130, iframes: 0, ghostT: 0, dead: 0 };
     p.shadow = R.sprite(SP.shadowBlob(14, 6), { kind: 2, x: p.x, y: p.y, ax: 7, ay: 3 });
     // a soft halo instead of a drawn foot ring: it fades to nothing, so no circle shows on the floor
     p.ring = R.sprite(SP.softGlow(46, 42), { kind: 1, x: p.x, y: p.y, ax: 23, ay: 33, alpha: 0.28 });
@@ -115,9 +115,9 @@ export class Game {
   get inv() { return this.profile.inv; } get equip() { return this.profile.equip; }
   applyStats(heal = false) {
     const s = this.stats = applyPerks(deriveStats(this.profile.equip), this.profile.perks || []), p = this.player;
-    s.potionCap = 3; s.potionPower = 1; s.xpGain = 1;
+    s.potionCap = 2; s.potionPower = 1; s.xpGain = 1;
     for (const b of BUILDINGS) { const L = (this.profile.town || {})[b.id] || 0; if (L) b.apply(s, L); }
-    const was = p.maxHp; p.maxHp = Math.round(240 + s.maxHp); p.hp = Math.min(p.maxHp, p.hp + (heal ? Math.max(0, p.maxHp - was) : 0));
+    const was = p.maxHp; p.maxHp = Math.round(130 + s.maxHp); p.hp = Math.min(p.maxHp, p.hp + (heal ? Math.max(0, p.maxHp - was) : 0));
   }
   gainXp(n) {
     const pr = this.profile; pr.xp += Math.round(n * (this.stats?.xpGain || 1));
@@ -436,12 +436,35 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ combat events
+  // Anima Siphon: tearing through a staggered enemy rips its stolen Anima free. This is the hero's main heal.
+  siphon(e) {
+    const p = this.player, P = this.P, dx = p.dashDir ? p.dashDir[0] : 1, dy = p.dashDir ? p.dashDir[1] : 0;
+    e.stagT = 0; e.stagCd = e.D.boss ? 6 : 3;
+    const heal = Math.round(p.maxHp * (e.D.boss || e.D.big ? 0.22 : 0.14)); p.hp = Math.min(p.maxHp, p.hp + heal); this.anima = Math.min(this.maxAnima, this.anima + 14);
+    this.num(p.x, p.y - 34, '+' + heal, false, '#7fe07f');
+    P.slash(e.x, e.y + 2, Math.atan2(dy, dx), 1, 6, 30, 3.0, [RGB.teal[1], RGB.teal[2], RGB.teal[3], RGB.teal[4], RGB.teal[5], [255, 255, 255]], 0.22);
+    P.shock(e.x, e.y, 3, 34, 0.3, RGB.teal, 6, 3); P.flash(e.x, e.y - 8, 8, 0.1, RGB.teal); P.sparks(e.x, e.y - 8, Math.atan2(dy, dx), 18, RGB.teal, 220, 1.2);
+    for (let i = 0; i < 5; i++) P.soul(e.x, e.y, p, RGB.teal, () => {});
+    this.pulse(e.x, e.y - 8, 150, [0.3, 1, 0.85], 1.8, 6); this.stop(0.09); this.addTrauma(0.4); audio.play('soul', e); audio.play('cleave', e);
+    p.dashCd = Math.min(p.dashCd, 0.15); p.iframes = Math.max(p.iframes, 0.35);
+    this.hurtEnemy(e, Math.round(e.maxHp * (e.D.boss ? 0.06 : e.D.big ? 0.3 : 0.6)), dx, dy, true);
+  }
   hurtEnemy(e, dmg, dirX, dirY, crit) {
     const heavy = e.kind === 'alchemist' ? 30 : e.D.big ? 8 : e.kind === 'penitent' ? 2.5 : 1;
     if (e.dormant) this.wakePack(e);
     e.hp -= dmg; e.flash = 0.06; e.squash = 0.08; e.vx += dirX * (crit ? 110 : 60) / heavy; e.vy += dirY * (crit ? 110 : 60) / heavy;
     this.num(e.x, e.y - 30, dmg, crit, null, e);
     if (crit) { this.stop(0.035); this.addTrauma(0.12); audio.play('crit', e); } if (e.hp > 0) audio.vox(e, 'hurt');
+    // stagger: sustained punishment makes an enemy reel, open to an Anima Siphon (dash into it)
+    if (e.hp > 0 && !(e.stagT > 0) && !(e.stagCd > 0)) {
+      e.stag = (e.stag || 0) + dmg * (crit ? 1.5 : 1);
+      if (e.stag >= e.maxHp * (e.D.boss ? 0.16 : e.D.big ? 0.3 : 0.42)) {
+        e.stag = 0; e.stagT = e.D.boss ? 1.0 : 1.6; e.vx *= 0.3; e.vy *= 0.3;
+        this.P.ring(e.x, e.y, 3, 22, 0.3, RGB.teal, 6); this.P.star(e.x, e.y - 14, -Math.PI / 2, 9, RGB.teal); this.P.sparks(e.x, e.y - 10, -Math.PI / 2, 10, RGB.teal, 120, 1.6);
+        this.stop(0.05); this.addTrauma(0.15); audio.play('crit', e);
+        if (!this.profile.tutSiphon) { this.profile.tutSiphon = 1; this.banner = { text: 'Staggered', sub: 'Dash into a reeling enemy to siphon its Anima and heal', t: -1.2, col: '#3fe0c8' }; }
+      }
+    }
     if (e.hp <= 0) this.killEnemy(e, dirX, dirY);
   }
   killEnemy(e, dx, dy) {
@@ -567,6 +590,7 @@ export class Game {
     if (p.dashT > 0) {
       p.dashT -= dt; p.vx = p.dashDir[0] * 340; p.vy = p.dashDir[1] * 340;
       p.ghostT -= dt; if (p.ghostT <= 0) { p.ghostT = 0.03; this.spawnGhost(); }
+      for (const e of this.enemies) if (!e.dead && e.stagT > 0 && Math.hypot(e.x - p.x, (e.y - p.y) * 1.2) < e.r + 14) this.siphon(e);
     } else { const acc = 1 - Math.exp(-dt * 18); p.vx += (mv.x * SPEED - p.vx) * acc; p.vy += (mv.y * SPEED - p.vy) * acc; }
     this.collide(p, p.x + p.vx * dt, p.y + p.vy * dt);
     p.moving = Math.hypot(p.vx, p.vy) > 12; p.face = p.aim;
@@ -652,7 +676,7 @@ export class Game {
     this.eshots = this.eshots.filter((s) => s.life > 0);
     // ---- potions
     if (inp.pressed.has('KeyF') && this.profile.potions > 0 && !p.dead && p.hp < p.maxHp) {
-      this.profile.potions--; audio.play('potion'); const h = Math.round(p.maxHp * 0.35 * (this.stats.potionPower || 1)); p.hp = Math.min(p.maxHp, p.hp + h);
+      this.profile.potions--; audio.play('potion'); const h = Math.round(p.maxHp * 0.25 * (this.stats.potionPower || 1)); p.hp = Math.min(p.maxHp, p.hp + h);
       this.num(p.x, p.y - 30, '+' + h, false, '#7fe07f'); P.ring(p.x, p.y, 2, 20, 0.4, RGB.rust, 0); this.pulse(p.x, p.y - 10, 90, [1, 0.3, 0.3], 1.0, 4);
     }
     if (this.mode === 'dungeon') this.updateObjectives(dt, rawDt);
@@ -1166,6 +1190,8 @@ export class Game {
   updateEnemy(e, dt) {
     const p = this.player, P = this.P;
     e.flash = Math.max(0, e.flash - dt); e.animT += dt; e.cd -= dt * (this.mode === 'dungeon' ? 1.5 : 1); e.st -= dt;
+    if (e.stagCd > 0) e.stagCd -= dt;
+    if (e.stagT > 0) { e.stagT -= dt; e.state = 'move'; e.cd = Math.max(e.cd, 0.5); e.dashing = 0; if (Math.random() < dt * 14) P.add({ t: 'spark', x: e.x + rnd(-6, 6), y: e.y, z: rnd(14, 26), vx: rnd(-12, 12), vy: 0, vz: rnd(10, 30), g: 0, life: 0.35, ramp: RGB.teal, drag: 1 }); }
     if (e.flank === undefined) e.flank = Math.random() < 0.5 ? -1 : 1;   // which side of the hero this one comes round
     e.stillT = Math.hypot(this.player.vx, this.player.vy) < 20 ? (e.stillT || 0) + dt : 0;   // how long the hero has stood still
     if (e.burn > 0) {
@@ -1304,7 +1330,7 @@ export class Game {
         if (e.st <= 0) { e.state = 'move'; e.cd = rnd(0.6, 1.1); }
       }
     }
-    if (e.spawnT > 0) speed = 0;
+    if (e.spawnT > 0 || e.stagT > 0) speed = 0;
     if (speed >= 0) {
       const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l; if (speed === 0) { tx = 0; ty = 0; }
       const acc = 1 - Math.exp(-dt * 8);
@@ -1340,6 +1366,7 @@ export class Game {
     if (this.mode === 'town') this.drawTown(ctx);
     const cx = Math.round(this.cam.x + this.shake.x), cy = Math.round(this.cam.y + this.shake.y);
     for (const e of this.enemies) {
+      if (e.stagT > 0) { const X = Math.round(e.x - cx), Y = Math.round(e.y - cy) - (e.D.boss ? 84 : e.D.big ? 58 : e.kind === 'penitent' ? 44 : e.D.hop ? 28 : 38), a = this.t * 9; for (let k = 0; k < 3; k++) { const sx = X + Math.round(Math.cos(a + k * 2.094) * 7), sy = Y + Math.round(Math.sin(a + k * 2.094) * 2.5); ctx.fillStyle = '#0b080d'; ctx.fillRect(sx - 1, sy - 1, 3, 3); ctx.fillStyle = k === 0 ? '#ffffff' : '#3fe0c8'; ctx.fillRect(sx, sy, 1, 1); } }
       if (e.hp >= e.maxHp || e.kind === 'alchemist') continue;
       const w = e.D.big ? 34 : e.kind === 'penitent' ? 22 : 16;
       const x = Math.round(e.x - cx) - (w >> 1), y = Math.round(e.y - cy) + 4;
