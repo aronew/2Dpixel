@@ -103,6 +103,9 @@ log are in `docs/ROADMAP.md`.
   - **No cheesy zap sounds.** Gunfire must sound weighty. Characters need voices: the hero makes
     short boxer-style effort grunts ("hut", "ha") on sword swings; enemies grunt, bark and snarl
     when they attack, get hit, notice you and die.
+- **Token use (1 Dec):** "don't offload everything to agents, so I don't burn through so many
+  tokens." Do the work directly; keep subagents for the blind critic and for the rare job that is
+  genuinely large and separable. Never run several big agents at once.
 - They originally asked for a `/loop` workflow. Implement a roadmap item, then have a **harsh,
   separate critic subagent** blind-compare screenshots against Emberville, and repeat until the
   critic is wowed. See section 5.
