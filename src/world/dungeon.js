@@ -79,11 +79,13 @@ export function generateFloor(seed = 1, opts = {}) {
     }
   }
 
+  // the exit is the room farthest from the start; its centre must stay open for the stair
+  const exit0 = rooms.reduce((a, r) => (Math.hypot(r.cx - rooms[0].cx, r.cy - rooms[0].cy) > Math.hypot(a.cx - rooms[0].cx, a.cy - rooms[0].cy) ? r : a), rooms[0]);
   // ---- interior features: raised blocks / pillar pairs in most rooms
   for (const r of rooms) {
     if (r.id === 0 || r.cavern || r.w < 12 || (!r.big && R() < 0.4)) continue;
     const kind = R();
-    if (kind < 0.5) { // central raised dais block
+    if (kind < 0.5 && r !== exit0) { // central raised dais block
       const bw = ri(3, 5), bh = ri(2, 3), bx = r.cx - (bw >> 1), by = r.cy - (bh >> 1);
       for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) set(bx + i, by + j, WALL);
     } else { // four pillar blocks
@@ -124,7 +126,11 @@ export function generateFloor(seed = 1, opts = {}) {
   for (const r of rooms) {
     if (r.id === 0) continue;
     if (r.cavern) {
-      const ry = r.y + Math.floor(r.h * 0.62), fx = r.cx - 1;
+      const ry = r.y + Math.floor(r.h * 0.62);
+      // the ford goes where both banks are open ground (plateaus may sit on the centre line)
+      const clearAt = (c) => { for (let x = c - 2; x <= c + 2; x++) for (let y = ry - 2; y <= ry + 4; y++) if (get(x, y) !== FLOOR) return false; return true; };
+      let fx = r.cx - 1;
+      for (let o = 0; o < r.w; o++) { const a = r.cx - 1 + o, b = r.cx - 1 - o; if (a < r.x + r.w - 3 && clearAt(a)) { fx = a; break; } if (b > r.x + 2 && clearAt(b)) { fx = b; break; } }
       for (let x = r.x; x < r.x + r.w; x++) { if (Math.abs(x - fx) <= 2) continue; const wob = Math.round(Math.sin(x * 0.45) * 1.2); for (let j = 0; j < 3; j++) if (get(x, ry + wob + j) === FLOOR) cells[(ry + wob + j) * W + x] = PIT; }
       continue;
     }
@@ -134,9 +140,29 @@ export function generateFloor(seed = 1, opts = {}) {
       if (!nearDoor(r, px + (pw >> 1), py + (ph >> 1), 4)) pool(px, py, pw, ph);
     }
   }
+  // ---- safety net: every bit of open ground must be walkable from the start. Where water cuts a
+  // region off, lay stepping-stone fords (water -> floor) along the shortest crossing.
+  for (let guard = 0; guard < 60; guard++) {
+    const seen = new Uint8Array(W * H), q = [rooms[0].cy * W + rooms[0].cx]; seen[q[0]] = 1;
+    for (let h = 0; h < q.length; h++) { const k = q[h], x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (y + dy) * W + x + dx; if (!seen[n] && get(x + dx, y + dy) === FLOOR) { seen[n] = 1; q.push(n); } } }
+    // breadth-first out of the reachable set through water until we touch unreached floor
+    const prev = new Int32Array(W * H).fill(-1), q2 = []; let hit = -1;
+    for (const k of q) { const x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (y + dy) * W + x + dx; if (get(x + dx, y + dy) === PIT && prev[n] < 0) { prev[n] = n; q2.push(n); } } }
+    for (let h = 0; h < q2.length && hit < 0; h++) { const k = q2[h], x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (y + dy) * W + x + dx, c = get(x + dx, y + dy); if (c === FLOOR && !seen[n]) { hit = k; break; } if (c === PIT && prev[n] < 0) { prev[n] = k; q2.push(n); } } }
+    if (hit < 0) break;
+    for (let k = hit; ; k = prev[k]) { const x = k % W, y = (k / W) | 0; cells[k] = FLOOR; if (get(x + 1, y) === PIT) cells[k + 1] = FLOOR; if (get(x, y + 1) === PIT) cells[k + W] = FLOOR; if (prev[k] === k) break; }
+  }
   computeDoors();
-  // alcoves carved into the north wall are not doorways unless they lead somewhere
-  for (const r of rooms) r.doors = r.doors.filter(([x, y]) => { const out = y < r.y ? get(x, y - 1) : y >= r.y + r.h ? get(x, y + 1) : x < r.x ? get(x - 1, y) : get(x + 1, y); return out === FLOOR; });
+  // alcoves carved into the north wall are not doorways: a real doorway opens onto ground that
+  // keeps going outside the room (more than an alcove's worth of cells)
+  for (const r of rooms) {
+    const inR = (x, y) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
+    r.doors = r.doors.filter(([x, y]) => {
+      const seen = new Set([y * W + x]), q = [[x, y]];
+      while (q.length && seen.size < 14) { const [cx, cy] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = cx + dx, ny = cy + dy, k = ny * W + nx; if (inR(nx, ny) || get(nx, ny) !== FLOOR || seen.has(k)) continue; seen.add(k); q.push([nx, ny]); } }
+      return seen.size >= 14;
+    });
+  }
 
   // ---- distances from start room for difficulty + exit placement
   const start = rooms[0];

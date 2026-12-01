@@ -16,6 +16,8 @@ import { ALCHEMIST, bossUpdate, makeFlask, updateFlasks, clearBossEffects } from
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
+const SPLATS = new Map();
+const splatImg = (pal, w, h) => { const v = (Math.random() * 6) | 0, k = pal.join() + ':' + v + ':' + w + ':' + h; let s = SPLATS.get(k); if (!s) SPLATS.set(k, s = SP.splat(pal, v * 131 + 7, w, h)); return s; };
 
 export const ENEMIES = {
   acolyte: { hp: 34, r: 5, speed: 34, range: 95, fps: 7, glow: [1.0, 0.5, 0.2], rim: [1.0, 0.72, 0.45], gib: [RGB.metal[2], RGB.metal[3], RGB.ember[3], RGB.cloth[1]], splat: [[30, 22, 30], [52, 40, 46]], xp: 6 },
@@ -55,18 +57,21 @@ export class Game {
     this.icons = opts.icons || []; this.iconCanvases = opts.iconCanvases || [];
     this.loot = []; this.toasts = []; this.paused = false;
     this.coinImg = SP.coin(); this.orbHp = SP.orb(RGB.rust, 2.5); this.shardImg = SP.orb(RGB.violet, 2.5);
-    this.applyStats(); if (this.profile.hp != null) p.hp = Math.min(p.maxHp, this.profile.hp);
+    this.buf = { dash: 0, melee: 0, nova: 0, lance: 0, orb: 0 };
+    this.applyStats(true); if (this.profile.hp > 0) p.hp = Math.min(p.maxHp, this.profile.hp);
     this.cam = { x: p.x - NW / 2, y: p.y - NH / 2 }; this.shake = { x: 0, y: 0 };
   }
 
+  // the hero cannot be hurt once the stair has taken hold (the floor change is already committed)
+  get onStair() { return this.mode === 'dungeon' && this.leaving > 0; }
   get gold() { return this.profile.gold; } set gold(v) { this.profile.gold = v; }
   get shards() { return this.profile.shards; } set shards(v) { this.profile.shards = v; }
   get inv() { return this.profile.inv; } get equip() { return this.profile.equip; }
-  applyStats() {
+  applyStats(heal = false) {
     const s = this.stats = applyPerks(deriveStats(this.profile.equip), this.profile.perks || []), p = this.player;
     s.potionCap = 3; s.potionPower = 1; s.xpGain = 1;
     for (const b of BUILDINGS) { const L = (this.profile.town || {})[b.id] || 0; if (L) b.apply(s, L); }
-    const was = p.maxHp; p.maxHp = Math.round(240 + s.maxHp); if (was) p.hp = Math.min(p.maxHp, p.hp + Math.max(0, p.maxHp - was));
+    const was = p.maxHp; p.maxHp = Math.round(240 + s.maxHp); p.hp = Math.min(p.maxHp, p.hp + (heal ? Math.max(0, p.maxHp - was) : 0));
   }
   gainXp(n) {
     const pr = this.profile; pr.xp += Math.round(n * (this.stats?.xpGain || 1));
@@ -86,8 +91,8 @@ export class Game {
     m.material.uniforms.tint.value.setRGB(0.2, 0.9, 0.75); this.ghosts.push({ m, t: 0.22 });
   }
   hurtPlayerDot(dmg) {
-    const p = this.player; if (p.dead || p.dashT > 0) return;
-    dmg = Math.round(dmg * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; this.flashRed = Math.max(this.flashRed, 0.15);
+    const p = this.player; if (p.dead || p.dashT > 0 || this.onStair) return;
+    dmg = Math.round(dmg * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; if (this.settings.flash !== false) this.flashRed = Math.max(this.flashRed, 0.15);
     this.num(p.x, p.y - 30, dmg, false, '#9fe07f');
     if (p.hp <= 0) { p.hp = 0; p.dead = 2.2; this.P.ring(p.x, p.y, 3, 40, 0.6, RGB.violet); this.addTrauma(0.8); }
   }
@@ -129,9 +134,10 @@ export class Game {
     this.anima = Math.min(this.maxAnima, this.anima + dt * 9);
     if (!p.dead && this.mode !== 'town') {
       const spend = (c) => { if (this.anima < c) { this.toast('Not enough Anima', '#bd8af0'); return false; } this.anima -= c; return true; };
-      if ((inp.pressed.has('KeyQ')) && this.cds.nova <= 0 && spend(30)) this.castNova();
-      if ((inp.pressed.has('KeyE') || (inp.usingPad && inp.pad?.buttons[4]?.pressed)) && this.cds.lance <= 0 && spend(25)) this.castLance();
-      if (inp.pressed.has('KeyR') && this.cds.orb <= 0 && spend(40)) this.castOrb();
+      const B = this.buf;
+      if (B.nova > 0 && this.cds.nova <= 0) { B.nova = 0; if (spend(30)) this.castNova(); }
+      if (B.lance > 0 && this.cds.lance <= 0) { B.lance = 0; if (spend(25)) this.castLance(); }
+      if (B.orb > 0 && this.cds.orb <= 0) { B.orb = 0; if (spend(40)) this.castOrb(); }
     }
     for (const b of this.beams) {
       b.t += dt; const k = 1 - b.t / 0.28;
@@ -144,7 +150,7 @@ export class Game {
     this.beams = this.beams.filter((b) => b.t < 0.28);
     for (const o of this.orbs) {
       o.t += dt; o.x += o.vx * dt; o.y += o.vy * dt; o.zap -= dt;
-      if (this.wallAt(o.x, o.y)) { o.vx *= -1; o.vy *= -1; }
+      if (this.wallAt(o.x, o.y)) { o.x -= o.vx * dt; o.y -= o.vy * dt; if (this.wallAt(o.x + o.vx * dt, o.y)) o.vx *= -1; if (this.wallAt(o.x, o.y + o.vy * dt)) o.vy *= -1; }
       if (o.zap <= 0) {
         o.zap = 0.28; let n = 0;
         const near = this.enemies.filter((e) => !e.dead && Math.hypot(e.x - o.x, e.y - o.y) < 90).sort((a, b) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(b.x - o.x, b.y - o.y)).slice(0, 3);
@@ -156,6 +162,7 @@ export class Game {
           this.hurtEnemy(e, Math.round(9 * (1 + this.stats.dmg)), 0, 0, false); P.star(ex, ey + 12, 0, 5, RGB.violet);
           px0 = ex; py0 = ey; n++;
         }
+        n += hitBreakables(this, (b) => Math.hypot(b.x - o.x, (b.y - o.y) * 1.3) < 26 + b.r, o.vx / 45, o.vy / 45, 1);
         if (n) this.pulse(o.x, o.y - 14, 100, [0.8, 0.5, 1.0], 0.9, 10);
       }
       if (Math.random() < dt * 30) P.add({ t: 'spark', x: o.x + rnd(-5, 5), y: o.y + rnd(-3, 3), z: 14 + rnd(-5, 5), vx: 0, vy: 0, vz: rnd(-10, 10), life: 0.3, ramp: RGB.violet, drag: 1 });
@@ -183,7 +190,7 @@ export class Game {
       const dx = p.x - l.x, dy = p.y - l.y, d = Math.hypot(dx, dy);
       const magnet = l.kind !== 'item' && l.t > 0.4 && d < 56 && !p.dead;
       if (magnet) { l.x += dx / d * Math.min(d, 220 * dt); l.y += dy / d * Math.min(d, 220 * dt); }
-      else { l.x += l.vx * dt; l.y += l.vy * dt; }
+      else { const nx = l.x + l.vx * dt, ny = l.y + l.vy * dt; if (this.solidAt(nx, l.y)) l.vx *= -0.5; else l.x = nx; if (this.solidAt(l.x, ny)) l.vy *= -0.5; else l.y = ny; }
       const bob = l.z < 0.5 ? Math.sin(l.t * 4) * 1.5 + 1.5 : 0;
       this.R.place(l.m, l.x, l.y - l.z - bob, l.y);
       if (l.L) { l.L.x = l.x; l.L.y = l.y - 6; }
@@ -203,7 +210,7 @@ export class Game {
     else if (l.kind === 'shard') { this.shards += 1; this.P.sparks(l.x, l.y, -Math.PI / 2, 4, RGB.violet, 60, 1); }
     else if (l.kind === 'item') {
       const it = l.item, cur = this.equip[it.slot];
-      if (!cur || itemScore(it) > itemScore(cur)) { if (cur) this.inv.push(cur); this.equip[it.slot] = it; this.applyStats(); this.toast('Equipped ' + it.name, RARITY[it.rarity].col); }
+      if (!cur || (itemScore(it) > itemScore(cur) && this.inv.length < 32)) { if (cur) this.inv.push(cur); this.equip[it.slot] = it; this.applyStats(); this.toast('Equipped ' + it.name, RARITY[it.rarity].col); }
       else if (this.inv.length < 32) { this.inv.push(it); this.toast('+ ' + it.name, RARITY[it.rarity].col); }
       else { this.gold += 5 + it.rarity * 10; this.toast('Pack full - salvaged', '#8f8b98'); }
       this.P.ring(l.x, l.y, 2, 14, 0.3, RGB.violet, 0);
@@ -216,7 +223,7 @@ export class Game {
     if (Math.random() < 0.18) this.dropLoot(e.x, e.y, 'shard');
     const gearChance = { imp: 0.04, acolyte: 0.08, penitent: 0.14, carapax: 1 }[e.kind] || 0.05;
     if (Math.random() < gearChance) this.dropLoot(e.x, e.y, 'item', rollItem(this.floor, e.kind === 'carapax' ? 2 : 0, this.floor * 0.1));
-    if (Math.random() < 0.05) { this.profile.potions = Math.min(this.stats.potionCap || 3, this.profile.potions + 1); this.toast('+ Healing Draught', '#c2664a'); }
+    if (Math.random() < 0.05 && this.profile.potions < (this.stats.potionCap || 3)) { this.profile.potions++; this.toast('+ Healing Draught', '#c2664a'); }
   }
 
   // ------------------------------------------------------------------ helpers
@@ -280,11 +287,18 @@ export class Game {
   collide(o, nx, ny) {
     const r = o.r;
     const hit = (x, y) => this.solidAt(x - r, y - r * 0.6) || this.solidAt(x + r, y - r * 0.6) || this.solidAt(x - r, y + 1) || this.solidAt(x + r, y + 1);
+    if (hit(o.x, o.y)) {
+      // embedded (spawned badly, or a gate rose on it): step to the nearest open spot
+      search: for (let rr = 1; rr <= 20; rr++) for (let a = 0; a < 16; a++) { const x = o.x + Math.cos(a * 0.3927) * rr, y = o.y + Math.sin(a * 0.3927) * rr; if (!hit(x, y)) { o.x = x; o.y = y; break search; } }
+    }
     if (!hit(nx, o.y)) o.x = nx; else o.vx = 0;
     if (!hit(o.x, ny)) o.y = ny; else o.vy = 0;
     for (const [px, py, pr] of this.S.solid || []) {
       const dx = o.x - px, dy = (o.y - py) * 1.4, d = Math.hypot(dx, dy), m = pr + r;
-      if (d < m && d > 0.01) { o.x = px + dx / d * m; o.y = py + dy / d * m / 1.4; }
+      if (d < m && d > 0.01) {
+        const qx = px + dx / d * m, qy = py + dy / d * m / 1.4;
+        if (!hit(qx, qy)) { o.x = qx; o.y = qy; } else if (!hit(qx, o.y)) o.x = qx; else if (!hit(o.x, qy)) o.y = qy;
+      }
     }
   }
   remove(mesh) { this.R.scene.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }
@@ -349,17 +363,17 @@ export class Game {
     // directional ichor spray along the blow, plus a trail of splats
     const ka = Math.atan2(dy || 0.001, dx || 0.001);
     for (let i = 0; i < (big ? 34 : 20); i++) { const a = ka + (Math.random() - 0.5) * 0.9, s = 60 + Math.random() * (big ? 200 : 150); this.P.add({ t: 'gib', x: cx, y: cy, z: 8 + Math.random() * 10, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, vz: 20 + Math.random() * 60, g: 360, life: 1.4 + Math.random(), col: e.D.gib[(Math.random() * e.D.gib.length) | 0], size: Math.random() < 0.4 ? 2 : 1, drag: 1.6 }); }
-    for (let i = 1; i <= (big ? 3 : 2); i++) { const sx = cx + Math.cos(ka) * i * 11 + (Math.random() - 0.5) * 6, sy = cy + Math.sin(ka) * i * 8; const sd = this.R.sprite(SP.splat(e.D.splat, (Math.random() * 999) | 0, 10 - i * 2, 5 - i), { kind: 2, x: sx, y: sy, ax: 5 - i, ay: 3 }); this.decals.push(sd); }
+    for (let i = 1; i <= (big ? 3 : 2); i++) { const sx = cx + Math.cos(ka) * i * 11 + (Math.random() - 0.5) * 6, sy = cy + Math.sin(ka) * i * 8; const sd = this.R.sprite(splatImg(e.D.splat, 10 - i * 2, 5 - i), { kind: 2, x: sx, y: sy, ax: 5 - i, ay: 3 }); this.decals.push(sd); }
     // anima souls rise from the kill and streak into the hero, refilling Anima
     const souls = e.kind === 'alchemist' ? 14 : big ? 4 : 2;
     for (let i = 0; i < souls; i++) this.P.soul(cx, cy, this.player, RGB.violet, () => { this.anima = Math.min(this.maxAnima, this.anima + 2); this.P.flash(this.player.x, this.player.y - 10, 3, 0.08, RGB.violet); this.P.sparks(this.player.x, this.player.y - 10, -Math.PI / 2, 3, RGB.violet, 60, 1.2); });
     this.P.shock(cx, cy, 1, big ? 46 : 30, 0.22, [[40, 10, 10], [120, 30, 20], [255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 255, 255]], 6, big ? 3 : 2);
     this.pulse(cx, cy - 8, big ? 150 : 110, [1.0, 0.55, 0.25], 1.6, 5);
-    const d = this.R.sprite(SP.splat(e.D.splat, (Math.random() * 999) | 0, big ? 24 : 18, big ? 11 : 9), { kind: 2, x: cx, y: cy + 2, ax: big ? 12 : 9, ay: big ? 6 : 5 });
+    const d = this.R.sprite(splatImg(e.D.splat, big ? 24 : 18, big ? 11 : 9), { kind: 2, x: cx, y: cy + 2, ax: big ? 12 : 9, ay: big ? 6 : 5 });
     this.decals.push(d); while (this.decals.length > 48) this.remove(this.decals.shift());
   }
   hurtPlayer(dmg, dx, dy) {
-    const p = this.player; if (p.iframes > 0 || p.dashT > 0 || p.dead) return;
+    const p = this.player; if (p.iframes > 0 || p.dashT > 0 || p.dead || this.onStair) return;
     dmg = Math.round(dmg * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; p.iframes = 0.7; this.flashRed = this.settings.flash === false ? 0 : 0.35; this.stop(0.06); this.addTrauma(0.5);
     p.vx += dx * 160; p.vy += dy * 160;
     this.num(p.x, p.y - 30, dmg, false, '#ff5a4a');
@@ -385,7 +399,7 @@ export class Game {
       inp0.pressed.delete('Escape');
     }
     if (this.pause) { inp0.poll(); this.handlePauseInput(); inp0.endFrame(); return; }
-    if (inp0.pressed.has('KeyI') || inp0.pressed.has('Tab')) { this.paused = !this.paused; }
+    if (inp0.pressed.has('KeyI') || inp0.pressed.has('Tab')) { this.paused = !this.paused; this.invHover = null; this.wasDown = true; }
     if (this.paused) { inp0.poll(); this.handleInventoryClicks(); inp0.endFrame(); return; }
     if (this.perkChoice) {
       inp0.poll(); const pc = this.perkChoice; pc.t += rawDt;
@@ -394,7 +408,7 @@ export class Game {
       if (this.autoPick && pc.t > 0.8) pick = 0;
       this.wasDown = inp0.mouse.down;
       if (pick >= 0 && pc.options[pick]) {
-        this.profile.perks.push(pc.options[pick].id); this.applyStats(); this.toast('Echo: ' + pc.options[pick].name, '#e6c6ff');
+        this.profile.perks.push(pc.options[pick].id); this.applyStats(true); this.toast('Echo: ' + pc.options[pick].name, '#e6c6ff');
         this.perkChoice = this.levelUps > 0 ? (this.levelUps--, { options: rollPerks(this.profile.perks), t: 0 }) : null;
       }
       inp0.endFrame(); return;
@@ -404,6 +418,12 @@ export class Game {
     else if (this.slowmo > 0) { this.slowmo -= rawDt; dt = rawDt * 0.35; }
     this.t += dt; const p = this.player, inp = this.input, P = this.P;
     inp.poll();
+    { const B = this.buf, frozen = this.hitstop > 0;
+      for (const k in B) if (B[k] > 0 && !frozen) B[k] -= rawDt;
+      if (inp.dash()) B.dash = 0.16; if (inp.melee()) B.melee = 0.18;
+      if (inp.pressed.has('KeyQ')) B.nova = 0.2; if (inp.pressed.has('KeyR')) B.orb = 0.2;
+      if (inp.pressed.has('KeyE') || (inp.usingPad && inp.pad?.buttons[4]?.pressed)) B.lance = 0.2;
+      if (p.dead || this.mode === 'town') B.nova = B.lance = B.orb = 0; }
     // ---- aim
     if (inp.usingPad && inp.padAim && Math.hypot(inp.padAim.x, inp.padAim.y) > 0.3) p.aim = Math.atan2(inp.padAim.y, inp.padAim.x);
     else if (!inp.usingPad) p.aim = Math.atan2(inp.mouse.y + this.cam.y - (p.y - 12), inp.mouse.x + this.cam.x - p.x);
@@ -412,7 +432,8 @@ export class Game {
     // ---- move / dash
     const mv = p.dead ? { x: 0, y: 0 } : inp.move();
     p.dashCd -= dt; p.fireCd -= dt; p.iframes -= dt;
-    if (!p.dead && inp.dash() && p.dashCd <= 0) {
+    if (!p.dead && this.buf.dash > 0 && p.dashCd <= 0) {
+      this.buf.dash = 0;
       const dl = Math.hypot(mv.x, mv.y);
       const dx = dl > 0.1 ? mv.x / dl : Math.cos(p.aim), dy = dl > 0.1 ? mv.y / dl : Math.sin(p.aim);
       p.dashT = 0.17; p.dashCd = 0.6 * (1 - Math.min(0.6, this.stats.dashCd)); p.dashDir = [dx, dy];
@@ -445,7 +466,8 @@ export class Game {
     }
     // ---- melee: wide crescent slash, 3-hit combo (third swing is a heavy cleave)
     p.meleeCd = (p.meleeCd || 0) - dt;
-    if (!p.dead && inp.melee() && p.meleeCd <= 0) {
+    if (!p.dead && this.buf.melee > 0 && p.meleeCd <= 0) {
+      this.buf.melee = 0;
       p.combo = (p.comboT > 0 ? (p.combo || 0) + 1 : 0) % 3; p.comboT = 0.7; p.meleeCd = p.combo === 2 ? 0.42 : 0.26;
       const heavy = p.combo === 2, a = p.aim, dir = p.combo === 1 ? -1 : 1, reach = heavy ? 46 : 38, arc = heavy ? 3.4 : 2.6;
       const cx0 = p.x, cy0 = p.y - 10;
@@ -578,7 +600,7 @@ export class Game {
       else if ((inp.pressed.has('KeyE') || (inp.mouse.down && !this.wasDownP && this.panel.btnHover)) && this.panel.t > 0.15) this.panelAction();
       this.wasDownP = inp.mouse.down;
       if (this.panel) this.panel.t += dt;
-    } else if (best && (inp.pressed.has('KeyE') || (inp.usingPad && inp.pad?.buttons[0]?.pressed))) {
+    } else if (best && !this.leaving && (inp.pressed.has('KeyE') || (inp.usingPad && inp.pad?.buttons[0]?.pressed))) {
       if (best.kind === 'portal') { this.P.ring(p.x, p.y, 2, 50, 0.8, RGB.violet); this.addTrauma(0.4); this.leaving = 0.9; this.leaveTo = 'spire'; }
       else if (best.kind === 'door') { this.leaving = 0.25; this.leaveTo = 'in:' + best.id; this.P.smoke(p.x, p.y, 4, [60, 50, 50], 20); }
       else if (best.kind === 'exit') { this.leaving = 0.2; this.leaveTo = 'out'; }
@@ -613,14 +635,14 @@ export class Game {
     this.P.gibs(B.x, B.y, 20, [RGB.wood[3], RGB.wood[4], RGB.stone[3]], 120);
     this.pulse(B.x, B.y - 40, 260, [1, 0.8, 0.5], 2.2, 1.5); this.stop(0.08); this.addTrauma(0.5);
     this.banner = { text: L === 0 ? b.name + ' Restored' : b.name + ' ' + ['', 'II', 'III'][L], sub: b.bonus(L + 1), t: 0, col: '#e0b56c' };
-    this.applyStats(); this.onSave && this.onSave(); this.townChanged = true; this.panel = null;
+    this.applyStats(true); this.onSave && this.onSave(); this.townChanged = true; this.panel = null;
   }
   drawTown(ctx) {
     const cx = Math.round(this.cam.x + this.shake.x), cy = Math.round(this.cam.y + this.shake.y);
     if (this.prompt && !this.panel && !this.pause) { const it = this.prompt; drawPrompt(ctx, Math.round(it.x - cx), Math.round(it.y - cy) - (it.kind === 'portal' ? 104 : 100), it.label); }
     if (!this.panel || this.panel.it.kind !== 'building' || this.pause) return;
     const it = this.panel.it, b = BUILDINGS.find((q) => q.id === it.id), L = this.profile.town[b.id] || 0;
-    if (this.panel.err) this.panel.err -= 1 / 60;
+    if (this.panel.err > 0) this.panel.err -= this.udt || 0;
     this.panel.btnHover = drawBuildingPanel(ctx, this.NW, this.NH, this, b, L, MAX_LEVEL, COSTS);
   }
 
@@ -700,12 +722,21 @@ export class Game {
       const q = this.portal; q.t += dt;
       if (Math.random() < dt * 40) this.P.add({ t: 'spark', x: q.x + rnd(-10, 10), y: q.y + rnd(-4, 4), z: rnd(0, 6), vx: 0, vy: 0, vz: rnd(20, 50), g: 0, life: rnd(0.5, 1), ramp: RGB.violet, drag: 1 });
       if (Math.random() < dt * 6) this.P.ring(q.x, q.y, 2, 16, 0.8, RGB.violet, 0);
-      if (!this.leaving && Math.hypot(p.x - q.x, (p.y - q.y) * 1.4) < 12) { this.leaving = 1.0; this.P.ring(p.x, p.y, 2, 50, 0.8, RGB.violet); this.addTrauma(0.4); }
+      if (!this.leaving && !p.dead && Math.hypot(p.x - q.x, (p.y - q.y) * 1.4) < 12) { this.leaving = 1.0; this.P.ring(p.x, p.y, 2, 50, 0.8, RGB.violet); this.addTrauma(0.4); }
     }
     if (this.leaving) { this.leaving -= dt; if (this.leaving <= 0 && this.onExit) { this.leaving = 0; this.onExit(); } }
   }
   openPortal(r) {
-    const x = (r.cx + 0.5) * T, y = (r.cy + 0.5) * T;
+    // the stair opens on the open tile nearest the room's centre that the hero can actually walk to
+    const W = this.map.w, p = this.player, open = (tx, ty) => tx >= r.x && tx < r.x + r.w && ty >= r.y && ty < r.y + r.h && !this.solidAt((tx + 0.5) * T, (ty + 0.5) * T);
+    const s0 = [Math.floor(p.x / T), Math.floor(p.y / T)], seen = new Set([s0[1] * W + s0[0]]), q = [s0]; let best = null, bd = 1e9;
+    for (let h = 0; h < q.length; h++) {
+      const [tx, ty] = q[h], roomy = open(tx - 1, ty) && open(tx + 1, ty) && open(tx, ty - 1) && open(tx, ty + 1), d = Math.hypot(tx - r.cx, ty - r.cy) + (roomy ? 0 : 3);
+      if (open(tx, ty) && d < bd) { bd = d; best = [tx, ty]; }
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = tx + dx, ny = ty + dy, k = ny * W + nx; if (!seen.has(k) && open(nx, ny)) { seen.add(k); q.push([nx, ny]); } }
+    }
+    if (!best) for (let ty = r.y; ty < r.y + r.h; ty++) for (let tx = r.x; tx < r.x + r.w; tx++) { const d = Math.hypot(tx - r.cx, ty - r.cy); if (open(tx, ty) && d < bd) { bd = d; best = [tx, ty]; } }
+    const [bx, by] = best || [r.cx, r.cy], x = (bx + 0.5) * T, y = (by + 0.5) * T;
     const L = { x, y: y - 10, r: 160, c: [0.75, 0.45, 1.0], i: 1.4, base: 1.4 }; this.S.lights.push(L);
     this.portal = { x, y, t: 0, L };
     this.banner = { text: 'The Stair Opens', sub: 'Descend deeper into the Spire', t: 0 };
@@ -868,6 +899,7 @@ export class Game {
 
   // ------------------------------------------------------------------ overlay (HUD layer)
   drawOverlay(ctx) {
+    const now = performance.now(), udt = this.udt = Math.min(0.05, (now - (this._ovT || now)) / 1000); this._ovT = now;
     if (this.mode === 'town') this.drawTown(ctx);
     const cx = Math.round(this.cam.x + this.shake.x), cy = Math.round(this.cam.y + this.shake.y);
     for (const e of this.enemies) {
@@ -898,7 +930,7 @@ R2('#0b080d', X - 1, Y - 1, 3, 6); R2('#0b080d', X - 1, Y + 5, 3, 3);
     if (this.pause) { this.pause.hover = drawPause(ctx, this.NW, this.NH, this); this.drawCursor(ctx); return; }
     if (this.paused) { this.invHover = drawInventory(ctx, this.NW, this.NH, this, this.iconCanvases); this.drawCursor(ctx); return; }
     if (this.perkChoice) { drawPerkCards(ctx, this.NW, this.NH, this); this.drawCursor(ctx); return; }
-    if (this.banner) { this.banner.t += 1 / 60; if (this.banner.t > 1.75) this.banner = null; else drawStinger(ctx, this.NW, this.banner); }
+    if (this.banner) { this.banner.t += udt; if (this.banner.t > 1.75) this.banner = null; else drawStinger(ctx, this.NW, this.banner); }
     this.drawCursor(ctx);
   }
 
@@ -919,7 +951,7 @@ R2('#0b080d', X - 1, Y - 1, 3, 6); R2('#0b080d', X - 1, Y + 5, 3, 3);
     if (P.sub === 'controls') { P.sub = null; P.sel = 3; return; }
     const item = PAUSE_ITEMS(this.mode)[i];
     if (item === 'Resume') this.pause = null;
-    else if (item === 'Inventory') { this.pause = null; this.paused = true; }
+    else if (item === 'Inventory') { this.pause = null; this.paused = true; this.invHover = null; this.wasDown = true; }
     else if (item === 'Settings') { P.sub = 'settings'; P.sel = 0; }
     else if (item === 'Controls') { P.sub = 'controls'; P.sel = 0; }
     else if (item === 'Retreat to Vaelora') { this.pause = null; this.onDeath && this.onDeath(true); }
@@ -930,6 +962,7 @@ R2('#0b080d', X - 1, Y - 1, 3, 6); R2('#0b080d', X - 1, Y + 5, 3, 3);
     const click = inp.mouse.down && !this.wasDown, rclick = inp.pressed.has('Mouse2');
     this.wasDown = inp.mouse.down;
     if (!act) return;
+    if (act.type === 'equip' && !this.inv[act.k]) return;
     if (click && act.type === 'equip') { const it = this.inv[act.k], cur = this.equip[it.slot]; this.inv.splice(act.k, 1); if (cur) this.inv.push(cur); this.equip[it.slot] = it; this.applyStats(); }
     else if (click && act.type === 'unequip' && this.inv.length < 32) { this.inv.push(this.equip[act.slot]); delete this.equip[act.slot]; this.applyStats(); }
     else if (rclick && act.type === 'equip') { const it = this.inv.splice(act.k, 1)[0]; this.gold += 5 + it.rarity * 12 + it.level * 2; }

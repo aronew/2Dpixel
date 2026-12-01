@@ -17,7 +17,10 @@ Emberville references (see CLAUDE.md, "The benchmark"), fix the top issues, then
 - [x] 9c. Everything is breakable (props shatter into sprite chunks); enemy deaths shatter the body and release Anima souls
 - [x] 9d. Pacing: roaming camps in open rooms, only 1–2 lockdown arenas per floor, treasure and quiet rooms
 
+- [x] 9e. QA pass and fix pass 1 (see `docs/QA_REPORT.md`): stair never spawns in a wall, every room is reachable (fords are laid where water cuts ground off), lockdown gates always seal, no death-skip on the stair, GPU textures freed on every transition, props can't wedge the hero into walls, autosave plus validated save loading, input buffer for dash, melee and skills, focus-loss key release, window resize, guarded frame loop. Regression checks live in `tools/qa/`.
+
 ## Next
+- [ ] 9f. QA leftovers: enemy pathfinding and line of sight (m13), gamepad menus (m16), a real stair object instead of bare rings, floors beyond 3 and a difficulty curve across runs
 - [ ] 10. Biomes 2–3: Blighted Mire, Deep-Glow Caverns (tilesets, props, enemy variants, a tethered Vexari or Orun boss)
 - [ ] 11. Audio: SFX for every hit, break and death, plus music (PixelLab has music and SFX generation)
 - [ ] 12. A run summary screen, and more hub-upgrade depth (vendors with stock, a stash, a kitchen)

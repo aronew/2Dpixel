@@ -18,13 +18,21 @@ const SP_shadow = shadowBlob(10, 4);
 
 const NW = 640, NH = 360;
 const params = new URLSearchParams(location.search);
-const scale = Number(params.get('scale')) || Math.max(1, Math.floor(Math.min(innerWidth / NW, innerHeight / NH)));
+const fitScale = () => Number(params.get('scale')) || Math.max(1, Math.floor(Math.min(innerWidth / NW, innerHeight / NH)));
+let scale = fitScale();
 const glc = document.getElementById('gl'), hudc = document.getElementById('hud'), stage = document.getElementById('stage');
-stage.style.width = NW * scale + 'px'; stage.style.height = NH * scale + 'px';
-for (const c of [glc, hudc]) { c.style.width = NW * scale + 'px'; c.style.height = NH * scale + 'px'; }
 hudc.width = NW; hudc.height = NH; hudc.style.cursor = 'none';
-
 const R = new PixelRenderer(glc, NW, NH, scale);
+const layout = () => {
+  scale = fitScale();
+  stage.style.width = NW * scale + 'px'; stage.style.height = NH * scale + 'px';
+  for (const c of [glc, hudc]) { c.style.width = NW * scale + 'px'; c.style.height = NH * scale + 'px'; }
+  if (R.scale !== scale) { R.scale = scale; R.gl.setSize(NW * scale, NH * scale, false); }
+  // a window smaller than the native 640x360 shrinks the whole stage rather than cropping it
+  const k = Math.min(1, innerWidth / (NW * scale), innerHeight / (NH * scale));
+  stage.style.transform = k < 1 ? `scale(${k})` : ''; stage.style.flex = 'none';
+};
+layout(); addEventListener('resize', layout);
 const hctx = hudc.getContext('2d');
 const HUD_STATE = { hp: 0.68, en: 0.8, area: 'Vat Depths', sub: 'Spire Floor 1' };
 
@@ -56,7 +64,7 @@ async function start() {
   const biter = await critter('biter', ([r, g, b]) => r > 200 && g > 150 && b < 100);
   const spitter = await critter('spitter', ([r, g, b]) => g > 200 && r > 120 && b < 120);
   await loadUI();
-  const input = new Input(hudc, (cx, cy) => { const r = hudc.getBoundingClientRect(); return { x: (cx - r.left) / scale, y: (cy - r.top) / scale }; });
+  const input = new Input(hudc, (cx, cy) => { const r = hudc.getBoundingClientRect(); return { x: (cx - r.left) / r.width * NW, y: (cy - r.top) / r.height * NH }; });
   const chars = { hero, acolyte, penitent, imp, carapax, alchemist, biter, spitter };
   const PR = await loadProps();
   // item icons (PixelLab pack) as Img for world drops and canvases for the HUD
@@ -69,15 +77,32 @@ async function start() {
   const de = (o) => { if (!o) return null; const base = BASES.find((b) => b.name === o.b); return base ? { ...o, base, id: Math.random() } : null; };
   let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVE) || 'null'); } catch (e) { saved = null; }
   if (params.has('fresh')) saved = null;
-  const profile = { gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null, town: {}, rescued: 0, level: 1, xp: 0, perks: [], runs: 0 };
-  if (saved) { Object.assign(profile, saved, { inv: (saved.inv || []).map(de).filter(Boolean), equip: Object.fromEntries(Object.entries(saved.equip || {}).map(([k, v]) => [k, de(v)]).filter(([, v]) => v)) }); }
-  const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ ...profile, hp: null, inv: profile.inv.map(ser), equip: Object.fromEntries(Object.entries(profile.equip).map(([k, v]) => [k, ser(v)])) })); } catch (e) { /* storage unavailable */ } };
+  const fresh = () => ({ gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null, town: {}, rescued: 0, level: 1, xp: 0, perks: [], runs: 0 });
+  const profile = fresh();
+  // a save is only trusted field by field: anything missing or malformed falls back to the default
+  const num = (v, d, lo = 0, hi = 1e9) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
+  const okItem = (o) => { const it = o && typeof o === 'object' && o.stats && typeof o.stats === 'object' && Array.isArray(o.affixes) ? de(o) : null; if (!it) return null; it.rarity = num(it.rarity, 0, 0, 4) | 0; it.level = num(it.level, 1, 1, 999); it.slot = it.base.slot; it.icon = it.base.icon; return it; };
+  if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+    try {
+      const d = fresh();
+      for (const k of ['gold', 'shards', 'rescued', 'xp', 'runs']) profile[k] = Math.floor(num(saved[k], d[k]));
+      profile.potions = Math.floor(num(saved.potions, 3, 0, 9)); profile.level = Math.floor(num(saved.level, 1, 1, 999));
+      profile.perks = Array.isArray(saved.perks) ? saved.perks.filter((q) => typeof q === 'string').slice(0, 999) : [];
+      if (saved.town && typeof saved.town === 'object') for (const b of BUILDINGS) profile.town[b.id] = Math.floor(num(saved.town[b.id], 0, 0, 3));
+      profile.inv = (Array.isArray(saved.inv) ? saved.inv : []).map(okItem).filter(Boolean).slice(0, 32);
+      if (saved.equip && typeof saved.equip === 'object') for (const [k, v] of Object.entries(saved.equip)) { const it = okItem(v); if (it && it.slot === k) profile.equip[k] = it; }
+    } catch (e) { Object.assign(profile, fresh()); }
+  } else saved = null;
+  const cheats = params.has('rich') || params.has('loot') || params.has('town') || params.has('sim'); // debug flags never reach the real save
+  const save = () => { if (cheats) return; try { localStorage.setItem(SAVE, JSON.stringify({ ...profile, hp: null, inv: profile.inv.map(ser), equip: Object.fromEntries(Object.entries(profile.equip).map(([k, v]) => [k, ser(v)])) })); } catch (e) { /* storage unavailable */ } };
+  // progress is written as you play, not only at doors and stairs
+  setInterval(save, 4000); addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   let settings = {}; try { settings = JSON.parse(localStorage.getItem('vaelora-settings') || '{}'); } catch (e) { settings = {}; }
   const saveSettings = (st) => { try { localStorage.setItem('vaelora-settings', JSON.stringify(st)); } catch (e) { /* ignore */ } };
   if (params.has('rich')) { profile.gold = 2000; profile.shards = 80; }
   if (params.has('town')) params.get('town').split(',').forEach((kv) => { const [k, v] = kv.split(':'); profile.town[k] = Number(v); });
   if (params.has('loot')) { const { rollItem } = await import('./game/loot.js'); for (let i = 0; i < 14; i++) profile.inv.push(rollItem(3, i % 5)); profile.gold = 412; profile.shards = 23; }
-  let S, game, floorN = 1, interiorId = null, mode = sceneName === 'arena' ? 'arena' : sceneName === 'dungeon' ? 'dungeon' : 'town';
+  let S, game, pending = null, floorN = 1, interiorId = null, mode = sceneName === 'arena' ? 'arena' : sceneName === 'dungeon' ? 'dungeon' : 'town';
   const seed0 = Number(params.get('seed')) || ((Math.random() * 1e6) | 0);
   const atmosphere = () => {
     const u = R.compMat.uniforms;
@@ -95,8 +120,9 @@ async function start() {
     else if (mode === 'town') { S = setupTownScene(R, buildTownMap(), townA, profile); }
     else { const map = generateFloor(seed0 + profile.runs * 7919 + floorN * 977); S = setupDungeonScene(R, map, PR); }
     R.lights = S.lights; atmosphere();
-    game = new Game(R, S, chars, input, NW, NH, { mode, floor: floorN, onExit: nextFloor, onDeath, onDescend, onSave: save, profile, icons, iconCanvases, spawn, forceBoss: params.has('boss'), settings });
-    game.onSettings = saveSettings; game.chars = chars; game.onEnter = enterBuilding; game.onLeaveInterior = leaveBuilding;
+    const later = (fn) => (...a) => { pending = pending || (() => fn(...a)); };
+    game = new Game(R, S, chars, input, NW, NH, { mode, floor: floorN, onExit: later(nextFloor), onDeath: later(onDeath), onDescend: later(onDescend), onSave: save, profile, icons, iconCanvases, spawn, forceBoss: params.has('boss'), settings });
+    game.onSettings = saveSettings; game.chars = chars; game.onEnter = later(enterBuilding); game.onLeaveInterior = later(leaveBuilding);
     if (mode === 'town' && !interiorId) spawnTownNpcs();
     if (interiorId) spawnKeeper();
     window.__game = game;
@@ -107,12 +133,13 @@ async function start() {
     if (params.has('inv')) setTimeout(() => { game.paused = true; game.input.mouse.x = 300; game.input.mouse.y = 158; }, Number(params.get('inv')) || 1500);
     HUD_STATE.area = interiorId ? THEMES[interiorId].name : mode === 'town' ? 'Vaelora' : 'Vat Depths';
   };
-  const teardown = () => { for (const m of [...R.scene.children]) { R.scene.remove(m); m.geometry?.dispose(); m.material?.dispose(); } R.texCache.clear(); };
+  const teardown = () => { for (const m of [...R.scene.children]) { R.scene.remove(m); m.geometry?.dispose(); m.material?.dispose(); } for (const t of R.texCache.values()) t.dispose(); R.texCache.clear(); };
   const toTown = (msg) => {
     teardown(); mode = 'town'; interiorId = null; floorN = 1; profile.hp = null; save();
     build([32 * 16, 12 * 16]); game.banner = msg; game.player.iframes = 1;
   };
   function nextFloor() {
+    if (game.player.dead) return onDeath();
     if (game.floor % 3 === 0 || game.forceBoss) { profile.rescued++; profile.runs++; toTown({ text: 'Home to Vaelora', sub: 'A Rootling, freed from the vats, follows you home', t: 0, col: '#e0b56c' }); return; }
     teardown(); floorN++; save(); build();
   }
@@ -176,7 +203,13 @@ async function start() {
   };
   let last = performance.now();
   function frame(now) {
+    requestAnimationFrame(frame);
+    try { tick(now); errs = 0; } catch (e) { if (errs++ < 3) console.error(e); }
+  }
+  let errs = 0;
+  function tick(now) {
     const real = Math.max(0, (now - last) / 1000); last = now;
+    if (pending) { const fn = pending; pending = null; fn(); }
     let dt = Math.min(0.033, real);
     if (game.townChanged && !interiorId) { game.townChanged = false; for (const n of S.npcs || []) { R.scene.remove(n.mesh); R.scene.remove(n.shadow); } spawnTownNpcs(); atmosphere(); }
     if (params.get('sim') === '2' && game.mode !== 'town') {
@@ -184,19 +217,25 @@ async function start() {
       const steps = Math.min(6, Math.max(1, Math.round(real / 0.033)));
       for (let k = 0; k < steps; k++) { autopilot(0.033); game.update(0.033); }
       dt = 0.033;
+    } else if (title && game.pause) {
+      // settings opened from the title: closing them comes back to the title, not into the game
+      if (!game.pause.sub) game.pause = null; else game.update(dt);
+      if (game.pause && !game.pause.sub) game.pause = null;
+      title.wasDown = true;
     } else if (title) {
       // title screen: the world idles while the camera drifts slowly across Vaelora
       title.t += dt; input.poll(); game.t += dt; game.P.motes(game.cam.x, game.cam.y); game.P.update(dt);
       game.cam.x = 14 * 16 + Math.sin(title.t * 0.05) * 160; game.cam.y = 10 * 16 + Math.sin(title.t * 0.035) * 60;
-      const items = titleItems(title.hasSave);
+      const items = titleItems(title.hasSave, title.confirm > 0); if (title.confirm > 0) title.confirm -= Math.min(0.1, real);
       if (input.pressed.has('KeyS') || input.pressed.has('ArrowDown')) title.sel = (title.sel + 1) % items.length;
       if (input.pressed.has('KeyW') || input.pressed.has('ArrowUp')) title.sel = (title.sel + items.length - 1) % items.length;
       const click = input.mouse.down && !title.wasDown; title.wasDown = input.mouse.down;
       if (input.pressed.has('Enter') || input.pressed.has('Space') || (click && title.hover >= 0)) {
         const it = items[click ? title.hover : title.sel];
         if (it === 'Continue') { title = null; game.banner = { text: 'Vaelora', sub: 'The town remembers you', t: 0, col: '#e0b56c' }; }
-        else if (it === 'New Game') { Object.assign(profile, { gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null, town: {}, rescued: 0, level: 1, xp: 0, perks: [], runs: 0 }); save(); teardown(); title = null; build([32 * 16, 26 * 16]); game.banner = { text: 'You Wake', sub: 'Half your Anima drained. The Spire hums above Vaelora.', t: 0, col: '#bd8af0' }; }
-        else if (it === 'Settings') { title = null; game.pause = { sub: 'settings', sel: 0 }; }
+        else if (it === 'New Game' && title.hasSave) title.confirm = 4;
+        else if (it === 'New Game' || it === 'Erase save?') { Object.assign(profile, fresh()); save(); teardown(); title = null; build([32 * 16, 26 * 16]); game.banner = { text: 'You Wake', sub: 'Half your Anima drained. The Spire hums above Vaelora.', t: 0, col: '#bd8af0' }; }
+        else if (it === 'Settings') { game.pause = { sub: 'settings', sel: 0 }; game.wasDown = true; }
         else if (it === 'Controls') title.sub = title.sub === 'controls' ? null : 'controls';
       }
       input.endFrame();
@@ -210,10 +249,10 @@ async function start() {
     HUD_STATE.portrait = chars.hero.rot.south.img; HUD_STATE.map = game.map.rooms ? game.map : null; HUD_STATE.px = game.player.x; HUD_STATE.py = game.player.y; HUD_STATE.enemies = game.enemies; HUD_STATE.boss = game.boss && game.boss.spawnT <= 0 ? { name: 'The Alchemist', hp: Math.max(0, game.boss.hp / game.boss.maxHp), ghost: (HUD_STATE.bossGhost = Math.max(game.boss.hp / game.boss.maxHp, (HUD_STATE.bossGhost ?? 1) - dt * 0.25)) } : null; HUD_STATE.potions = profile.potions; HUD_STATE.gold = profile.gold; HUD_STATE.shards = profile.shards; HUD_STATE.iconCanvases = iconCanvases;
     HUD_STATE.en = game.anima / game.maxAnima; HUD_STATE.enText = `${Math.floor(game.anima)} / ${game.maxAnima}`; HUD_STATE.cds = [Math.max(0, game.player.dashCd) / 0.6, game.cds.nova / 6, game.cds.lance / 4, game.cds.orb / 10]; HUD_STATE.level = profile.level; HUD_STATE.xp = profile.xp / (40 * Math.pow(1.35, profile.level - 1));
     HUD_STATE.sub = game.mode === 'town' ? `Rootlings saved ${profile.rescued}` : game.mode === 'arena' ? `Wave ${game.wave + 1}  Kills ${game.kills}` : `Spire Floor ${game.floor}  Kills ${game.kills}`;
-    if (title) { glc.style.filter = 'brightness(0.85) saturate(0.9)'; title.hover = drawTitle(hctx, NW, NH, title, input.mouse, title.t); }
+    if (title && !game.pause) { glc.style.filter = 'brightness(0.85) saturate(0.9)'; title.hover = drawTitle(hctx, NW, NH, title, input.mouse, title.t); }
+    else if (title) { drawTitle(hctx, NW, NH, title, { x: -1, y: -1 }, title.t); game.drawOverlay(hctx); }
     else { S.hud(hctx, NW, NH, HUD_STATE); game.drawOverlay(hctx); }
     window.__frames = (window.__frames || 0) + 1;
-    requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 }
@@ -230,4 +269,4 @@ function runStatic(S) {
   }
   requestAnimationFrame(frame);
 }
-start();
+start().catch((e) => { console.error(e); const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#e0b56c;font:14px monospace;text-align:center;padding:24px'; d.textContent = 'Vaelora could not start: ' + (e && e.message ? e.message : e) + '. Reload the page; add ?fresh to the address to start without your save.'; document.body.appendChild(d); });

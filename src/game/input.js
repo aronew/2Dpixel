@@ -9,6 +9,9 @@ export class Input {
     el.addEventListener('mousedown', (e) => { if (e.button === 0) this.mouse.down = true; if (e.button === 2) { this.mouse.rdown = true; this.pressed.add('Mouse2'); } });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse.down = false; if (e.button === 2) this.mouse.rdown = false; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // losing focus means we will never see the key-up: let go of everything
+    const release = () => { this.keys.clear(); this.pressed.clear(); this.mouse.down = false; this.mouse.rdown = false; };
+    addEventListener('blur', release); document.addEventListener('visibilitychange', () => { if (document.hidden) release(); });
   }
   poll() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];

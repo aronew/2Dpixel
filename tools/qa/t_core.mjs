@@ -32,7 +32,7 @@ const out = {};
 // ---------- T3 die while the stair timer runs (generator seed 1 => ?seed=-976)
 {
   const { page, logs, ctx } = await open('/?notitle&scene=dungeon&scale=1&fresh&seed=-976'); await page.evaluate(STEP);
-  out.T3_dieWhileLeaving = await page.evaluate(() => {
+  out.T3_dieWhileLeaving = await page.evaluate(async () => {
     const g = window.__game, ex = g.map.exit, T = 16, p = g.player; const r = { genSeed: g.map.seed, floor: g.floor };
     p.x = (ex.cx + .5) * T; p.y = (ex.y + ex.h - 3) * T; p.iframes = 1e9; window.__step(5);
     for (let k = 0; k < 400 && !g.portal; k++) { for (const e of g.enemies) if (e.room === ex && !e.dead) { e.hp = 0; g.killEnemy(e, 1, 0); } window.__step(2); }
@@ -40,7 +40,8 @@ const out = {};
     r.portalSolid = g.solidAt(g.portal.x, g.portal.y);
     p.x = g.portal.x; p.y = g.portal.y; window.__step(2); r.leavingStarted = g.leaving;
     p.iframes = 0; g.hitstop = 0; g.hurtPlayer(99999, 0, 0); r.deadTimer = p.dead; r.hpAtDeath = p.hp;
-    window.__step(200, 1 / 60, (gg) => gg === g);   // stop as soon as the Game instance is replaced
+    window.__step(90, 1 / 60);
+    await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));   // transitions run between frames
     const n = window.__game; r.newGame = n !== g; r.newFloor = n.floor; r.newMode = n.mode; r.hp = n.player.hp; r.maxHp = n.player.maxHp; r.dead = n.player.dead;
     window.__step(120); r.hpAfter2s = window.__game.player.hp; r.modeAfter2s = window.__game.mode; return r;
   }); out.T3_dieWhileLeaving.logs = logs; await ctx.close();

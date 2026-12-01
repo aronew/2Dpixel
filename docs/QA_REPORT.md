@@ -1,6 +1,12 @@
 # Vaelora QA report: combat, level transitions, save/load
 
-Investigation only. Nothing in `src/` was changed. Every item marked **Confirmed** was reproduced in
+**Status (fix pass 1):** B1, B2, M1 to M7 and m1 to m12, m14, m15, m17, m18, m20 are fixed and
+re-verified with the scripts in `tools/qa/` (0 of 3,000 seeds with an unreachable stair, exit or
+leaking gate; textures stable across transitions; no wall wedging in 45,000 fuzz frames). Still open:
+m13 (enemy pathfinding and line of sight), m16 (gamepad menus), m19 (simultaneous boss and hero
+death), and the design gaps at the end.
+
+The report below is the original finding list. Nothing in `src/` was changed while it was written. Every item marked **Confirmed** was reproduced in
 the running game (headless Chromium) or by fuzzing the real generator; items marked **Static** come
 from reading the code and were not executed.
 

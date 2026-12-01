@@ -1,7 +1,7 @@
 // Title screen / main menu drawn over a slow pan of Vaelora at night.
 import { T, TW, PAL, panel, button, divider, rect as R } from './ui.js';
 
-export function titleItems(hasSave) { return [hasSave ? 'Continue' : null, 'New Game', 'Settings', 'Controls'].filter(Boolean); }
+export function titleItems(hasSave, confirm) { return [hasSave ? 'Continue' : null, confirm ? 'Erase save?' : 'New Game', 'Settings', 'Controls'].filter(Boolean); }
 
 export function drawTitle(ctx, W, H, st, mouse, time) {
   ctx.clearRect(0, 0, W, H);
@@ -22,7 +22,7 @@ export function drawTitle(ctx, W, H, st, mouse, time) {
   T(ctx, 'Echoes of the Sovereign Prism', W / 2, y0 + 74, { a: 'c', c: PAL.gold });
   divider(ctx, W / 2 - 80, y0 + 88, 160);
   // menu panel
-  const items = titleItems(st.hasSave), pw = 220, ph = 70 + items.length * 24, px = Math.round(W / 2 - pw / 2), py = 168;
+  const items = titleItems(st.hasSave, st.confirm > 0), pw = 220, ph = 70 + items.length * 24, px = Math.round(W / 2 - pw / 2), py = 168;
   const inn = panel(ctx, px, py, pw, ph, { skull: false });
   let hover = -1;
   items.forEach((label, i) => {

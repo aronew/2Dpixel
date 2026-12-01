@@ -19,7 +19,7 @@ export function bossUpdate(g, e, dt) {
       g.banner = { text: phase === 2 ? 'The Vats Awaken' : 'Unstable Anima', sub: phase === 2 ? 'The Alchemist calls its brood' : 'It injects the last of the Blight', t: 0, col: '#3fe0c8' };
       g.stop(0.12); g.addTrauma(0.6); P.ring(e.x, e.y, 4, 70, 0.6, RGB.teal, 0); P.flash(e.x, e.y - 30, 14, 0.2, RGB.teal);
       g.pulse(e.x, e.y - 30, 260, [0.3, 1, 0.85], 2.5, 3);
-      e.cd = 1.2; e.state = 'move';
+      e.cd = 1.2; e.state = 'move'; e.dashing = 0;
     }
   }
   const haste = phase === 3 ? 1.45 : 1;
