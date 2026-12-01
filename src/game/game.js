@@ -687,6 +687,8 @@ export class Game {
     }
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
     let tx = 0, ty = 0, speed = e.D.speed, tint = 0;
+    if (!e.alerted && e.spawnT <= 0 && d < 170) { e.alerted = true; e.alertT = 0.55; }
+    if (e.alertT > 0) e.alertT -= dt;
     if (e.spawnT > 0) e.spawnT -= dt;
     // separation from other enemies
     let sx = 0, sy = 0;
@@ -699,7 +701,7 @@ export class Game {
         e.think -= dt; if (e.think <= 0) { e.think = rnd(0.6, 1.4); e.strafe = rnd(-1, 1); }
         const want = d > e.D.range + 10 ? 1 : d < e.D.range - 15 ? -1 : 0;
         tx = ux * want - uy * e.strafe * 0.6; ty = uy * want + ux * e.strafe * 0.6;
-        if (e.cd <= 0 && d < 220 && !p.dead) { e.state = 'wind'; e.st = 0.55; P.tele(e.x, e.y, 0, 0, 9, 0.55); }
+        if (e.cd <= 0 && d < 220 && !p.dead) { e.state = 'wind'; e.st = 0.55; }
       } else if (e.state === 'wind') {
         speed = 0; tint = 1; e.light.i = 0.35 + (0.55 - e.st) * 2.2;
         if (Math.random() < dt * 40) P.add({ t: 'spark', x: e.x + rnd(-4, 4), y: e.y - 6, z: rnd(2, 10), vx: 0, vy: 0, vz: rnd(15, 40), g: 0, life: 0.3, ramp: RGB.ember, drag: 1 });
@@ -713,9 +715,9 @@ export class Game {
     } else if (e.kind === 'penitent') {
       if (e.state === 'move') {
         tx = ux; ty = uy;
-        if (e.cd <= 0 && d < 85 && !p.dead) { e.state = 'wind'; e.st = 0.55; e.chargeDir = [ux, uy]; e.tele = P.tele(e.x, e.y, Math.atan2(uy, ux), 96, 5, 0.55); }
+        if (e.cd <= 0 && d < 85 && !p.dead) { e.state = 'wind'; e.st = 0.55; e.chargeDir = [ux, uy]; }
       } else if (e.state === 'wind') {
-        speed = 0; tint = Math.floor(e.st * 16) % 2; if (e.st > 0.2) { e.chargeDir = [ux, uy]; if (e.tele) e.tele.ang = Math.atan2(uy, ux); }
+        speed = 0; tint = Math.floor(e.st * 16) % 2; if (e.st > 0.2) { e.chargeDir = [ux, uy];  }
         if (Math.random() < dt * 30) P.add({ t: 'spark', x: e.x + ux * rnd(10, 60), y: e.y + uy * rnd(10, 60), z: 0, vx: 0, vy: 0, vz: 10, g: 0, life: 0.2, ramp: RGB.rust, drag: 1 });
         if (e.st <= 0) { e.state = 'charge'; e.st = 0.38; this.addTrauma(0.1); }
       } else if (e.state === 'charge') {
@@ -727,7 +729,7 @@ export class Game {
     } else if (e.kind === 'carapax') {
       if (e.state === 'move') {
         tx = ux; ty = uy;
-        if (e.cd <= 0 && d < 70 && !p.dead) { e.state = 'wind'; e.st = 0.85; e.tele = P.tele(e.x, e.y, 0, 0, 34, 0.85); }
+        if (e.cd <= 0 && d < 70 && !p.dead) { e.state = 'wind'; e.st = 0.85; }
       } else if (e.state === 'wind') {
         speed = 0; tint = Math.floor(e.st * 10) % 2;
         if (Math.random() < dt * 30) P.add({ t: 'spark', x: e.x + rnd(-14, 14), y: e.y + rnd(-6, 6), z: rnd(20, 34), vx: 0, vy: 0, vz: rnd(-30, -10), g: 0, life: 0.3, ramp: RGB.ember, drag: 1 });
@@ -765,7 +767,7 @@ export class Game {
       if (e.state === 'move') {
         e.think -= dt; if (e.think <= 0) { e.think = rnd(0.3, 0.7); e.strafe = rnd(-1, 1); }
         tx = ux - uy * e.strafe * 0.7; ty = uy + ux * e.strafe * 0.7;
-        if (e.cd <= 0 && d < 40 && !p.dead) { e.state = 'wind'; e.st = 0.3; P.tele(e.x, e.y, Math.atan2(uy, ux), 44, 3, 0.3); }
+        if (e.cd <= 0 && d < 40 && !p.dead) { e.state = 'wind'; e.st = 0.3; }
       } else if (e.state === 'wind') { speed = 0; tint = 1; if (e.st <= 0) { e.state = 'lunge'; e.st = 0.2; e.lungeDir = [ux, uy]; } }
       else if (e.state === 'lunge') {
         e.vx = e.lungeDir[0] * 230; e.vy = e.lungeDir[1] * 230; speed = -1;
@@ -814,6 +816,15 @@ export class Game {
       ctx.fillStyle = '#45191f'; ctx.fillRect(x, y, w, 2);
       const fw = Math.max(1, Math.round(w * e.hp / e.maxHp));
       ctx.fillStyle = '#c2664a'; ctx.fillRect(x, y, fw, 2); ctx.fillStyle = '#f0a040'; ctx.fillRect(x, y, fw, 1);
+    }
+    for (const e of this.enemies) if (e.alertT > 0) {
+      const k = 1 - e.alertT / 0.55, pop = k < 0.15 ? -2 : 0, h = e.kind === 'carapax' ? 54 : e.D.boss ? 80 : e.kind === 'penitent' ? 40 : e.D.hop ? 26 : 34;
+      if (e.alertT < 0.12 && Math.floor(e.alertT * 40) % 2) continue;
+      const X = Math.round(e.x - cx) - 1, Y = Math.round(e.y - cy) - h - 10 + pop;
+      const R2 = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, hh); };
+      R2('#0b080d', X - 1, Y - 1, 5, 9); R2('#0b080d', X - 1, Y + 9, 5, 5);
+      R2('#ffd24a', X, Y, 3, 7); R2('#fff3c4', X, Y, 1, 6); R2('#c47a1a', X + 2, Y + 1, 1, 6);
+      R2('#ffd24a', X, Y + 10, 3, 3); R2('#fff3c4', X, Y + 10, 1, 1);
     }
     for (const n of this.nums) {
       const k = n.t / 0.8, rise = 16 * Math.sqrt(k) + (n.crit ? 6 : 0) - 10 * k * k;

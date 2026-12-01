@@ -39,7 +39,7 @@ export function bossUpdate(g, e, dt) {
       let pick = pool[Math.floor(Math.random() * pool.length)];
       if (pick === 'summon' && g.enemies.filter((q) => q.kind === 'imp' && !q.dead).length > 4) pick = 'spiral';
       e.state = pick; e.st = { flask: 0.6, dash: 0.75, spiral: 2.2, summon: 1.0, burst: 0.7, beam: 2.6 }[pick]; e.step = 0; e.cast = 0;
-      if (pick === 'dash') { e.dashDir = [ux, uy]; e.tele = P.tele(e.x, e.y, Math.atan2(uy, ux), 150, 9, 0.75); }
+      if (pick === 'dash') { e.dashDir = [ux, uy];  }
       if (pick === 'beam') { e.beamA = Math.atan2(dy, dx) - 1.1 * e.orbit; e.beamTele = 0.8; }
     }
   } else if (e.state === 'flask') {
@@ -111,7 +111,6 @@ export function makeFlask(g, e, x, y, o = {}) {
   const img = g.flaskImg || (g.flaskImg = SP.orb(RGB.moss, 3));
   const m = g.R.sprite(img, { kind: 1, x: e.x, y: e.y - (o.small ? 10 : 40), ax: img.w >> 1, ay: img.h >> 1 });
   const T = 0.85;
-  g.P.tele(x, y, 0, 0, o.small ? 11 : 16, T);
   g.flasks.push({ x0: e.x, y0: e.y, x1: x, y1: y, t: 0, T, m, small: o.small });
 }
 export function updateFlasks(g, dt) {
