@@ -105,7 +105,8 @@ export function bakeGround(map, opts = {}) {
   // the Vat Depths: dark rough stone, with worn teal glazed tile laid only where the work is done. Each room
   // gets one or two deliberate tiled zones (an apron under the vats, a work floor, an aisle to the altar);
   // everything else, and every corridor, is plain cobble. A few tiles are missing along a zone's rim.
-  const lab = map.biome === 'vat';
+  const lab = map.biome === 'vat', ward = map.biome === 'ward';
+  const GW = [[30, 44, 40], [38, 56, 48], [48, 68, 54], [74, 98, 70]], ED = [[52, 42, 40], [66, 54, 48], [80, 66, 56]];
   const TL = [[16, 30, 38], [24, 50, 56], [34, 72, 76], [46, 94, 94], [62, 118, 114], [92, 148, 138]];
   const tiled = new Uint8Array(map.w * map.h);
   if (lab) for (const r of map.rooms || []) {
@@ -146,6 +147,18 @@ export function bakeGround(map, opts = {}) {
     if (pit[i] || wallBase[i]) continue;
     const id = ids[i];
     let col;
+    if (ward) {
+      // the fallen district is outdoors: broad swards of dark grass and worn earth between the cobbles
+      const g = fbm(x / 120, y / 120, seed + 301, 3) + (fbm(x / 15, y / 15, seed + 302, 2) - 0.5) * 0.1;
+      if (g > 0.5) {
+        const earth = g < 0.535 || fbm(x / 60 + 9, y / 60, seed + 305, 2) > 0.66, n = fbm(x / 21, y / 21, seed + 303, 2);
+        let c = earth ? ED[n > 0.6 ? 2 : n < 0.4 ? 0 : 1] : GW[n > 0.62 ? 2 : n < 0.38 ? 0 : 1];
+        if (!earth) { const hx = x >> 3, hy = y >> 3, h = hash2(hx, hy, seed + 304), lx = x & 7, ly = y & 7; if (h < 0.16 && ((lx === 2 && ly > 2 && ly < 6) || (lx === 4 && ly > 1 && ly < 6) || (lx === 6 && ly > 3 && ly < 6))) c = GW[3]; else if (h > 0.985 && lx === 3 && ly === 3) c = [150, 140, 96]; }
+        else if (hash2(x, y, seed + 306) < 0.03) c = ED[0];
+        const wd0 = wallD[i]; if (wd0 < 6) { const f = 1 - 0.45 * (6 - wd0) / 6; c = [c[0] * f, c[1] * f, c[2] * f]; }
+        img.set(x, y, c); continue;
+      }
+    }
     const tk = lab ? tiled[(y >> 4) * map.w + (x >> 4)] : 0;
     if (tk) {
       const lx = x & 15, ly = y & 15, tx = x >> 4, ty = y >> 4, h = hash2(tx, ty, seed + 203);
@@ -172,7 +185,7 @@ export function bakeGround(map, opts = {}) {
     }
     // flagstone plaza zones (large bevelled slabs), with a ragged noisy border into the cobbles
     let inZone = false;
-    if (map.zones && !lab) for (const z of map.zones) {
+    if (map.zones && !lab && !ward) for (const z of map.zones) {
       const zx = (x / T - z.x) / z.w, zy = (y / T - z.y) / z.h;
       if (zx < -0.1 || zx > 1.1 || zy < -0.1 || zy > 1.1) continue;
       const ex = Math.min(zx, 1 - zx) * z.w, ey = Math.min(zy, 1 - zy) * z.h, e = Math.min(ex, ey);

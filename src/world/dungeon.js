@@ -423,7 +423,7 @@ export function generateFloor(seed = 1, opts = {}) {
   // ---- floor material zones (the lab bake uses room kinds instead; kept for other biomes)
   const zones = [];
   for (const r of rooms) if (R() < 0.65) zones.push({ x: r.x + 2, y: r.y + 2, w: r.w - 4, h: r.h - 4, mat: 'flag' });
-  return { w: W, h: H, cells, seed, rooms, start, exit, zones, biome: 'vat', captives, memory, wokeAt, spawnAt, keepers, stairAt, reach, locks, key, spikes, arrows, plates, sets, secrets, sections: SECTIONS.map(([id, name]) => ({ id, name })) };
+  return { w: W, h: H, cells, seed, rooms, start, exit, zones, biome: OPEN ? 'ward' : 'vat', captives, memory, wokeAt, spawnAt, keepers, stairAt, reach, locks, key, spikes, arrows, plates, sets, secrets, sections: SECTIONS.map(([id, name]) => ({ id, name })) };
 }
 
 // Is this wall cell's south face visible (wall above floor)? Used to mount torches/banners.

@@ -122,7 +122,7 @@ async function start() {
     if (mode === 'arena') { S = setupTestScene(R, { dynamic: true }); }
     else if (mode === 'town' && interiorId) { S = setupInteriorScene(R, interiorId, FURN, profile); }
     else if (mode === 'town') { S = setupTownScene(R, buildTownMap(), townA, profile); }
-    else { const map = generateFloor(seed0 + profile.runs * 7919 + floorN * 977); S = setupDungeonScene(R, map, PR); }
+    else { const map = generateFloor(seed0 + profile.runs * 7919 + floorN * 977); S = setupDungeonScene(R, map, PR, townA); }
     R.lights = S.lights; atmosphere();
     const later = (fn) => (...a) => { pending = pending || (() => fn(...a)); };
     game = new Game(R, S, chars, input, NW, NH, { mode, floor: floorN, onExit: later(nextFloor), onDeath: later(onDeath), onDescend: later(onDescend), onSave: save, profile, icons, iconCanvases, spawn, forceBoss: params.has('boss'), settings });

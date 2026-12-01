@@ -120,7 +120,7 @@ export function arrowSprites() {
   return (arrowSprites.c = { slot, side, arrow: { img: arrow, emi }, arrowH: { img: arrowH, emi: emiH }, plate: [mkPlate(false), mkPlate(true)], key: { img: key, emi: kemi } });
 }
 
-export function setupDungeonScene(R, map, PR = null) {
+export function setupDungeonScene(R, map, PR = null, TA = null) {
   const rand = mulberry32(map.seed * 7 + 3);
   const ri = (n) => Math.floor(rand() * n), pickOf = (a) => a[ri(a.length)];
   // the ground is baked with the secret rooms' floors in place (they lie hidden under the wall tops until
@@ -364,6 +364,35 @@ export function setupDungeonScene(R, map, PR = null) {
   const plates = [];
   for (const pl of map.plates || []) plates.push({ id: pl.id, down: 0, cells: pl.cells.map(([tx, ty]) => { const x = tx * T + 8, y = ty * T + 8, m = R.sprite(AS.plate[0], { x, y, ax: 8, ay: 8, sortY: 2 }); meshes.push(m); return { x, y, mesh: m }; }) });
 
+  // ---- the fallen district: ruined cottages stand in the open grounds, one to a ground at most, each
+  // with a clear apron in front of its door. They are landmarks first; nothing else is set near them.
+  if (map.biome === 'ward' && TA && TA.cottage) {
+    const busy = new Set(), mark = (x, y, r = 3) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) busy.add((y + j) * map.w + x + i); };
+    const pt = (q) => (Array.isArray(q) ? [q[0], q[1]] : q && q.tx != null ? [q.tx, q.ty] : q && q.x != null ? [q.x, q.y] : null);
+    for (const list of [map.captives, map.spikes, map.plates, map.arrows, map.locks, map.keepers, [map.memory, map.key, map.wokeAt, map.spawnAt, map.stairAt]]) for (const q of list || []) { const c = pt(q); if (c) mark(c[0], c[1]); }
+    for (const [px, py, pr] of solid) mark(Math.floor(px / T), Math.floor(py / T), 2 + Math.ceil(pr / T));
+    let n = 0;
+    for (const r of map.rooms) {
+      if (r === map.start || n >= 7 || r.w < 26) continue;
+      let best = null;
+      for (let y = r.y + 4; y < r.y + r.h - 9 && !best; y++) for (let x = r.x + 4 + ri(6); x < r.x + r.w - 13; x += 3) {
+        let ok = !(r.doors || []).some(([dx, dy]) => Math.abs(dx - (x + 4)) < 9 && Math.abs(dy - (y + 3)) < 8);
+        for (let j = -1; j < 8 && ok; j++) for (let i = -1; i < 10; i++) if (!isFloor(x + i, y + j) || busy.has((y + j) * map.w + x + i)) { ok = false; break; }
+        if (ok && !(Math.abs(x + 4 - r.cx) < 6 && Math.abs(y + 3 - r.cy) < 5)) { best = [x, y]; break; }
+      }
+      if (!best) continue;
+      const s0 = TA.cottage[(r.id + n) % TA.cottage.length] || TA.ruin[n % 4]; if (!s0) continue;
+      const hx = (best[0] + 4.5) * T, hy = (best[1] + 5) * T;
+      const sw = Math.min(110, Math.round(s0.w * 0.8)), shImg = SP.shadowBlob(sw, Math.round(sw / 3.4));
+      meshes.push(R.sprite(shImg, { kind: 2, x: hx + 4, y: hy, ax: sw >> 1, ay: shImg.h - 2 }));
+      meshes.push(R.sprite(s0.img, { emi: s0.emi, x: hx, y: hy, ax: s0.ax, ay: s0.ay, flip: (r.id & 1) === 1 }));
+      const half = Math.max(16, (s0.w >> 1) - 12);
+      for (let o = -half; o <= half; o += 14) { solid.push([hx + o, hy - 8, 12]); solid.push([hx + o, hy - 26, 12]); }
+      light(hx, hy - 4, 70, [1.0, 0.62, 0.32], 0.55, 0.06);
+      mark(best[0] + 4, best[1] + 3, 6); n++;
+    }
+    stats.houses = n;
+  }
   // ---- secret rooms. Sealed: a cracked stretch of the host room's north wall that breaks like any prop.
   // Opened: the chamber's cells are carved, the walls around it re-baked, and its hoard set out.
   for (const q of secretList) {
@@ -456,5 +485,5 @@ export function setupDungeonScene(R, map, PR = null) {
       }
     }
   }
-  return { water, map, anim, lights, meshes, solid, breakables, interact, captives, stair, spikes, arrows, plates, emit, secrets: secretList, openSecret, stats, ambient: [0.45, 0.5, 0.66], camX: 0, camY: 0, hud: drawHud };
+  return { water, map, anim, lights, meshes, solid, breakables, interact, captives, stair, spikes, arrows, plates, emit, secrets: secretList, openSecret, stats, ambient: map.biome === 'ward' ? [0.62, 0.62, 0.7] : [0.45, 0.5, 0.66], camX: 0, camY: 0, hud: drawHud };
 }
