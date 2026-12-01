@@ -39,8 +39,14 @@ export class Particles {
       this.add({ t: 'gib', x, y, z: rnd(8, 18), vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: rnd(5, 30), g: 40, life: rnd(0.5, 1.0), col: cols[(Math.random() * 3) | 0], size: 1, drag: 3, flutter: true }); }
   }
 
+  // melee crescent: sweeps from (ang - arc/2) to (ang + arc/2) in `dir`, thick white-hot edge
+  slash(x, y, ang, dir, r0, r1, arc, ramp, life = 0.2, z = 12) { return this.add({ t: 'slash', x, y, z, ang, dir, r0, r1, arc, ramp, life }); }
+  // big muzzle flash: forward spike + side petals + hot core, 3 beats
+  muzzle(x, y, ang, size, ramp, z = 12) { this.add({ t: 'muzzle', x, y, z, ang, size, ramp, life: 0.09 }); }
+  // thick expanding shockwave band
+  shock(x, y, r0, r1, life, ramp, z = 6, thick = 3) { this.add({ t: 'shock', x, y, z, r0, r1, life, ramp, thick }); }
   // directional impact star: a 3-beat burst (pip -> star -> scattered pixels) oriented along `ang`
-  star(x, y, ang, size, ramp, z = 12) { this.add({ t: 'star', x, y, z, ang, size, life: 0.16, ramp }); }
+  star(x, y, ang, size, ramp, z = 12) { this.add({ t: 'star', x, y, z, ang, size: size * 1.5, life: 0.2, ramp }); }
   // danger telegraph: a ground lane (len>0) or disc (len=0) in a reserved red-orange, filling as `fill` 0->1
   tele(x, y, ang, len, wid, life) { return this.add({ t: 'tele', x, y, ang, len, wid, life, fill: 0 }); }
   scorch(x, y, r = 3) { this.add({ t: 'scorch', x, y, r, life: 2.2 }); }
@@ -74,6 +80,31 @@ export class Particles {
         G.set(sx, sy, p.ramp[k]);
         const sp = Math.hypot(p.vx, p.vy);
         if (sp > 60) G.set(Math.round(sx - p.vx / sp), Math.round(sy - p.vy / sp), p.ramp[Math.max(0, k - 2)]);
+      } else if (p.t === 'slash') {
+        const prog = Math.min(1, t / 0.45), fade = t < 0.45 ? 1 : 1 - (t - 0.45) / 0.55;
+        const a0 = p.ang - p.dir * p.arc / 2, sweep = p.arc * prog;
+        const steps = Math.ceil(p.r1 * p.arc * 1.6);
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps; if (u * p.arc > sweep) break;
+          const a = a0 + p.dir * u * p.arc, age = (sweep - u * p.arc) / p.arc; // 0 at the leading edge
+          const taper = Math.sin(Math.PI * Math.min(1, u * p.arc / Math.max(0.001, sweep))) ;
+          const w = Math.max(0, (p.r1 - p.r0) * (0.35 + 0.65 * taper) * (1 - age * 0.8) * fade);
+          for (let r = p.r1 - w; r <= p.r1; r += 0.7) {
+            const k = (r - (p.r1 - w)) / Math.max(1, w); // 0 inner .. 1 outer edge
+            const ci = k > 0.82 ? 5 : k > 0.6 ? 4 : k > 0.3 ? 3 : 2;
+            const c = age > 0.55 ? Math.max(1, ci - 2) : age > 0.3 ? Math.max(1, ci - 1) : ci;
+            G.set(Math.round(sx + Math.cos(a) * r), Math.round(sy + Math.sin(a) * r * 0.78), p.ramp[c]);
+          }
+        }
+      } else if (p.t === 'muzzle') {
+        const c = Math.cos(p.ang), s2 = Math.sin(p.ang), beat = t < 0.34 ? 0 : t < 0.67 ? 1 : 2, L = p.size * (beat === 0 ? 1.15 : beat === 1 ? 1 : 0.6);
+        const put = (a, b, col) => G.set(Math.round(sx + a * c - b * s2), Math.round(sy + (a * s2 + b * c)), col);
+        for (let a = -2; a <= L; a++) { const wdt = Math.max(0, Math.round((1 - a / L) * (beat === 2 ? 1 : 2.5))); for (let b = -wdt; b <= wdt; b++) put(a, b, p.ramp[Math.abs(b) < wdt * 0.5 && a < L * 0.6 ? 5 : a < L * 0.75 ? 4 : 3]); }
+        if (beat < 2) for (const sgn of [-1, 1]) for (let i = 1; i <= L * 0.45; i++) put(i * 0.6, sgn * i * 0.75, p.ramp[i < 3 ? 5 : 3]);
+        for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (a * a + b * b <= (beat === 0 ? 9 : 4)) put(a, b, p.ramp[a * a + b * b < 3 ? 5 : 4]);
+      } else if (p.t === 'shock') {
+        const r = p.r0 + (p.r1 - p.r0) * (1 - Math.pow(1 - t, 3)), th = Math.max(1, p.thick * (1 - t)), n = Math.ceil(r * 7);
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; for (let d = 0; d < th; d++) { const rr = r - d, k = d === 0 ? 5 : d < th * 0.5 ? 4 : 2; G.set(Math.round(sx + Math.cos(a) * rr), Math.round(sy + Math.sin(a) * rr * 0.7), p.ramp[Math.max(1, Math.round(k - t * 3))]); } }
       } else if (p.t === 'star') {
         const c = Math.cos(p.ang), s2 = Math.sin(p.ang), L = p.size;
         const beat = t < 0.3 ? 0 : t < 0.7 ? 1 : 2;

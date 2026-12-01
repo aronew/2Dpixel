@@ -21,6 +21,8 @@ export const ENEMIES = {
   penitent: { hp: 90, r: 7, speed: 40, range: 14, fps: 6, glow: [0.5, 1.0, 0.3], rim: [1.0, 0.6, 0.45], gib: [RGB.rust[2], RGB.rust[3], RGB.metal[3], RGB.skin[2]], splat: [[60, 16, 22], [96, 28, 30]], xp: 14 },
   carapax: { hp: 280, r: 11, speed: 24, range: 18, fps: 5, glow: [1.0, 0.5, 0.15], rim: [1.0, 0.7, 0.4], gib: [RGB.metal[2], RGB.metal[3], RGB.rust[3], RGB.ember[3]], splat: [[34, 26, 24], [70, 44, 30]], xp: 40, big: true },
   alchemist: ALCHEMIST,
+  biter: { hp: 14, r: 4, speed: 92, range: 8, fps: 10, glow: [1.0, 0.75, 0.3], rim: [1.0, 0.8, 0.6], gib: [RGB.rust[3], RGB.rust[4], RGB.bone[4], RGB.violet[2]], splat: [[60, 20, 40], [110, 40, 50]], xp: 3, hop: 1 },
+  spitter: { hp: 22, r: 5, speed: 40, range: 120, fps: 8, glow: [0.5, 1.0, 0.3], rim: [0.8, 1.0, 0.6], gib: [RGB.moss[4], RGB.moss[5], RGB.violet[2], [160, 255, 90]], splat: [[40, 80, 30], [90, 170, 50]], xp: 5, hop: 1 },
   imp: { hp: 16, r: 4, speed: 82, range: 8, fps: 12, glow: [1.0, 0.7, 0.2], rim: [1.0, 0.85, 0.5], gib: [RGB.violet[1], RGB.violet[2], RGB.fungus[4], RGB.fungus[3]], splat: [[40, 22, 56], [120, 70, 20]], xp: 4 },
 };
 
@@ -91,7 +93,7 @@ export class Game {
   castNova() {
     const p = this.player, P = this.P, R0 = 64, base = 22 * (1 + this.stats.dmg);
     this.cds.nova = 6 * (1 - Math.min(0.6, this.stats.novaCd || 0));
-    P.ring(p.x, p.y, 4, R0, 0.35, RGB.ember, 0); P.ring(p.x, p.y, 2, R0 * 0.7, 0.3, RGB.fungus, 0); P.flash(p.x, p.y, 10, 0.12, RGB.ember, 6);
+    P.shock(p.x, p.y, 4, R0 + 8, 0.4, RGB.ember, 0, 5); P.shock(p.x, p.y, 2, R0 * 0.7, 0.3, RGB.fungus, 0, 3); P.ring(p.x, p.y, 4, R0, 0.35, RGB.ember, 0); P.flash(p.x, p.y, 10, 0.12, RGB.ember, 6);
     P.sparks(p.x, p.y, 0, 40, RGB.ember, 220, Math.PI); P.embers(p.x, p.y, 20);
     this.pulse(p.x, p.y - 8, 220, [1, 0.55, 0.2], 2.2, 5); this.stop(0.05); this.addTrauma(0.35);
     for (const e of this.enemies) { const dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy * 1.3); if (!e.dead && d < R0) { const crit = Math.random() < this.stats.crit; this.hurtEnemy(e, Math.round(base * (crit ? 1 + this.stats.critDmg : 1)), dx / (d || 1), dy / (d || 1), crit); e.vx += dx / (d || 1) * 160; e.vy += dy / (d || 1) * 160; if (Math.random() < 0.5) e.burn = 2; } }
@@ -328,7 +330,7 @@ export class Game {
     const cx = e.x, cy = e.y;
     this.P.gibs(cx, cy, big ? 28 : 16, e.D.gib, big ? 110 : 90);
     this.P.sparks(cx, cy, Math.atan2(dy, dx), big ? 22 : 14, RGB.ember, 170, 1.3);
-    this.P.ring(cx, cy, 3, big ? 30 : 20, 0.35, RGB.ember);
+    this.P.ring(cx, cy, 3, big ? 30 : 20, 0.35, RGB.ember); this.P.shock(cx, cy, 2, big ? 34 : 22, 0.28, RGB.ember, 4, big ? 4 : 2);
     this.P.flash(cx, cy, big ? 9 : 6, 0.12, RGB.ember);
     this.P.smoke(cx, cy, big ? 14 : 8);
     this.P.embers(cx, cy, 10);
@@ -417,10 +419,39 @@ export class Game {
       this.bolts.push({ x: mx, y: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.85, m, L, a, pierce: Math.round(ST.pierce), hitSet: new Set() });
       }
       const a = p.aim, mx = p.x + Math.cos(a) * 10, my = p.y - 12 + Math.sin(a) * 7;
-      P.flash(mx, my + 12, 4, 0.07, RGB.violet, 12); P.star(mx, my + 12, a, 5, RGB.violet); P.sparks(mx, my + 12, a, 4, RGB.violet, 110, 0.45);
+      P.muzzle(mx, my + 12, a, 11, RGB.violet); P.sparks(mx, my + 12, a, 5, RGB.violet, 150, 0.4); P.add({ t: 'gib', x: p.x, y: p.y, z: 12, vx: -Math.sin(a) * 40 + rnd(-10, 10), vy: Math.cos(a) * 20, vz: 60, g: 300, life: 0.6, col: RGB.violet[2], size: 1, drag: 2 });
       this.pulse(mx, my, 70, [0.75, 0.45, 1.0], 0.5, 14);
       p.vx -= Math.cos(a) * 8; p.vy -= Math.sin(a) * 8; this.addTrauma(0.035);
     }
+    // ---- melee: wide crescent slash, 3-hit combo (third swing is a heavy cleave)
+    p.meleeCd = (p.meleeCd || 0) - dt;
+    if (!p.dead && this.mode !== 'town' && inp.melee() && p.meleeCd <= 0) {
+      p.combo = (p.comboT > 0 ? (p.combo || 0) + 1 : 0) % 3; p.comboT = 0.7; p.meleeCd = p.combo === 2 ? 0.42 : 0.26;
+      const heavy = p.combo === 2, a = p.aim, dir = p.combo === 1 ? -1 : 1, reach = heavy ? 46 : 38, arc = heavy ? 3.4 : 2.6;
+      const cx0 = p.x, cy0 = p.y - 10;
+      P.slash(cx0, cy0 + 12, a, dir, reach - (heavy ? 22 : 16), reach, arc, heavy ? RGB.ember : RGB.violet, heavy ? 0.26 : 0.2);
+      P.slash(cx0, cy0 + 12, a, dir, reach - 6, reach + 4, arc * 0.9, [RGB.violet[0], RGB.violet[1], RGB.violet[2], RGB.violet[3], RGB.violet[4], [255, 255, 255]], 0.12);
+      p.vx += Math.cos(a) * (heavy ? 150 : 90); p.vy += Math.sin(a) * (heavy ? 150 : 90);
+      this.addTrauma(heavy ? 0.18 : 0.07);
+      let hits = 0;
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        const dx = e.x - p.x, dy = (e.y - 8) - cy0, dd = Math.hypot(dx, dy * 1.2);
+        let da = Math.atan2(dy, dx) - a; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+        if (dd < reach + e.r && Math.abs(da) < arc / 2 + 0.2) {
+          const crit = Math.random() < this.stats.crit + (heavy ? 0.15 : 0), base = (heavy ? 26 : 15) * (1 + this.stats.dmg);
+          const dmg = Math.round(base * (crit ? 1 + this.stats.critDmg : 1) * rnd(0.9, 1.1)), l = dd || 1;
+          this.hurtEnemy(e, dmg, dx / l, dy / l, crit);
+          const kb = (heavy ? 260 : 150) / (e.kind === 'carapax' || e.D.boss ? 6 : e.kind === 'penitent' ? 2.5 : 1); e.vx += dx / l * kb; e.vy += dy / l * kb;
+          P.star(e.x, e.y - 10, Math.atan2(dy, dx), heavy ? 10 : 7, heavy ? RGB.ember : RGB.violet);
+          P.sparks(e.x, e.y - 6, Math.atan2(dy, dx), heavy ? 14 : 8, heavy ? RGB.ember : RGB.violet, 200, 0.7);
+          hits++;
+        }
+      }
+      if (hits) { this.stop(heavy ? 0.085 : 0.045); this.addTrauma(heavy ? 0.3 : 0.12); this.pulse(p.x + Math.cos(a) * 24, p.y - 10, heavy ? 170 : 110, heavy ? [1, 0.6, 0.3] : [0.8, 0.5, 1], heavy ? 1.8 : 1.1, 10); }
+      if (heavy) P.shock(p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 14, 4, 40, 0.3, RGB.ember, 2, 3);
+    }
+    p.comboT = (p.comboT || 0) - dt;
     // ---- bolts (sub-stepped so fast bolts never tunnel through thin enemies)
     for (const b of this.bolts) {
       let hit = false;
@@ -581,7 +612,11 @@ export class Game {
         do { x = (room.x + 1 + Math.random() * (room.w - 2)) * T; y = (room.y + 1.5 + Math.random() * (room.h - 2.5)) * T; k++; }
         while (k < 40 && (this.solidAt(x, y) || Math.hypot(x - p.x, y - p.y) < 70));
         const r = Math.random();
-        this.spawnEnemy(x, y, r < 0.42 ? 'imp' : r < 0.74 ? 'acolyte' : 'penitent');
+        if (r < 0.22) { // biter pack
+          for (let q = 0; q < 3; q++) { const qx = x + rnd(-14, 14), qy = y + rnd(-10, 10); if (!this.solidAt(qx, qy)) { this.spawnEnemy(qx, qy, 'biter'); const bq = this.enemies[this.enemies.length - 1]; bq.room = room; bq.spawnT = 0.45 + i * 0.06; } }
+          continue;
+        }
+        this.spawnEnemy(x, y, r < 0.36 ? 'spitter' : r < 0.55 ? 'imp' : r < 0.8 ? 'acolyte' : 'penitent');
         this.enemies[this.enemies.length - 1].room = room;
         this.enemies[this.enemies.length - 1].spawnT = 0.45 + i * 0.06;
       }
@@ -702,6 +737,27 @@ export class Game {
           if (Math.hypot(dx, dy * 1.4) < 36) this.hurtPlayer(34, ux, uy);
         }
       } else if (e.state === 'recover') { speed = 0; if (e.st <= 0) e.state = 'move'; }
+    } else if (e.kind === 'biter') {
+      if (e.state === 'move') {
+        e.think -= dt; if (e.think <= 0) { e.think = rnd(0.2, 0.5); e.strafe = rnd(-0.8, 0.8); }
+        tx = ux - uy * e.strafe; ty = uy + ux * e.strafe;
+        if (e.cd <= 0 && d < 34 && !p.dead) { e.state = 'wind'; e.st = 0.24; }
+      } else if (e.state === 'wind') { speed = 0; tint = 1; e.sq = 1; if (e.st <= 0) { e.state = 'lunge'; e.st = 0.16; e.lungeDir = [ux, uy]; } }
+      else if (e.state === 'lunge') {
+        e.vx = e.lungeDir[0] * 240; e.vy = e.lungeDir[1] * 240; speed = -1;
+        if (d < 10 && !e.bit) { e.bit = true; this.hurtPlayer(8, ux, uy); P.slash(p.x, p.y - 8, Math.atan2(-uy, -ux), 1, 4, 9, 2.4, RGB.rust, 0.14); }
+        if (e.st <= 0) { e.state = 'move'; e.cd = rnd(0.7, 1.3); e.bit = false; }
+      }
+    } else if (e.kind === 'spitter') {
+      if (e.state === 'move') {
+        e.think -= dt; if (e.think <= 0) { e.think = rnd(0.6, 1.2); e.strafe = rnd(-1, 1); }
+        const want = d > 140 ? 1 : d < 90 ? -1 : 0;
+        tx = ux * want - uy * e.strafe * 0.7; ty = uy * want + ux * e.strafe * 0.7;
+        if (e.cd <= 0 && d < 200 && !p.dead) { e.state = 'wind'; e.st = 0.6; }
+      } else if (e.state === 'wind') {
+        speed = 0; e.sq = 1 + (0.6 - e.st) * 0.6; tint = Math.floor(e.st * 14) % 2; e.light.i = 0.4 + (0.6 - e.st) * 2;
+        if (e.st <= 0) { makeFlask(this, e, p.x + p.vx * 0.5, p.y + p.vy * 0.5, { small: true }); P.muzzle(e.x, e.y - 6, Math.atan2(uy, ux), 7, RGB.moss); e.state = 'move'; e.cd = rnd(2.2, 3.2); e.sq = 0.7; e.light.i = 0.35; }
+      }
     } else if (e.kind === 'imp') {
       if (e.state === 'move') {
         e.think -= dt; if (e.think <= 0) { e.think = rnd(0.3, 0.7); e.strafe = rnd(-1, 1); }
@@ -727,12 +783,19 @@ export class Game {
     const f = frames[Math.floor(e.animT * (moving ? e.D.fps : 5)) % frames.length];
     this.R.setImage(e.mesh, f.img, f.emi); this.R.setPivot(e.mesh, f); e.curF = f; e.curFlip = flip;
     const u = e.mesh.material.uniforms;
-    u.flash.value = e.flash > 0 ? (e.D.boss ? 0.28 : e.kind === 'carapax' ? 0.5 : 1) : 0;
+    u.flash.value = e.flash > 0 ? (e.D.boss ? 0.28 : e.kind === 'carapax' ? 0.5 : 0.7) : 0;
     u.tint.value.setRGB(1, tint ? 0.55 : 1, tint ? 0.5 : 1);
     if (e.spawnT > 0 && e.kind !== 'alchemist') u.tint.value.setRGB(0.35, 0.2, 0.6);
-    this.R.place(e.mesh, e.x, e.y, e.y, flip); this.R.place(e.shadow, e.x, e.y - 1, e.y);
+    if (e.D.hop) {
+      const mv = Math.hypot(e.vx, e.vy) > 6, ph = e.animT * (mv ? 11 : 3);
+      const hop = mv ? Math.abs(Math.sin(ph)) * 3 : 0, base = e.sq || 1; if (e.sq) e.sq += (1 - e.sq) * Math.min(1, dt * 8);
+      this.R.place(e.mesh, e.x, e.y - Math.round(hop), e.y, e.x > p.x);
+      const sq = mv ? 1 + Math.cos(ph * 2) * 0.08 : 1 + Math.sin(ph) * 0.04;
+      e.mesh.scale.y = sq * (base > 1 ? base : 1); e.mesh.scale.x *= (1 / sq) * (base > 1 ? 1 + (base - 1) * 0.6 : 1);
+      this.R.place(e.shadow, e.x, e.y - 1, e.y);
+    } else { this.R.place(e.mesh, e.x, e.y, e.y, flip); this.R.place(e.shadow, e.x, e.y - 1, e.y); }
     e.squash = Math.max(0, (e.squash || 0) - dt);
-    if (e.squash > 0) { e.mesh.scale.x *= 1.18; e.mesh.scale.y = 0.84; } else e.mesh.scale.y = 1;
+    if (e.squash > 0) { e.mesh.scale.x *= 1.18; e.mesh.scale.y = 0.84; } else if (!e.D.hop) e.mesh.scale.y = 1;
     e.light.x = e.x; e.light.y = e.y - (e.kind === 'alchemist' ? 40 : e.kind === 'carapax' ? 30 : 12);
   }
 

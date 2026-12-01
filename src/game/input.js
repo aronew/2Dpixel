@@ -21,6 +21,7 @@ export class Input {
       const b = this.pad.buttons; const was = this.padPrev || [];
       this.padFire = (b[7] && b[7].pressed) || Math.hypot(this.padAim.x, this.padAim.y) > 0.5;
       this.padDash = (b[5] && b[5].pressed && !was[5]) || (b[0] && b[0].pressed && !was[0]);
+      this.padMelee = (b[2] && b[2].pressed && !was[2]) || (b[6] && b[6].pressed && !was[6]);
       this.padPrev = b.map((x) => x.pressed);
     }
   }
@@ -31,7 +32,8 @@ export class Input {
     if (k.has('KeyW') || k.has('ArrowUp')) y -= 1; if (k.has('KeyS') || k.has('ArrowDown')) y += 1;
     const l = Math.hypot(x, y) || 1; return { x: x / l, y: y / l };
   }
-  dash() { const d = this.pressed.has('Space') || this.pressed.has('ShiftLeft') || this.pressed.has('Mouse2') || (this.usingPad && this.padDash); return d; }
+  dash() { const d = this.pressed.has('Space') || this.pressed.has('ShiftLeft') || (this.usingPad && this.padDash); return d; }
+  melee() { return this.pressed.has('Mouse2') || this.pressed.has('KeyV') || (this.usingPad && this.padMelee); }
   fire() { return this.usingPad ? this.padFire : this.mouse.down; }
   endFrame() { this.pressed.clear(); }
 }

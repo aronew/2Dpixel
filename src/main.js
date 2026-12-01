@@ -49,9 +49,12 @@ async function start() {
     loadCharacter({ name: 'apothecary', anims: { idle: { folder: 'idle', n: 8 } }, emissive: ([r, g, b]) => g > 170 && b > 150 && r < 150 }).catch(() => null),
   ]);
   const townA = await loadTownAssets();
+  const critter = async (name, glow) => { const { loadImg: li, opaqueBounds: ob, emissiveFrom: ef } = await import('./art/sheets.js'); const img = await li(`/sprites/critters/${name}.png`); const b = ob(img); const f = { img, emi: glow ? ef(img, glow) : null, ax: Math.round((b.x0 + b.x1 + 1) / 2), ay: b.y1 }; return { rot: { south: f }, anims: {}, ax: f.ax, ay: f.ay }; };
+  const biter = await critter('biter', ([r, g, b]) => r > 200 && g > 150 && b < 100);
+  const spitter = await critter('spitter', ([r, g, b]) => g > 200 && r > 120 && b < 120);
   await loadUI();
   const input = new Input(hudc, (cx, cy) => { const r = hudc.getBoundingClientRect(); return { x: (cx - r.left) / scale, y: (cy - r.top) / scale }; });
-  const chars = { hero, acolyte, penitent, imp, carapax, alchemist };
+  const chars = { hero, acolyte, penitent, imp, carapax, alchemist, biter, spitter };
   const PR = await loadProps();
   // item icons (PixelLab pack) as Img for world drops and canvases for the HUD
   const { loadImg } = await import('./art/sheets.js');
@@ -140,6 +143,7 @@ async function start() {
       input.mouse.x = best.x - game.cam.x; input.mouse.y = best.y - 12 - game.cam.y; input.mouse.down = true;
       const a = game.t * 0.9; mx = Math.cos(a) * 0.7 - (best.x - p.x) / bd * (bd < 60 ? 1 : 0); my = Math.sin(a) * 0.7 - (best.y - p.y) / bd * (bd < 60 ? 1 : 0);
       if (Math.floor(game.t * 0.7) !== Math.floor((game.t - dt) * 0.7)) input.pressed.add('Space');
+      if (bd < 45 && Math.floor(game.t * 4) !== Math.floor((game.t - dt) * 4)) input.pressed.add('Mouse2');
       if (bd < 60 && game.cds.nova <= 0) input.pressed.add('KeyQ'); if (game.cds.lance <= 0) input.pressed.add('KeyE'); if (game.cds.orb <= 0) input.pressed.add('KeyR');
     } else if (game.map.rooms) {
       input.mouse.down = false;

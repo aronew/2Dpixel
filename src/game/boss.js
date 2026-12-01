@@ -107,26 +107,26 @@ export function bossUpdate(g, e, dt) {
 }
 
 // lobbed flask: arcs toward the target with a ground telegraph; bursts into a lingering Blight pool
-export function makeFlask(g, e, x, y) {
+export function makeFlask(g, e, x, y, o = {}) {
   const img = g.flaskImg || (g.flaskImg = SP.orb(RGB.moss, 3));
-  const m = g.R.sprite(img, { kind: 1, x: e.x, y: e.y - 40, ax: img.w >> 1, ay: img.h >> 1 });
+  const m = g.R.sprite(img, { kind: 1, x: e.x, y: e.y - (o.small ? 10 : 40), ax: img.w >> 1, ay: img.h >> 1 });
   const T = 0.85;
-  g.P.tele(x, y, 0, 0, 16, T);
-  g.flasks.push({ x0: e.x, y0: e.y, x1: x, y1: y, t: 0, T, m });
+  g.P.tele(x, y, 0, 0, o.small ? 11 : 16, T);
+  g.flasks.push({ x0: e.x, y0: e.y, x1: x, y1: y, t: 0, T, m, small: o.small });
 }
 export function updateFlasks(g, dt) {
   const P = g.P, p = g.player;
   for (const f of g.flasks) {
     f.t += dt; const k = Math.min(1, f.t / f.T);
-    const x = f.x0 + (f.x1 - f.x0) * k, y = f.y0 + (f.y1 - f.y0) * k, z = 40 * (1 - k) + Math.sin(k * Math.PI) * 60;
+    const x = f.x0 + (f.x1 - f.x0) * k, y = f.y0 + (f.y1 - f.y0) * k, z = (f.small ? 10 : 40) * (1 - k) + Math.sin(k * Math.PI) * (f.small ? 36 : 60);
     g.R.place(f.m, x, y - z, y);
     if (Math.random() < dt * 30) P.add({ t: 'spark', x, y, z, vx: 0, vy: 0, life: 0.25, ramp: RGB.moss, drag: 1 });
     if (k >= 1) {
       f.done = true; g.remove(f.m);
       P.flash(x, y, 7, 0.12, RGB.moss, 4); P.gibs(x, y, 10, [RGB.teal[3], RGB.moss[4], [200, 230, 220]], 80); P.ring(x, y, 3, 20, 0.3, RGB.moss, 0);
       g.pulse(x, y - 6, 100, [0.4, 1, 0.5], 1.2, 5); g.addTrauma(0.12);
-      if (Math.hypot(p.x - x, (p.y - y) * 1.3) < 18) g.hurtPlayer(18, 0, 0);
-      g.pools.push({ x, y, r: 18, t: 0, life: 4.5, tick: 0 });
+      if (Math.hypot(p.x - x, (p.y - y) * 1.3) < (f.small ? 12 : 18)) g.hurtPlayer(f.small ? 10 : 18, 0, 0);
+      g.pools.push({ x, y, r: f.small ? 12 : 18, t: 0, life: f.small ? 3 : 4.5, tick: 0 });
     }
   }
   g.flasks = g.flasks.filter((f) => !f.done);
