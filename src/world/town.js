@@ -24,6 +24,8 @@ export const BUILDINGS = [
     lines: ['The crystal hums with the memories you have recovered.', 'Morvath\'s voice, faint: "Climb, little Drifter. Remember."'],
     bonus: (L) => `+${L * 5}% crit chance, +${L * 15}% experience`, apply: (s, L) => { s.crit += L * 0.05; s.xpGain = 1 + L * 0.15; } },
 ];
+// abandoned cottages that only dress the town (cx = centre column, by = row below the footprint)
+export const COTTAGES = [{ cx: 36, by: 30, sprite: 0 }, { cx: 60, by: 52, sprite: 1 }, { cx: 10, by: 56, sprite: 2 }, { cx: 97, by: 41, sprite: 3 }, { cx: 33, by: 12, sprite: 1, flip: true }];
 export const COSTS = [{ gold: 120, shards: 4 }, { gold: 320, shards: 12 }, { gold: 700, shards: 28 }];
 export const MAX_LEVEL = 3;
 
@@ -103,7 +105,7 @@ export function buildTownMap() {
   }
 
   // ---- water: the tarn on the Spire terrace, the duck pond, and the stream with its falls
-  const pool = (cx, cy, rx, ry) => { for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1 && at(mat, x, y) !== MAT.FACE && at(mat, x, y) !== MAT.RIM) { cells[y * w + x] = PIT; mat[y * w + x] = MAT.WATER; } };
+  const pool = (cx, cy, rx, ry) => { for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1 && at(mat, x, y) !== MAT.FACE && at(mat, x, y) !== MAT.RIM && at(mat, x, y) !== MAT.FALL && at(mat, x, y) !== MAT.STAIR) { cells[y * w + x] = PIT; mat[y * w + x] = MAT.WATER; } };
   pool(15, 12.5, 6.2, 3.3); pool(10.5, 63, 5.2, 2.7);
   for (let y = 5; y < h; y++) {
     const sx = streamX(y);
@@ -114,6 +116,9 @@ export function buildTownMap() {
   }
   // plunge pools under each fall
   for (const e of [edgeA[67], edgeB[68]]) pool(streamX(e + 2) + 0.5, e + 3, 3.2, 1.6);
+  // a stepping-stone ford on the low stream (the scene lays the stones)
+  TOWN.fordStones = [];
+  { const sx = streamX(62); for (let y = 62; y < 64; y++) for (let x = sx - 1; x <= sx + 1; x++) { cells[y * w + x] = FLOOR; if (y === 62) TOWN.fordStones.push([x + 0.5, 63.1]); } }
   // bridges
   TOWN.bridgeRects = [];
   for (const by of TOWN.bridges) {
@@ -127,12 +132,13 @@ export function buildTownMap() {
   // ---- world rim: a raised, tree-covered plateau (solid) with a rock face along its south side
   const n1 = (i, s) => Math.sin(i * 0.37 + s) + Math.sin(i * 0.13 + s * 2.1) * 1.3 + Math.sin(i * 0.71 + s * 0.7) * 0.5;
   for (let x = 0; x < w; x++) {
-    const nearGate = x > 43 && x < 61, sx = streamX(4);
+    const nearGate = x > 43 && x < 61;
     const top = nearGate ? 4 : Math.round(4.6 + n1(Math.floor(x / 2), 1.7) * 1.2);
     const bot = Math.round(2.6 + n1(Math.floor(x / 2), 4.1) * 0.9);
     rect(cells, x, 0, 1, top, WALL); rect(mat, x, 0, 1, top, MAT.FOREST);
+    const sx = streamX(top);
     if (Math.abs(x - sx) > 1) { rect(cells, x, top, 1, 1, WALL); rect(mat, x, top, 1, 1, MAT.CLIFF); } else { rect(cells, x, top, 1, 1, WALL); rect(mat, x, top, 1, 1, MAT.FALL); }
-    if (Math.abs(x - streamX(h - 2)) > 2) { rect(cells, x, h - bot, 1, bot, WALL); rect(mat, x, h - bot, 1, bot, MAT.FOREST); }
+    if (Math.abs(x - streamX(h - 2)) > 2 && Math.abs(x - 51.5) > 2.6) { rect(cells, x, h - bot, 1, bot, WALL); rect(mat, x, h - bot, 1, bot, MAT.FOREST); }
   }
   for (let y = 0; y < h; y++) {
     const l = Math.round(3 + n1(Math.floor(y / 2), 2.9) * 1.0), r = Math.round(3 + n1(Math.floor(y / 2), 6.3) * 1.0);
@@ -142,7 +148,8 @@ export function buildTownMap() {
 
   // ---- footprints
   for (const b of BUILDINGS) rect(cells, b.cx - 4, b.by - 4, 8, 4, WALL);
+  for (const c of COTTAGES) rect(cells, c.cx - 3, c.by - 3, 6, 3, WALL);
   rect(cells, TOWN.gate[0] - 4, 5, 8, 3, WALL);                 // the Spire arch
   rect(cells, TOWN.well[0] - 1, TOWN.well[1] - 1, 2, 1, WALL);  // the well
-  return { w, h, cells, mat, lvl, edgeA, edgeB, seed: 11, town: true, rooms: null, start: { cx: TOWN.wake[0], cy: TOWN.wake[1] } };
+  return { w, h, cells, mat, lvl, edgeA, edgeB, stairs: TOWN.stairs, bridgeRects: TOWN.bridgeRects, fordStones: TOWN.fordStones, buildings: BUILDINGS, arrive: TOWN.arrive, wake: TOWN.wake, seed: 11, town: true, rooms: null, start: { cx: TOWN.wake[0], cy: TOWN.wake[1] } };
 }

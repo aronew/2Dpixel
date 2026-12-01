@@ -4,7 +4,7 @@
 // can be depth-sorted against sprites in the 3/4 view.
 import { Img } from './img.js';
 import { RGB } from './palette.js';
-import { hash2, fbm, valueNoise, bayer } from './rng.js';
+import { hash2, fbm, valueNoise, bayer, mulberry32 } from './rng.js';
 
 export const T = 16;       // tile size in pixels
 export const WALL_H = 26;  // visible height of a wall front face
@@ -102,9 +102,24 @@ export function bakeGround(map, opts = {}) {
   }
   const wallD = distField(wallBase, W, H, 10);
 
-  // cache stone ids (-1 = grout)
-  const ids = new Int32Array(W * H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) ids[y * W + x] = cobbleId(x, y, seed);
+  // the Vat Depths: dark rough stone broken up by organic patches of worn teal glazed tiles
+  const lab = map.biome === 'vat';
+  const TL = [[16, 30, 38], [24, 50, 56], [34, 72, 76], [46, 94, 94], [62, 118, 114], [92, 148, 138]];
+  const tiled = new Uint8Array(map.w * map.h);
+  if (lab) for (const r of map.rooms || []) {
+    const rich = r.kind === 'vathall' || r.kind === 'lab' ? 0.14 : r.kind === 'pump' || r.kind === 'store' ? -0.06 : 0.04;
+    for (let ty = r.y; ty < r.y + r.h; ty++) for (let tx = r.x; tx < r.x + r.w; tx++) {
+      if (cellAt(map, tx, ty) !== FLOOR) continue;
+      const n = fbm(tx / 4.2, ty / 4.2, seed + 200, 2) + rich, edge = Math.min(tx - r.x, r.x + r.w - 1 - tx, ty - r.y, r.y + r.h - 1 - ty);
+      if (n < 0.5 || (edge < 1 && hash2(tx, ty, seed + 201) < 0.6)) continue;
+      const h = hash2(tx, ty, seed + 202);
+      if (h < (n < 0.56 ? 0.34 : 0.07)) continue;              // missing tiles, more of them at the ragged rim
+      tiled[ty * map.w + tx] = h > 0.86 ? 2 : 1;               // 2 = cracked / chipped
+    }
+  }
+  // cache stone ids (-1 = grout); ground under raised cells is never seen, so it is skipped
+  const ids = new Int32Array(W * H).fill(-2);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (!wallBase[y * W + x]) ids[y * W + x] = cobbleId(x, y, seed);
   const idAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -2 : ids[y * W + x];
   // per-stone properties
   const stoneProp = new Map();
@@ -123,12 +138,32 @@ export function bakeGround(map, opts = {}) {
 
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
-    if (pit[i]) continue;
+    if (pit[i] || wallBase[i]) continue;
     const id = ids[i];
     let col;
+    const tk = lab ? tiled[(y >> 4) * map.w + (x >> 4)] : 0;
+    if (tk) {
+      const lx = x & 15, ly = y & 15, tx = x >> 4, ty = y >> 4, h = hash2(tx, ty, seed + 203);
+      // chipped corner on worn tiles lets the stone show through
+      const chip = tk === 2 && Math.hypot(lx - (h < 0.5 ? 0 : 15), ly - (h * 7 % 1 < 0.5 ? 0 : 15)) < 5 + h * 4;
+      if (!chip) {
+        let k = 3 - ((tx + ty) & 1);
+        if (lx === 0 || ly === 0) k = 0;
+        else if (lx === 15 || ly === 15) k -= 1;
+        else if (lx === 1 || ly === 1) k += 1;
+        else if ((lx === 3 || lx === 12) && ly >= 3 && ly <= 12 || (ly === 3 || ly === 12) && lx >= 3 && lx <= 12) k -= 1;   // inset frame
+        else if (lx > 3 && lx < 12 && ly > 3 && ly < 12) k += (lx === 4 || ly === 4) ? 2 : 1;                              // raised centre
+        if (tk === 2 && Math.abs((lx - 2) - (ly - 1) * (0.6 + h)) < 0.7) k -= 2;                                        // crack
+        if (k > 0 && hash2(x, y, seed + 204) < 0.05) k -= 1;
+        const grime = fbm(x / 13, y / 13, seed + 205, 2);
+        col = TL[clampi(k, 0, 5)]; if (grime > 0.62 && bayer(x, y) < 0.6) col = [col[0] * 0.72, col[1] * 0.74, col[2] * 0.78];
+        const wd0 = wallD[i]; if (wd0 < 5) { const t = (5 - wd0) / 5; const f = 1 - 0.5 * t; col = [col[0] * f, col[1] * f, col[2] * f]; }
+        img.set(x, y, col); continue;
+      }
+    }
     // flagstone plaza zones (large bevelled slabs), with a ragged noisy border into the cobbles
     let inZone = false;
-    if (map.zones) for (const z of map.zones) {
+    if (map.zones && !lab) for (const z of map.zones) {
       const zx = (x / T - z.x) / z.w, zy = (y / T - z.y) / z.h;
       if (zx < -0.1 || zx > 1.1 || zy < -0.1 || zy > 1.1) continue;
       const ex = Math.min(zx, 1 - zx) * z.w, ey = Math.min(zy, 1 - zy) * z.h, e = Math.min(ex, ey);
@@ -173,6 +208,7 @@ export function bakeGround(map, opts = {}) {
         if (p.mossy && (br || r1) && hash2(x, y, 4) < 0.7) col = MO[3 + (hash2(x, y, 5) < 0.3 ? 1 : 0)];
       }
     }
+    if (lab) col = [col[0] * 0.7, col[1] * 0.7, col[2] * 0.78];   // dark rough stone so tiles, vats and vines carry the colour
     // ambient occlusion at wall bases
     const wd = wallD[i];
     if (wd < 5) { const t = (5 - wd) / 5; const f = 1 - 0.5 * t * (bayer(x, y) < 0.35 + t * 0.65 ? 1 : 0.5); col = [col[0] * f, col[1] * f, col[2] * f]; }
@@ -181,7 +217,7 @@ export function bakeGround(map, opts = {}) {
 
   // ---- grass clumps: rounded tufts with lit tops and dark bases
   const clumps = [];
-  for (let y = 4; y < H - 2; y += 5) for (let x = 2; x < W - 2; x += 5) {
+  if (!lab) for (let y = 4; y < H - 2; y += 5) for (let x = 2; x < W - 2; x += 5) {
     const gx = x + Math.floor(hash2(x, y, 51) * 5), gy = y + Math.floor(hash2(x, y, 52) * 4);
     if (gx >= W || gy >= H) continue;
     const g = fbm(gx / 52, gy / 52, seed + 40, 4) + (opts.grassBias || 0);
@@ -210,8 +246,44 @@ export function bakeGround(map, opts = {}) {
     for (let x = cx - r; x <= cx + r; x++) if (hash2(x, cy, 9) < 0.85) img.set(x, cy + 1, G[0]);
   }
 
+  // ---- lab floor dressing: cables snaking out from the north walls and creeping Blight vines
+  if (lab) {
+    const rnd = mulberry32(seed * 13 + 5), open = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !wallBase[(y | 0) * W + (x | 0)] && !pit[(y | 0) * W + (x | 0)];
+    const VN = [[36, 10, 22], [74, 20, 36], [108, 32, 48], [146, 50, 64], [186, 82, 88]];
+    const tendril = (x, y, a, len) => {
+      for (let i = 0; i < len; i++) {
+        a += (rnd() - 0.5) * 1.1; x += Math.cos(a); y += Math.sin(a) * 0.8;
+        if (!open(x, y)) break;
+        img.set(x, y, VN[i % 5 === 0 ? 3 : 2]); if (open(x, y + 1) && rnd() < 0.7) img.set(x, y + 1, VN[0]);
+        if (i > 4 && rnd() < 0.09) { img.set(x + 1, y, VN[4]); img.set(x, y - 1, VN[3]); }      // bud
+        if (i > 6 && rnd() < 0.07) tendril(x, y, a + (rnd() < 0.5 ? 1.3 : -1.3), len * 0.5);
+      }
+    };
+    for (const r of map.rooms || []) {
+      const nV = (r.kind === 'vathall' ? 2 : 3) + ((rnd() * 4) | 0) + (r.cavern ? 6 : 0);
+      for (let k = 0; k < nV; k++) {
+        // clusters hug the walls and corners, where nobody cleans
+        const side = (rnd() * 4) | 0, u = rnd();
+        const cx = (side === 0 ? r.x + 0.6 + rnd() * 1.6 : side === 1 ? r.x + r.w - 0.6 - rnd() * 1.6 : r.x + u * r.w) * T, cy = (side === 2 ? r.y + 0.6 + rnd() * 1.2 : side === 3 ? r.y + r.h - 0.6 - rnd() * 1.6 : r.y + u * r.h) * T;
+        const n = 7 + ((rnd() * 9) | 0);
+        for (let j = 0; j < n; j++) tendril(cx + (rnd() - 0.5) * 10, cy + (rnd() - 0.5) * 8, rnd() * 6.28, 9 + rnd() * 24);
+      }
+      if (r.kind === 'vathall' || r.kind === 'lab' || r.kind === 'pump') {
+        const nC = 2 + ((rnd() * 3) | 0);
+        for (let k = 0; k < nC; k++) {
+          let x = (r.x + 1.5 + rnd() * (r.w - 3)) * T, y = r.y * T + 2, a = Math.PI / 2; const len = 40 + rnd() * 90;
+          for (let i = 0; i < len; i++) {
+            a += (rnd() - 0.5) * 0.5; a += (Math.PI / 2 - a) * 0.06; x += Math.cos(a); y += Math.sin(a);
+            if (!open(x, y)) break;
+            img.set(x, y, [14, 12, 20]); img.set(x + 1, y, [14, 12, 20]); if (i % 3) img.set(x, y, [44, 48, 64]);
+            if (i % 17 === 9) { img.set(x - 1, y, [70, 44, 40]); img.set(x + 2, y, [70, 44, 40]); }   // clamp
+          }
+        }
+      }
+    }
+  }
   // ---- water pools: short lit stone bank face, then deep water with ripple bands and glints
-  const WA = [[14, 30, 62], [20, 48, 96], [28, 70, 132], [44, 100, 168], [86, 150, 210], [180, 222, 246]];
+  const WA = lab ? [[8, 26, 34], [12, 44, 54], [18, 68, 78], [30, 100, 104], [72, 156, 148], [176, 232, 218]] : [[14, 30, 62], [20, 48, 96], [28, 70, 132], [44, 100, 168], [86, 150, 210], [180, 222, 246]];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x; if (!pit[i]) continue;
     let dn = 0; while (dn < 12 && y - dn - 1 >= 0 && pit[(y - dn - 1) * W + x]) dn++;
@@ -251,6 +323,12 @@ export function bakeGround(map, opts = {}) {
   return img;
 }
 
+// What the lab bake paints on a wall-face tile, so set dressing can hang lanterns between windows.
+const isFaceT = (map, x, y) => cellAt(map, x, y) === WALL && cellAt(map, x, y + 1) !== WALL;
+const labWin = (map, x, y) => { const seed = (map.seed || 1) + 100; return isFaceT(map, x, y) && isFaceT(map, x - 1, y) && isFaceT(map, x + 1, y) && hash2(x, y, seed + 140) < 0.3 && !(hash2(x - 1, y, seed + 140) < 0.3 && (x & 1)); };
+const labPipe = (map, x, y) => { const seed = (map.seed || 1) + 100; return isFaceT(map, x, y) && !labWin(map, x, y) && fbm(x / 5, y * 5.3, seed + 150, 2) > 0.47; };
+export function labWallFeature(map, x, y) { return map.biome !== 'vat' || !isFaceT(map, x, y) ? null : labWin(map, x, y) ? 'window' : labPipe(map, x, y) ? 'pipe' : 'plain'; }
+
 // ---------------------------------------------------------------- walls
 // Returns [{img, x0, y0, sortY}] one per tile row containing walls.
 export function bakeWalls(map) {
@@ -264,6 +342,11 @@ export function bakeWalls(map) {
   for (let i = 0; i < map.w * map.h; i++) if (map.cells[i] !== WALL) { dist[i] = 0; q.push(i); }
   for (let h = 0; h < q.length; h++) { const i = q[h], x = i % map.w, y = (i / map.w) | 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= map.w || Y >= map.h) continue; const j = Y * map.w + X; if (dist[j] > dist[i] + 1) { dist[j] = dist[i] + 1; q.push(j); } } }
   const terr = map.terraces !== false;
+  const lab = map.biome === 'vat';
+  const WB = [[20, 22, 36], [34, 40, 58], [50, 60, 82], [66, 80, 104], [84, 100, 124], [106, 124, 144], [134, 150, 164]];   // grey-blue lab brick
+  const VN = [[36, 10, 22], [74, 20, 36], [108, 32, 48], [146, 50, 64], [186, 82, 88]];
+  // per-tile wall features: arched barred windows, a pipe run with drops and gauges
+  const winAt = (x, y) => lab && labWin(map, x, y), pipeAt = (x, y) => lab && labPipe(map, x, y);
   // only large raised masses get a terrace; small islands/pillars stay single dark tops
   const comp = new Int32Array(map.w * map.h).fill(-1), compMax = [];
   for (let i = 0; i < map.w * map.h; i++) {
@@ -314,6 +397,8 @@ export function bakeWalls(map) {
           const k = seam ? 2 : d === 1 ? 6 : d === 2 ? 5 : 3;
           col = S[k];
           if (!seam && d === 3) col = S[2];
+          // in the lab the trim is old mossy stone: whole blocks gone green
+          if (lab && !seam && hash2(Math.floor(along / 8), (d === 15 - ly || d === ly) ? ty : tx, seed + 98) < 0.42) col = MO[d === 1 ? 6 : d === 2 ? 5 : 3];
         } else if (d === 4) col = V[0];
         else if (d <= 9 && fbm(wx / 7, wy / 7, seed + 95, 2) > 0.58) {
           // rubble and roots spilling along the inside of the trim
@@ -323,8 +408,8 @@ export function bakeWalls(map) {
         }
         else {
           // faint root veins and cracks so big raised masses read as solid ground, not missing art
-          const v = fbm(wx / 14, wy / 14, seed + 90, 3), band = Math.abs(v - 0.5);
-          col = band < 0.014 ? V[1] : V[0];
+          if (dist[ty * map.w + tx] > 7) col = V[0];   // deep inside a mass nothing is ever lit: skip the noise
+          else { const v = fbm(wx / 14, wy / 14, seed + 90, 3), band = Math.abs(v - 0.5); col = band < 0.014 ? V[1] : V[0]; }
         }
         // upper-tier brick face stepping down onto the ledge (top 11 rows of this ledge cell)
         if (stepFaceN && ly < 11 && d > 0) {
@@ -364,16 +449,53 @@ export function bakeWalls(map) {
         // corner shading where face meets nothing on side
         if (!capW && lx === 0) k = 0; if (!capE && lx === 15) k = 0;
         if (!capE && lx === 14) k -= 1;
-        let col = BR[clampi(k, 0, 6)];
+        let col = (lab ? WB : BR)[clampi(k + (lab && fy < 2 ? 1 : 0) - (lab && fy > 20 ? 1 : 0), 0, 6)];
+        if (lab && fy === 21 && !mortarV) col = WB[4];                       // plinth course catches the light
         // cracks
-        if (br > 0.93 && hash2(wx, fy, 5) < 0.5 && !mortarH) col = BR[1];
+        if (br > 0.93 && hash2(wx, fy, 5) < 0.5 && !mortarH) col = (lab ? WB : BR)[1];
+        if (lab) {
+          if (winAt(tx, ty)) {
+            // arched, barred window: stone surround, deep dark recess, iron bars, sometimes a sick glow behind
+            const inX = (y2) => (y2 === 4 ? [6, 9] : y2 === 5 ? [5, 10] : [4, 11]);
+            if (fy >= 3 && fy <= 21) {
+              const [a, b] = fy >= 4 && fy <= 19 ? inX(fy) : [99, -99], glow = hash2(tx, ty, seed + 141) < 0.3;
+              if (lx >= a && lx <= b) {
+                col = fy < 7 ? [5, 6, 12] : glow && fy > 13 ? [10 + (fy - 13) * 2, 34 + (fy - 13) * 5, 38 + (fy - 13) * 4] : [9, 11, 20];
+                if (lx === 6 || lx === 9) col = fy < 8 ? [44, 50, 66] : [70, 78, 96];
+                if (fy === 12) col = [58, 66, 84];
+              } else {
+                const [a1, b1] = fy + 1 >= 4 && fy + 1 <= 19 ? inX(fy + 1) : [99, -99], [a0, b0] = fy - 1 >= 4 && fy - 1 <= 19 ? inX(fy - 1) : [99, -99];
+                const side = fy >= 4 && fy <= 19 && (lx === a - 1 || lx === b + 1), top = lx >= a1 && lx <= b1 && !(lx >= a && lx <= b) && fy < 8, sill = fy === 20 && lx >= 3 && lx <= 12;
+                if (top || (side && lx < 8)) col = WB[6]; else if (side) col = WB[2];
+                if (sill) col = WB[6]; if (fy === 21 && lx >= 3 && lx <= 12) col = WB[1];
+              }
+            }
+          } else if (pipeAt(tx, ty)) {
+            // copper pipe run: flanged ends, brackets, the odd drop to the floor and a pressure gauge
+            const L = pipeAt(tx - 1, ty), Rr = pipeAt(tx + 1, ty), drop = hash2(tx, ty, seed + 151) < 0.3, gauge = hash2(tx, ty, seed + 152) < 0.22;
+            const x0 = L ? 0 : 3, x1 = Rr ? 15 : 12;
+            if (lx >= x0 && lx <= x1) {
+              if (fy === 8) col = [196, 124, 82]; else if (fy === 9) col = [150, 84, 60]; else if (fy === 10) col = [98, 50, 44]; else if (fy === 11) col = [col[0] * 0.55, col[1] * 0.55, col[2] * 0.6];
+              if (fy >= 7 && fy <= 11 && ((!L && lx <= x0 + 1) || (!Rr && lx >= x1 - 1) || lx === 8)) col = fy === 7 ? [120, 128, 144] : fy === 11 ? [30, 32, 44] : [78, 86, 104];
+              if (fy >= 8 && fy <= 10 && hash2(wx, fy, seed + 153) < 0.1) col = [70, 150, 130];                          // verdigris
+            }
+            if (drop && lx >= 11 && lx <= 13 && fy >= 11) { col = lx === 11 ? [176, 110, 76] : lx === 12 ? [136, 76, 56] : [88, 46, 42]; if (fy % 9 === 4) col = [78, 86, 104]; }
+            if (gauge && !drop) { const dx = lx - 5, dy = fy - 4, r2 = dx * dx + dy * dy; if (r2 <= 6) col = r2 >= 4 ? [60, 66, 84] : [206, 214, 204]; if (dx === 0 && dy === 0) col = [40, 40, 50]; if (dx === 1 && dy === -1) col = [200, 60, 50]; if (lx === 5 && fy === 7) col = [78, 86, 104]; }
+          }
+        }
         // moss & grass at base
         const mb = fbm(wx / 14, ty * 3.1, seed + 7, 2);
         const mossH = Math.floor(mb * 10) - 3;
-        if (WALL_H - fy <= mossH && hash2(wx, fy, 8) < 0.8) col = MO[clampi(2 + ((WALL_H - fy) === mossH ? 2 : (fy & 1)), 0, 6)];
-        // hanging vines from lip
+        if (WALL_H - fy <= mossH - (lab ? 2 : 0) && hash2(wx, fy, 8) < 0.8) col = MO[clampi(2 + ((WALL_H - fy) === mossH ? 2 : (fy & 1)), 0, 6)];
+        // hanging vines from lip (green outside the lab; in the Vat Depths it is the red Blight creeper)
         const vine = hash2(wx, ty, seed + 11);
-        if (vine < 0.09 && fy < 4 + Math.floor(vine * 120)) col = (fy & 1) ? G[3] : G[4];
+        if (!lab && vine < 0.09 && fy < 4 + Math.floor(vine * 120)) col = (fy & 1) ? G[3] : G[4];
+        if (lab) {
+          const patch = fbm(wx / 22, ty * 2.7, seed + 160, 2);
+          if (patch > 0.6 && vine < 0.2 && fy < 5 + Math.floor(vine * 90)) col = VN[(fy + wx) % 3 === 0 ? 3 : 2];
+          const climb = Math.floor((patch - 0.55) * 60);
+          if (patch > 0.58 && WALL_H - fy <= climb && hash2(wx + ((fy / 3) | 0), ty, seed + 161) < 0.3) col = VN[hash2(wx, fy, seed + 162) < 0.2 ? 4 : (fy & 1) ? 2 : 1];
+        }
         img.set(lx + tx * T, T + fy, col);
       }
       // base contact line

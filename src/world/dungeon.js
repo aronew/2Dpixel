@@ -7,18 +7,19 @@ import { mulberry32 } from '../art/rng.js';
 export function generateFloor(seed = 1, opts = {}) {
   const R = mulberry32(seed);
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
-  const W = opts.w || 140, H = opts.h || 104;
+  const W = opts.w || 172, H = opts.h || 124;
   const cells = new Uint8Array(W * H).fill(WALL);
   const set = (x, y, v) => { if (x > 1 && y > 2 && x < W - 2 && y < H - 2) cells[y * W + x] = v; };
   const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? WALL : cells[y * W + x]);
 
   // ---- rooms (rejection sampling with margins)
   const rooms = [];
-  const want = opts.rooms || 13;
-  for (let tries = 0; tries < 600 && rooms.length < want; tries++) {
+  const want = opts.rooms || 19;
+  for (let tries = 0; tries < 900 && rooms.length < want; tries++) {
     const cavern = rooms.length === 1 && tries < 400; // every floor gets one huge open cavern
     const big = cavern || (rooms.length === 0 ? false : R() < 0.35);
-    const w = cavern ? ri(36, 44) : big ? ri(22, 30) : ri(14, 20), h = cavern ? ri(26, 32) : big ? ri(15, 20) : ri(11, 15);
+    const first = rooms.length === 0; // the vat hall the hero wakes in: wide enough for a row of vats
+    const w = cavern ? ri(36, 44) : big ? ri(22, 30) : first ? ri(19, 23) : ri(14, 20), h = cavern ? ri(26, 32) : big ? ri(15, 20) : first ? ri(13, 15) : ri(11, 15);
     const x = ri(3, W - w - 4), y = ri(4, H - h - 4);
     if (rooms.some((r) => x < r.x + r.w + 3 && x + w + 3 > r.x && y < r.y + r.h + 4 && y + h + 4 > r.y)) continue;
     rooms.push({ x, y, w, h, cx: x + (w >> 1), cy: y + (h >> 1), big, cavern, id: rooms.length });
@@ -181,10 +182,49 @@ export function generateFloor(seed = 1, opts = {}) {
     r.cleared = !(r.role === 'arena' || r.role === 'exit');
   }
 
-  // ---- floor material zones: flagstone plazas under room centres
+  // ---- what each room IS (drives set dressing and the floor's story beats)
+  const hasWater = (r) => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (cells[y * W + x] === PIT) return true; return false; };
+  // every floor keeps one quiet room for the memory shard
+  let memoryRoom = rooms.find((r) => r.role === 'quiet');
+  if (!memoryRoom) { memoryRoom = rooms.filter((r) => r.role === 'roam' && !r.cavern && !r.big).sort((a, b) => a.w * a.h - b.w * b.h)[0] || rooms.find((r) => r.role === 'roam'); if (memoryRoom) memoryRoom.role = 'quiet'; }
+  for (const r of rooms) {
+    r.kind = r === start ? 'vathall' : r === exit ? 'chapel' : r === memoryRoom ? 'memory' : r.role === 'treasure' ? 'store' : (r.cavern || hasWater(r)) ? 'pump' : r.role === 'arena' ? (R() < 0.6 ? 'vathall' : 'lab') : ['lab', 'lab', 'vathall', 'store', 'chapel'][Math.floor(R() * 5)];
+  }
+  // ---- reachable ground (after every edit above), used to place objectives where the hero can stand
+  const reach = new Uint8Array(W * H); { const q = [start.cy * W + start.cx]; reach[q[0]] = 1; for (let h = 0; h < q.length; h++) { const k = q[h], x = k % W, y = (k / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (y + dy) * W + x + dx; if (!reach[n] && get(x + dx, y + dy) === FLOOR) { reach[n] = 1; q.push(n); } } } }
+  const ok = (x, y) => get(x, y) === FLOOR && reach[y * W + x];
+  // a spot against the north wall with open floor in front: where a captive's vat or cage stands
+  const wallSpot = (r, avoid = []) => {
+    const c = [];
+    for (let x = r.x + 2; x < r.x + r.w - 2; x++) for (let y = r.y; y < r.y + 4; y++) {
+      if (get(x, y - 1) !== WALL || !ok(x, y) || !ok(x - 1, y) || !ok(x + 1, y) || !ok(x, y + 1) || !ok(x - 1, y + 1) || !ok(x + 1, y + 1) || !ok(x, y + 2)) continue;
+      if (nearDoor(r, x, y, 3) || avoid.some(([ax, ay]) => Math.abs(ax - x) < 4 && Math.abs(ay - y) < 3)) continue;
+      c.push([x, y, Math.abs(x - r.cx)]);
+    }
+    c.sort((a, b) => a[2] - b[2]); return c.length ? [c[0][0], c[0][1]] : null;
+  };
+  // ---- the floor's objective: captives held in vats and cages, spread through the deeper rooms
+  const captives = [];
+  const hosts = rooms.filter((r) => r !== start && r !== exit && r !== memoryRoom && r.role !== 'treasure').sort((a, b) => b.depth - a.depth);
+  const wantC = hosts.length >= 8 ? 4 : 3;
+  for (const r of hosts) {
+    if (captives.length >= wantC) break;
+    if (captives.some((c) => Math.hypot(c.room.cx - r.cx, c.room.cy - r.cy) < 26)) continue;   // spread them out
+    const at = wallSpot(r); if (!at) continue;
+    r.captive = at; captives.push({ room: r, tx: at[0], ty: at[1], kind: captives.length % 2 ? 'cage' : 'vat' });
+  }
+  for (const r of hosts) { if (captives.length >= 3) break; if (r.captive) continue; const at = wallSpot(r); if (at) { r.captive = at; captives.push({ room: r, tx: at[0], ty: at[1], kind: 'cage' }); } }
+  // the memory shard's pedestal: the open middle of the quiet room
+  let memory = null;
+  if (memoryRoom) { let best = null; for (let y = memoryRoom.y + 2; y < memoryRoom.y + memoryRoom.h - 2; y++) for (let x = memoryRoom.x + 2; x < memoryRoom.x + memoryRoom.w - 2; x++) { if (!ok(x, y) || !ok(x - 1, y) || !ok(x + 1, y) || !ok(x, y + 1) || !ok(x, y - 1)) continue; const d = Math.hypot(x - memoryRoom.cx, y - memoryRoom.cy); if (!best || d < best[2]) best = [x, y, d]; } if (best) memory = { room: memoryRoom, tx: best[0], ty: best[1] }; }
+  // the vat the hero woke in: against the start room's north wall, close to the middle
+  const wokeAt = wallSpot(start) || (() => { for (let d = 0; d < start.w; d++) for (const x of [start.cx + d, start.cx - d]) for (let y = start.y - 2; y < start.y + 4; y++) if (get(x, y - 1) === WALL && ok(x, y) && ok(x, y + 1)) return [x, y]; return [start.cx, start.cy - 2]; })();
+  // the stair down: the reachable open tile nearest the exit room's centre (sealed until the floor's work is done)
+  let stairAt = null; { let bd = 1e9; for (let y = exit.y + 1; y < exit.y + exit.h - 1; y++) for (let x = exit.x + 1; x < exit.x + exit.w - 1; x++) { if (!ok(x, y)) continue; const roomy = ok(x - 1, y) && ok(x + 1, y) && ok(x, y - 1) && ok(x, y + 1); const d = Math.hypot(x - exit.cx, y - exit.cy) + (roomy ? 0 : 4); if (d < bd) { bd = d; stairAt = [x, y]; } } }
+  // ---- floor material zones (the lab bake uses room kinds instead; kept for other biomes)
   const zones = [];
   for (const r of rooms) if (R() < 0.65) zones.push({ x: r.x + 2, y: r.y + 2, w: r.w - 4, h: r.h - 4, mat: 'flag' });
-  return { w: W, h: H, cells, seed, rooms, start, exit, zones };
+  return { w: W, h: H, cells, seed, rooms, start, exit, zones, biome: 'vat', captives, memory, wokeAt, stairAt, reach };
 }
 
 // Is this wall cell's south face visible (wall above floor)? Used to mount torches/banners.

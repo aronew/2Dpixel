@@ -106,7 +106,7 @@ async function start() {
   const seed0 = Number(params.get('seed')) || ((Math.random() * 1e6) | 0);
   const atmosphere = () => {
     const u = R.compMat.uniforms;
-    if (interiorId) { R.ambient.setRGB(0.62, 0.55, 0.6); u.fogAmt.value = 0.05; u.vign.value = 0.55; return; }
+    if (interiorId) { const am = (S && S.ambient) || [0.62, 0.55, 0.6]; R.ambient.setRGB(am[0], am[1], am[2]); u.fogAmt.value = 0.05; u.vign.value = 0.55; return; }
     if (mode === 'town') {
       // the more of Vaelora is restored, the brighter and clearer the town
       const k = BUILDINGS.filter((b) => (profile.town[b.id] || 0) > 0).length / BUILDINGS.length;
@@ -136,7 +136,7 @@ async function start() {
   const teardown = () => { for (const m of [...R.scene.children]) { R.scene.remove(m); m.geometry?.dispose(); m.material?.dispose(); } for (const t of R.texCache.values()) t.dispose(); R.texCache.clear(); };
   const toTown = (msg) => {
     teardown(); mode = 'town'; interiorId = null; floorN = 1; profile.hp = null; save();
-    build([32 * 16, 12 * 16]); game.banner = msg; game.player.iframes = 1;
+    build([52 * 16, 12 * 16]); game.banner = msg; game.player.iframes = 1;
   };
   function nextFloor() {
     if (game.player.dead) return onDeath();
@@ -155,12 +155,15 @@ async function start() {
   }
   function spawnTownNpcs() {
     S.npcs = [];
-    const add = (ch, x, y, wander) => { if (!ch) return; const f = ch.rot.south; const n = { ch, x, y, wander, t: Math.random() * 2, face: Math.PI / 2 };
+    const add = (ch, x, y, wander, bounds) => { if (!ch) return; const f = ch.rot.south; const n = { ch, x, y, wander, bounds, t: Math.random() * 2, face: Math.PI / 2 };
       n.shadow = R.sprite(SP_shadow, { kind: 2, x, y, ax: 6, ay: 3 }); n.mesh = R.sprite(f.img, { emi: f.emi, x, y, ax: f.ax, ay: f.ay, rim: 0.3, rimCol: [1, 0.9, 0.7] }); S.npcs.push(n); };
-    if ((profile.town.forge || 0) > 0) add(smith, 13 * 16 + 30, 20 * 16 + 6, false);
-    if ((profile.town.apothecary || 0) > 0) add(apoth, 51 * 16 - 30, 20 * 16 + 6, false);
-    const nR = Math.min(9, 1 + profile.rescued + ((profile.town.tavern || 0) > 0 ? 2 : 0));
-    for (let i = 0; i < nR; i++) add(rootling, (26 + Math.random() * 12) * 16, (20 + Math.random() * 6) * 16, true);
+    // the town scene says where everyone stands (S.spots) and which critters roam (S.critters)
+    const sp = S.spots || { rootlings: [] };
+    if ((profile.town.forge || 0) > 0 && sp.smith) add(smith, sp.smith[0], sp.smith[1], false);
+    if ((profile.town.apothecary || 0) > 0 && sp.apoth) add(apoth, sp.apoth[0], sp.apoth[1], false);
+    const nR = Math.min(sp.rootlings.length, 4 + profile.rescued + ((profile.town.tavern || 0) > 0 ? 2 : 0));
+    for (let i = 0; i < nR; i++) { const q = sp.rootlings[i]; add(rootling, q.x, q.y, !!q.b, q.b); }
+    for (const c of S.critters || []) add(c.ch, c.x, c.y, true, c.b);
     // keepers can be talked to through their building's panel; Rootlings just mill about
   }
   let title = (params.has('sim') || params.has('at') || params.has('scene') || params.has('notitle')) ? null : { sel: 0, hasSave: !!saved, t: 0, info: saved ? `Level ${profile.level}   ${profile.gold} gold   ${profile.rescued} rescued` : '' };
@@ -234,7 +237,7 @@ async function start() {
         const it = items[click ? title.hover : title.sel];
         if (it === 'Continue') { title = null; game.banner = { text: 'Vaelora', sub: 'The town remembers you', t: 0, col: '#e0b56c' }; }
         else if (it === 'New Game' && title.hasSave) title.confirm = 4;
-        else if (it === 'New Game' || it === 'Erase save?') { Object.assign(profile, fresh()); save(); teardown(); title = null; build([32 * 16, 26 * 16]); game.banner = { text: 'You Wake', sub: 'Half your Anima drained. The Spire hums above Vaelora.', t: 0, col: '#bd8af0' }; }
+        else if (it === 'New Game' || it === 'Erase save?') { Object.assign(profile, fresh()); save(); teardown(); title = null; build([52 * 16, 35 * 16]); game.banner = { text: 'You Wake', sub: 'Half your Anima drained. The Spire hums above Vaelora.', t: 0, col: '#bd8af0' }; }
         else if (it === 'Settings') { game.pause = { sub: 'settings', sel: 0 }; game.wasDown = true; }
         else if (it === 'Controls') title.sub = title.sub === 'controls' ? null : 'controls';
       }

@@ -10,7 +10,7 @@ import { hash2, fbm, bayer } from './rng.js';
 export const MAT = { GRASS: 0, COBBLE: 1, DIRT: 2, PLANK: 3, PLAZA: 1, WATER: 5, SOIL: 6, FOREST: 7, STAIR: 8, BRIDGE: 9, FACE: 10, RIM: 11, FALL: 12, CLIFF: 13 };
 const T = 16;
 const C = (a) => a.map(hex);
-const G = C(['#1c2c2a', '#263a35', '#304940', '#3b584b', '#476856', '#577a60', '#6d9070', '#8aa882']);
+const G = C(['#1a2a29', '#233834', '#2c463f', '#36544a', '#426355', '#52755f', '#688c6f', '#86a581']);
 const D = C(['#2b201e', '#3d2e28', '#4f3d33', '#62503f', '#766350', '#8c7862']);
 const S = C(['#262a31', '#353b44', '#474f58', '#5b656d', '#717c82', '#8a9698', '#a6b0ae']);
 const CAP = C(['#3c3a38', '#57534b', '#746c5e', '#8f8672', '#aaa088', '#c2b89c']);
@@ -109,9 +109,15 @@ export function bakeTownGround(map) {
         col = CAP[clampi(k, 0, 5)];
         if (h > 0.88 && f < 5 && cx2 > 0) col = G[3 + (f === 0 ? 1 : 0)];
       } else if (f < 28) {                                       // stacked stone face
-        const c = Math.floor((f - 7) / 7), cy2 = (f - 7) % 7, off = c * 6 + Math.floor(hash2(c, ty, seed + 54) * 4), c0 = Math.floor((x + off) / 12), cx2 = (x + off) % 12, h = hash2(c0, c + ty * 3, seed + 55);
-        let k = 3 - (c > 1 ? 1 : 0) + (h < 0.3 ? -1 : h > 0.8 ? 1 : 0);
-        if (cy2 === 0) k += 1; if (cy2 === 6 || cx2 === 0) k = 0; else if (cx2 === 11) k -= 1;
+        const c = Math.floor((f - 7) / 7), cy2 = (f - 7) % 7, off = c * 7 + Math.floor(hash2(c, ty, seed + 54) * 6);
+        // stones of uneven width: walk a short repeating pattern of widths
+        const PATW = [9, 13, 8, 11, 14, 10, 7, 12], rowSalt = Math.floor(hash2(c, ty * 5, seed + 67) * 8), per = 84; let xx = ((x + off) % per + per) % per, wi = 0, cw = PATW[rowSalt];
+        while (xx >= cw) { xx -= cw; wi++; cw = PATW[(rowSalt + wi) % 8]; }
+        const cx2 = xx, c0 = Math.floor((x + off) / per) * 8 + wi, h = hash2(c0, c + ty * 3, seed + 55);
+        let k = 3 - (c > 1 ? 1 : 0) + (h < 0.3 ? -1 : h > 0.78 ? 1 : 0);
+        if (cy2 === 0) k += 1; if (cy2 === 6 || cx2 === 0) k = 0; else if (cx2 === cw - 1) k -= 1;
+        if ((cx2 === 1 || cx2 === cw - 1) && (cy2 === 0 || cy2 === 5)) k = 0;   // clipped corners round each stone off
+        else if (cx2 === 1 && cy2 < 5) k += 1;
         if (f < 9) k -= 1;                                       // shadow under the cap
         col = FC[clampi(k, 0, 5)];
         const mo = fbm(x / 9, y / 9, seed + 56, 2); if (mo > 0.63 && cy2 !== 6 && bayer(x, y) < (mo - 0.6) * 6) col = G[c > 1 ? 1 : 2];
@@ -149,6 +155,8 @@ export function bakeTownGround(map) {
       if ((f === 6 || f === 25) && px6 === 2) k = 0;            // nails
       if (f < 4 || f > 27) { k = f === 0 || f === 28 ? 4 : f === 3 || f === 31 ? 0 : 2; }  // side beams under the rails
       col = PW[clampi(k, 0, 5)];
+    } else if (m === MAT.FOREST) {
+      col = tm(tx, ty + 1) === MAT.CLIFF || tm(tx, ty + 1) === MAT.FALL ? RK[1 + (hash2(x >> 2, y >> 1, seed + 65) < 0.4 ? 1 : 0)] : F[0];
     } else if (m === MAT.CLIFF) {
       const str = Math.floor(x / 5 + hash2(x >> 3, 0, seed + 61) * 2), h = hash2(str, ty, seed + 62), cr = hash2(x, y >> 2, seed + 63);
       let k = 2 + (h < 0.3 ? -1 : h > 0.75 ? 1 : 0) + (ly < 4 ? -1 : 0) + (ly > 5 && ly < 9 && h > 0.5 ? 1 : 0);
@@ -195,12 +203,12 @@ export function bakeTownGround(map) {
       if (!onGrass(gx, gy) || !onGrass(gx + 3, gy + 1) || !onGrass(gx, gy - 2)) continue;
       const base = img.get(gx, gy), near = (c) => Math.abs(base[0] - c[0]) < 3 && Math.abs(base[1] - c[1]) < 3;
       if (!(near(G[2]) || near(G[3]) || near(G[4]))) continue;      // keep marks off banks and lips
-      const lit = near(G[4]) ? G[6] : near(G[2]) ? G[4] : G[5], dk = near(G[2]) ? G[0] : near(G[4]) ? G[2] : G[1];
-      if (r < 0.34) { img.set(gx, gy, dk); img.set(gx + 1, gy + 1, dk); img.set(gx + 2, gy, dk); img.set(gx, gy - 1, lit); img.set(gx + 2, gy - 1, lit); }
-      else if (r < 0.56) { img.set(gx, gy, lit); img.set(gx + 1, gy - 1, lit); img.set(gx + 2, gy, lit); img.set(gx + 1, gy, dk); }
-      else if (r < 0.66) { img.set(gx, gy, dk); img.set(gx + 1, gy, dk); img.set(gx, gy - 1, lit); }
-      else if (r < 0.69) { const fc = [[226, 224, 208], [206, 150, 170], [226, 204, 110], [150, 170, 226]][Math.floor(hash2(gx, gy, 24) * 4)]; img.set(gx, gy, fc); img.set(gx + 1, gy + 1, fc); img.set(gx - 1, gy + 1, fc); img.set(gx, gy + 1, [246, 226, 130]); img.set(gx, gy + 2, dk); }
-      else if (r < 0.71) { img.set(gx, gy, S[4]); img.set(gx + 1, gy, S[5]); img.set(gx, gy + 1, S[1]); img.set(gx + 1, gy + 1, S[2]); img.set(gx + 2, gy + 1, S[1]); }
+      const lit = near(G[4]) ? G[7] : near(G[2]) ? G[5] : G[6], dk = near(G[2]) ? G[0] : near(G[4]) ? G[1] : G[0];
+      if (r < 0.38) { img.set(gx, gy, dk); img.set(gx + 1, gy + 1, dk); img.set(gx + 2, gy, dk); img.set(gx, gy - 1, lit); img.set(gx + 2, gy - 1, lit); img.set(gx + 3, gy - 2, lit); img.set(gx - 1, gy - 2, lit); }
+      else if (r < 0.6) { img.set(gx, gy, lit); img.set(gx + 1, gy - 1, lit); img.set(gx + 2, gy, lit); img.set(gx + 1, gy, dk); }
+      else if (r < 0.72) { img.set(gx, gy, dk); img.set(gx + 1, gy, dk); img.set(gx, gy - 1, lit); img.set(gx + 1, gy - 2, lit); }
+      else if (r < 0.75) { const fc = [[226, 224, 208], [206, 150, 170], [226, 204, 110], [150, 170, 226]][Math.floor(hash2(gx, gy, 24) * 4)]; img.set(gx, gy, fc); img.set(gx + 1, gy + 1, fc); img.set(gx - 1, gy + 1, fc); img.set(gx, gy + 1, [246, 226, 130]); img.set(gx, gy + 2, dk); }
+      else if (r < 0.77) { img.set(gx, gy, S[4]); img.set(gx + 1, gy, S[5]); img.set(gx, gy + 1, S[1]); img.set(gx + 1, gy + 1, S[2]); img.set(gx + 2, gy + 1, S[1]); }
     } else if (m === MAT.DIRT && r < 0.16 && P(gx + 2, gy + 1) === MAT.DIRT) {
       if (r < 0.07) { img.set(gx, gy, S[3]); img.set(gx + 1, gy, S[4]); img.set(gx, gy + 1, D[0]); img.set(gx + 1, gy + 1, D[0]); }
       else if (r < 0.12) { img.set(gx, gy, G[2]); img.set(gx + 2, gy, G[2]); img.set(gx + 1, gy + 1, G[1]); img.set(gx, gy - 1, G[4]); }
@@ -212,7 +220,7 @@ export function bakeTownGround(map) {
   for (let y = 0; y < H; y++) for (let x = 0; x < Wd; x++) {
     const j = (fbm(x / 7, y / 7, seed + 40, 2) - 0.5) * 12, k = (fbm(x / 7 + 50, y / 7, seed + 41, 2) - 0.5) * 12;
     const m = tm((x + j) >> 4, (y + k) >> 4);
-    fm[y * Wd + x] = m === MAT.FOREST || (tm(x >> 4, y >> 4) === MAT.FOREST && m !== MAT.GRASS && m !== MAT.DIRT) ? 1 : (m === MAT.FOREST ? 1 : 0);
+    fm[y * Wd + x] = m === MAT.FOREST ? 1 : 0;
     if (tm(x >> 4, y >> 4) === MAT.WATER || tm(x >> 4, y >> 4) === MAT.FALL) fm[y * Wd + x] = 0;
   }
   const FM = (x, y) => (x < 0 || y < 0 || x >= Wd || y >= H) ? 1 : fm[y * Wd + x];
@@ -228,7 +236,7 @@ export function bakeTownGround(map) {
     }
     // how close is the edge of the plateau? (the fringe catches the light, the interior stays black)
     let edge = 3;
-    for (const [r, v] of [[5, 0], [10, 1], [17, 2]]) { if (edge < 3) break; if (!FM(x + r, y) || !FM(x - r, y) || !FM(x, y + r) || !FM(x, y - r) || !FM(x + r * 0.7, y + r * 0.7) || !FM(x - r * 0.7, y + r * 0.7) || !FM(x + r * 0.7, y - r * 0.7) || !FM(x - r * 0.7, y - r * 0.7)) edge = v; }
+    for (const [r, v] of [[5, 0], [10, 1], [17, 2]]) { if (edge < 3) break; const q = Math.round(r * 0.7); if (!FM(x + r, y) || !FM(x - r, y) || !FM(x, y + r) || !FM(x, y - r) || !FM(x + q, y + q) || !FM(x - q, y + q) || !FM(x + q, y - q) || !FM(x - q, y - q)) edge = v; }
     let col;
     if (!win) col = F[0];
     else {

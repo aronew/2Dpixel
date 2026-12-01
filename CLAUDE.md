@@ -79,6 +79,13 @@ log are in `docs/ROADMAP.md`.
     beams. E is now a fat channelled beam, R a fast orb that anchors, pulls and detonates.
   - The main menu must look premium: painted key art, crisp native-pixel logo. **Never scale text
     or sprites with smoothing** (the old 4x-scaled title font was "blurry, amateur").
+- **Second message of 1 Dec 2026, about dungeons** (standing rules):
+  - Each dungeon is a **big world with a direction**: several named sections in a fixed story
+    order. The story beats happen the same way every run; only the route changes with the
+    procedural layout. "Not just clearing waves", "not small zones".
+  - Secret rooms; locked doors whose key must be found; floor spikes that rise on a cycle
+    (dashing over them is safe); wall arrow traps that need timing.
+  - **It must be challenging.** "Enemies are really easy to kill and the player never dies."
 - They originally asked for a `/loop` workflow. Implement a roadmap item, then have a **harsh,
   separate critic subagent** blind-compare screenshots against Emberville, and repeat until the
   critic is wowed. See section 5.
