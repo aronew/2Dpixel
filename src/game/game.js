@@ -823,7 +823,7 @@ export class Game {
       const X = Math.round(e.x - cx), Y = Math.round(e.y - cy) - h - 6 + pop;
       const R2 = (c, a, b, w, hh) => { ctx.fillStyle = c; ctx.fillRect(a, b, w, hh); };
 R2('#0b080d', X - 1, Y - 1, 3, 6); R2('#0b080d', X - 1, Y + 5, 3, 3);
-      R2('#ffd24a', X, Y, 1, 4); R2('#ffd24a', X, Y + 6, 1, 1);
+      R2('#ff3b30', X, Y, 1, 4); R2('#ff3b30', X, Y + 6, 1, 1);
     }
     for (const n of this.nums) {
       const k = n.t / 0.8, rise = 16 * Math.sqrt(k) + (n.crit ? 6 : 0) - 10 * k * k;
