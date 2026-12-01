@@ -69,7 +69,7 @@ export class Game {
     const p = this.player = { x: opts.spawn ? opts.spawn[0] : st ? (st.cx + 0.5) * T : 18 * T, y: opts.spawn ? opts.spawn[1] : st ? (st.cy + 0.5) * T : 14 * T, vx: 0, vy: 0, aim: 0, face: Math.PI / 2, dashT: 0, dashCd: 0, fireCd: 0, moving: false, animT: 0, r: 4, hp: 240, maxHp: 240, iframes: 0, ghostT: 0, dead: 0 };
     p.shadow = R.sprite(SP.shadowBlob(14, 6), { kind: 2, x: p.x, y: p.y, ax: 7, ay: 3 });
     // a soft halo instead of a drawn foot ring: it fades to nothing, so no circle shows on the floor
-    p.ring = R.sprite(SP.softGlow(46, 42), { kind: 1, x: p.x, y: p.y, ax: 23, ay: 33, alpha: 0.5 });
+    p.ring = R.sprite(SP.softGlow(46, 42), { kind: 1, x: p.x, y: p.y, ax: 23, ay: 33, alpha: 0.28 });
     const f0 = chars.hero.rot.south;
     p.mesh = R.sprite(f0.img, { emi: f0.emi, x: p.x, y: p.y, ax: f0.ax ?? chars.hero.ax, ay: f0.ay ?? chars.hero.ay, rim: 0.7, outl: 0.34, rimE: 0.13, lift: 0.14, selfE: 0.05, rimCol: [0.8, 0.74, 1.0] });
     p.light = { x: p.x, y: p.y, r: 104, c: [0.86, 0.78, 1.0], i: 0.3, base: 0.3 };   // wide and gentle, so its banded falloff never reads as a ring
