@@ -26,11 +26,11 @@ export const icons = {
 let miniCache = null;
 function minimap(ctx, map, st, x, y, w, h) {
   if (!map || !map.rooms) return;
-  if (!miniCache || miniCache.map !== map) {
+  if (!miniCache || miniCache.map !== map || miniCache.rev !== (map.rev || 0)) {
     const c = document.createElement('canvas'); c.width = map.w; c.height = map.h; const g = c.getContext('2d');
     g.fillStyle = '#5a5262';
     for (let ty = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++) if (!map.cells[ty * map.w + tx]) g.fillRect(tx, ty, 1, 1);
-    miniCache = { map, c };
+    miniCache = { map, c, rev: map.rev || 0 };
   }
   plate(ctx, x - 4, y - 4, w + 8, h + 8);
   const blinkM = Math.floor(performance.now() / 400) % 2;

@@ -218,7 +218,7 @@ export function generateFloor(seed = 1, opts = {}) {
   start.sec = 0; exit.sec = 5;
   for (const r of rooms) {
     const [id, name, kind] = SECTIONS[r.sec]; r.section = id; r.sectionName = name;
-    r.kind = r === memoryRoom ? 'memory' : r.role === 'treasure' ? 'store' : (r.cavern || hasWater(r)) && r !== start && r !== exit ? 'pump' : kind === 'store' && r.role !== 'treasure' ? 'pens' : kind;
+    r.kind = r === memoryRoom ? 'memory' : r.role === 'treasure' ? 'store' : r.cavern && r !== start && r !== exit ? 'pump' : kind === 'store' && r.role !== 'treasure' ? 'pens' : kind;
   }
   // lockdown set pieces belong to the Chapel where one exists
   { const chap = rooms.filter((r) => r.section === 'chapel' && r.role === 'roam' && !r.cavern).sort((a, b) => b.w * b.h - a.w * a.h)[0]; if (chap && !rooms.some((r) => r.role === 'arena' && r.section === 'chapel')) { chap.role = 'arena'; chap.cleared = false; } }

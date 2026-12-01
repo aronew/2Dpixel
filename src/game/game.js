@@ -36,6 +36,13 @@ const NOTES = [
   ['The Choir asks no questions. Hoods, censers, hymns: simple needs.', 'Tell a Lirien the Prism loves them and they carry the chains themselves.'],
   ['The tether aches again. When my Orun half bleeds, I bleed.', 'Two bodies, one life. The Schism was no gift.'],
 ];
+// pages found in secret rooms
+const HIDDEN_PAGES = [
+  ['They count us at the evening bell. I was not there to be counted.', 'The wall behind the third pipe is thin. I have made it thinner.', 'If you read this, you found the way I never dared to take.'],
+  ['The Shepherds do not heal. They are kept. I have seen the vats that keep them.', 'Every bowl of light they drink was somebody.', 'Tell Vaelora. Tell anyone.'],
+  ['The Rootlings sing to the ones in the glass so they will not be afraid.', 'I have hidden what Anima I could steal back in this room.', 'Take it. Climb. Do not let the Choir sing you to sleep.'],
+];
+const BUBBLE = [[30, 120, 116], [70, 190, 176], [150, 240, 226], [226, 255, 250]], DUST = [[50, 52, 62], [96, 98, 112], [150, 152, 166], [196, 198, 208]];
 const SPLATS = new Map();
 const splatImg = (pal, w, h) => { const v = (Math.random() * 6) | 0, k = pal.join() + ':' + v + ':' + w + ':' + h; let s = SPLATS.get(k); if (!s) SPLATS.set(k, s = SP.splat(pal, v * 131 + 7, w, h)); return s; };
 
@@ -336,9 +343,10 @@ export class Game {
     const tx = Math.floor(px / T), ty = Math.floor(py / T);
     if (this.gateCells && this.gateCells.has(ty * 10000 + tx)) return true;
     if (this.lockCells && this.lockCells.has(ty * 10000 + tx)) return true;
+    if (this.wardCells && this.wardCells.has(ty * 10000 + tx)) return true;
     const c = cellAt(this.map, tx, ty); return c === WALL || c === 2;
   }
-  wallAt(px, py) { const k = Math.floor(py / T) * 10000 + Math.floor(px / T); return cellAt(this.map, Math.floor(px / T), Math.floor(py / T)) === WALL || (this.gateCells && this.gateCells.has(k)) || !!(this.lockCells && this.lockCells.has(k)); }
+  wallAt(px, py) { const k = Math.floor(py / T) * 10000 + Math.floor(px / T); return cellAt(this.map, Math.floor(px / T), Math.floor(py / T)) === WALL || (this.gateCells && this.gateCells.has(k)) || !!(this.lockCells && this.lockCells.has(k)) || !!(this.wardCells && this.wardCells.has(k)); }
   raiseGates(room) {
     this.gateCells = new Set(); this.gates = []; audio.play('gate_up');
     const g = this.gateImg || (this.gateImg = SP.gate());
@@ -601,7 +609,7 @@ export class Game {
       let hit = false;
       for (let s = 0; s < 3 && !hit; s++) {
         b.x += b.vx * dt / 3; b.y += b.vy * dt / 3;
-        if (this.wallAt(b.x, b.y + 12)) { hit = true; audio.play('hit_stone', b); P.sparks(b.x, b.y + 12, b.a + Math.PI, 6, RGB.violet, 110, 1.0); P.star(b.x, b.y + 12, b.a + Math.PI, 5, RGB.violet); this.pulse(b.x, b.y, 50, [0.75, 0.45, 1.0], 0.6, 16); P.smoke(b.x, b.y + 12, 2, [50, 44, 60], 12); }
+        if (this.wallAt(b.x, b.y + 12)) { hit = true; hitBreakables(this, (q) => q.secret && Math.abs(b.x - q.x) < 17 && Math.abs(b.y + 12 - q.y) < 26, Math.cos(b.a), Math.sin(b.a), 1); audio.play('hit_stone', b); P.sparks(b.x, b.y + 12, b.a + Math.PI, 6, RGB.violet, 110, 1.0); P.star(b.x, b.y + 12, b.a + Math.PI, 5, RGB.violet); this.pulse(b.x, b.y, 50, [0.75, 0.45, 1.0], 0.6, 16); P.smoke(b.x, b.y + 12, 2, [50, 44, 60], 12); }
         for (const e of this.enemies) if (!e.dead && !b.hitSet.has(e) && Math.abs(b.x - e.x) < e.r + 3 && b.y + 12 > e.y - (e.kind === 'alchemist' ? 70 : e.D.big ? 46 : e.kind === 'penitent' ? 30 : 22) && b.y + 12 < e.y + 3) {
           const ST = this.stats, crit = Math.random() < ST.crit; const dmg = Math.round(rnd(6, 9) * (1 + ST.dmg) * (crit ? 1 + ST.critDmg : 1));
           if (Math.random() < ST.burn) { e.burn = 3; }
@@ -676,7 +684,7 @@ export class Game {
     else if (room) {
       const rcx = (room.cx + 0.5) * T - this.NW / 2, rcy = (room.cy + 0.5) * T - 10 - this.NH / 2;
       tx += (rcx - tx) * 0.35; ty += (rcy - ty) * 0.35;
-      const minX = (room.x - 2) * T, maxX = (room.x + room.w + 2) * T - this.NW, minY = (room.y - 3) * T, maxY = (room.y + room.h + 2) * T - this.NH;
+      const minX = (room.x - 2) * T, maxX = (room.x + room.w + 2) * T - this.NW, minY = (room.y - (this.mode === 'dungeon' ? 4 : 3)) * T, maxY = (room.y + room.h + 2) * T - this.NH;
       if (maxX > minX) tx = clamp(tx, minX, maxX); else tx = (minX + maxX) / 2;
       if (maxY > minY) ty = clamp(ty, minY, maxY); else ty = (minY + maxY) / 2;
     }
@@ -892,6 +900,64 @@ export class Game {
       const km = this.R.sprite(K.img, { emi: K.emi, x: kx, y: ky - 8, ax: 3, ay: 12 }); const L = { x: kx, y: ky - 8, r: 90, c: [1.0, 0.8, 0.4], i: 1.2, base: 1.2, flicker: 0.1 }; S.lights.push(L);
       this.keyObj = { x: kx, y: ky, m: km, L, t: 0 };
     }
+    // the story runs in order: every doorway of the sections beyond the Holding Pens is sealed by a ward,
+    // and each section's ward falls when the beat of the one before it is done (see stageDone)
+    this.stage = 1; this.wards = []; this.wardCells = new Set();
+    { const g = this.gateImg || (this.gateImg = SP.gate());
+      for (const r of map.rooms || []) { if (!(r.sec >= 2) || r === map.exit) continue;
+        for (const [x, y] of r.doors || []) { const k = y * 10000 + x; if (this.wardCells.has(k) || (this.lockCells && this.lockCells.has(k))) continue; this.wardCells.add(k);
+          const gx = x * T + 8, gy = (y + 1) * T - 1, m = this.R.sprite(g.img, { emi: g.emi, x: gx, y: gy, ax: 8, ay: g.img.h - 1, sortY: gy }); m.material.uniforms.tint.value.setRGB(0.55, 1.5, 1.4); this.wards.push({ m, x: gx, y: gy, sec: r.sec, cell: k }); } } }
+    // secret rooms open when their cracked wall is broken
+    for (const q of S.secrets || []) if (q.bk) q.bk.onBreak = (g2, b, dx, dy) => g2.openSecret(q, dx, dy);
+  }
+  // ---- the forced story order. Stage n means sections 0..n are open; the beat of section n opens n + 1.
+  stageInfo(s) {
+    const map = this.map, caps = this.S.captives || [], rooms = map.rooms || [];
+    if (s === 1) { const mine = caps.filter((c) => c.room.sec <= 1); return mine.length ? { text: 'Free the captives in the Holding Pens', done: mine.every((c) => c.freed) } : { text: 'Search the Holding Pens', visit: 1 }; }
+    if (s === 2) return map.key && map.key.room.sec <= 2 ? { text: 'Find the gate key in the Laboratories', done: this.hasKey || !this.keyObj } : { text: 'Search the Laboratories', visit: 2 };
+    if (s === 3) { const ar = rooms.filter((r) => r.sec === 3 && r.role === 'arena'); return ar.length ? { text: "Break the Choir's ambush in the Chapel", done: ar.every((r) => r.cleared) } : { text: 'Cross the Choir Chapel', visit: 3 }; }
+    if (s === 4) return { text: 'Free the last captives', done: this.obj.freed >= this.obj.total };
+    return { text: "Carry the key to the Warden's Gate", done: false };
+  }
+  stageDone(s) {
+    const i = this.stageInfo(s); if (i.visit === undefined) return i.done;
+    const sec = (this.map.sections || [])[i.visit]; return !(this.map.rooms || []).some((r) => r.sec === i.visit) || !!(sec && this.obj.visited && this.obj.visited[sec.id]);
+  }
+  updateStages() {
+    const p = this.player, o = this.obj;
+    if (this.stage < 5 && o.beat && !this.reading && this.stageDone(this.stage)) {
+      const s = ++this.stage, sec = (this.map.sections || [])[s], mine = this.wards.filter((w) => w.sec <= s);
+      for (const w of mine) { this.wardCells.delete(w.cell); this.remove(w.m); if (Math.abs(w.x - p.x) < 420 && Math.abs(w.y - p.y) < 260) { this.P.smoke(w.x, w.y, 4, [30, 70, 70], 30); this.P.sparks(w.x, w.y - 12, -Math.PI / 2, 8, RGB.teal, 120, 1.4); } }
+      this.wards = this.wards.filter((w) => w.sec > s);
+      if (mine.length) audio.play('gate_down');
+      if (sec && !this.banner) this.banner = { text: s === 5 ? "The Way to the Warden's Gate Opens" : sec.name + ' Unsealed', sub: s === 5 ? 'Every captive walks free' : 'A ward falls somewhere ahead', t: 0, col: '#3fe0c8' };
+      else if (sec) this.toast(s === 5 ? "The way to the Warden's Gate opens" : sec.name + ' unsealed', '#3fe0c8');
+    }
+    // walking up to a ward that still holds says what it is waiting for
+    if (this.wards.length && !this.banner) for (const w of this.wards) if (Math.abs(w.x - p.x) < 30 && Math.abs(w.y - 8 - p.y) < 30) { if ((o.wardTold || 0) < this.t) { o.wardTold = this.t + 6; this.banner = { text: 'Warded', sub: this.stageInfo(this.stage).text + ' first', t: 0, col: '#3fe0c8' }; } break; }
+  }
+  openSecret(q, dx = 0, dy = -1) {
+    if (q.open) return; const made = this.S.openSecret(q, this.breakables), P = this.P, x = (q.dx + 1) * T, y = q.dy * T, o = this.obj;
+    o.secrets = (o.secrets || 0) + 1; audio.play('item_rare'); audio.play('hit_stone', { x, y }); this.stop(0.1); this.addTrauma(0.5);
+    P.smoke(x, y - 12, 18, [96, 100, 112], 60); P.gibs(x, y - 18, 34, [[60, 66, 84], [96, 108, 128], [134, 150, 164], [40, 44, 58]], 130); P.shock(x, y - 8, 4, 40, 0.4, RGB.violet, 4, 3);
+    this.pulse(x, y - 24, 240, [0.8, 0.55, 1.0], 2.2, 2);
+    for (let i = 0; i < 2; i++) this.dropLoot((q.cx + 0.5) * T, (q.cy + 1.5) * T, 'shard');
+    this.banner = { text: 'A Hidden Room', sub: q.loot === 'chest' ? 'Something the Alchemist kept for itself' : 'Someone hid here, and wrote', t: 0, col: '#d7b2f6' };
+    this.gainXp(15 + this.floor * 5);
+    return made;
+  }
+  // things that move in the lab: fluid bubbling in the vats, drips off the pipes, steam, the hero's vat
+  // still running out across the floor, and the draught of dust that gives a hollow wall away
+  updateAmbient(dt) {
+    const P = this.P, p = this.player, cx = this.cam.x + this.NW / 2, cy = this.cam.y + this.NH / 2;
+    for (const e of this.S.emit || []) {
+      if (Math.abs(e.x - cx) > 350 || Math.abs(e.y - cy) > 240 || (e.bk && e.bk.broken)) continue;
+      if (e.k === 'bubble') { if (Math.random() < dt * (e.h > 50 ? 10 : 5)) P.add({ t: 'spark', x: e.x + rnd(-e.w * 0.2, e.w * 0.2), y: e.y - 1, z: rnd(e.h * 0.2, e.h * 0.5), vx: 0, vy: 0, vz: rnd(7, 16), g: 0, life: rnd(0.5, 1.1), ramp: BUBBLE, drag: 1 }); }
+      else if (e.k === 'drip') { e.t = (e.t ?? Math.random() * 2) - dt; if (e.t <= 0) { e.t = rnd(0.7, 2.4); e.land = 0.5; P.add({ t: 'spark', x: e.x, y: e.y, z: e.h, vx: 0, vy: 0, vz: 0, g: 220, life: 0.52, ramp: BUBBLE, drag: 1 }); } if (e.land > 0) { e.land -= dt; if (e.land <= 0) P.ring(e.x, e.y + 1, 1, 5, 0.35, RGB.teal, 0); } }
+      else if (e.k === 'steam') { if (Math.random() < dt * 3.2) P.add({ t: 'smoke', x: e.x + rnd(-4, 4), y: e.y - 2, z: e.h * 0.85, vx: rnd(-5, 5), vy: 0, vz: rnd(12, 24), g: -6, life: rnd(0.8, 1.6), r: rnd(1.5, 3), col: [150, 162, 172], drag: 1 }); }
+      else if (e.k === 'leak') { if (Math.random() < dt * 9) P.add({ t: 'spark', x: e.x + rnd(-8, 8), y: e.y + rnd(0, e.len), z: 0, vx: 0, vy: 0, vz: rnd(6, 18), g: 0, life: rnd(0.3, 0.6), ramp: BUBBLE, drag: 1 }); if (Math.random() < dt * 5) P.add({ t: 'spark', x: e.x + rnd(-9, 9), y: e.y, z: rnd(12, 30), vx: 0, vy: 0, vz: 0, g: 240, life: 0.5, ramp: BUBBLE, drag: 1 }); }
+      else if (e.k === 'draught') { if (Math.hypot(e.x - p.x, e.y - p.y) < 170 && Math.random() < dt * 8) P.add({ t: 'spark', x: e.x + rnd(-11, 11), y: e.y, z: rnd(3, 30), vx: rnd(-3, 3), vy: rnd(8, 20), vz: rnd(-2, 4), g: 0, life: rnd(0.8, 1.6), ramp: DUST, drag: 0.4 }); }
+    }
   }
   freeCaptive(c, dx = 0, dy = 1) {
     if (c.freed) return; c.freed = true; const o = this.obj, P = this.P, pr = this.profile; o.freed++; pr.rescued = (pr.rescued || 0) + 1; audio.play('rescue', c);
@@ -918,14 +984,15 @@ export class Game {
     const rm = this.roomAt(p.x, p.y);
     if (rm && rm.section && rm.section !== this.section && o.beat) { const first = !(o.visited || (o.visited = {}))[rm.section]; this.section = rm.section; this.sectionName = rm.sectionName; if (first) { o.visited[rm.section] = 1; if (rm !== this.map.start) this.banner = { text: rm.sectionName, sub: SECTION_SUB[rm.section] || '', t: 0, col: '#3fe0c8' }; } }
     else if (rm && !this.section) { this.section = rm.section; this.sectionName = rm.sectionName; (o.visited || (o.visited = {}))[rm.section] = 1; }
-    this.updateHazards(dt);
+    this.updateHazards(dt); this.updateAmbient(dt); this.updateStages();
     // the gate key: pick it up, carry it to the bars
     const ko = this.keyObj;
     if (ko) { ko.t += dt; this.R.place(ko.m, ko.x, ko.y - 8 + Math.round(Math.sin(ko.t * 3) * 2), ko.y); if (Math.random() < dt * 8) this.P.add({ t: 'spark', x: ko.x + rnd(-5, 5), y: ko.y, z: rnd(4, 16), vx: 0, vy: 0, vz: rnd(10, 30), g: 0, life: 0.5, ramp: RGB.ember, drag: 1 });
       if (!ko.seen && Math.hypot(ko.x - p.x, ko.y - p.y) < 200) ko.seen = true;
       if (!p.dead && Math.hypot(ko.x - p.x, (ko.y - p.y) * 1.3) < 13) { this.hasKey = true; this.remove(ko.m); this.dropLight(ko.L); this.keyObj = null; this.P.ring(ko.x, ko.y, 3, 30, 0.4, RGB.ember, 4); this.P.sparks(ko.x, ko.y - 8, -Math.PI / 2, 24, RGB.ember, 180, 1.6); this.pulse(ko.x, ko.y - 10, 200, [1, 0.8, 0.4], 2, 3); this.stop(0.06); this.banner = { text: 'The Gate Key', sub: "It fits the bars of the Warden's Gate", t: 0, col: '#f3d7a4' }; } }
     if (this.lockCells && this.locks.length) { let near = false; for (const q of this.locks) if (Math.hypot(q.x - p.x, q.y - 8 - p.y) < 34) near = true;
-      if (near && this.hasKey) { for (const q of this.locks) { this.remove(q.m); this.P.smoke(q.x, q.y, 5, [60, 50, 30], 30); this.P.sparks(q.x, q.y - 12, -Math.PI / 2, 8, RGB.ember, 120, 1.4); } this.locks = []; this.lockCells = null; this.hasKey = false; o.gateOpen = true; this.addTrauma(0.3); this.banner = { text: "The Warden's Gate Opens", sub: 'The stair lies beyond', t: 0, col: '#f3d7a4' }; }
+      if (near && this.hasKey && this.stage < 5) { if ((o.lockTold2 || 0) < this.t && !this.banner) { o.lockTold2 = this.t + 6; this.banner = { text: 'Barred', sub: 'The key will not turn yet. ' + this.stageInfo(this.stage).text + '.', t: 0, col: '#f3d7a4' }; } }
+      else if (near && this.hasKey) { for (const q of this.locks) { this.remove(q.m); this.P.smoke(q.x, q.y, 5, [60, 50, 30], 30); this.P.sparks(q.x, q.y - 12, -Math.PI / 2, 8, RGB.ember, 120, 1.4); } this.locks = []; this.lockCells = null; this.hasKey = false; o.gateOpen = true; this.addTrauma(0.3); this.banner = { text: "The Warden's Gate Opens", sub: 'The stair lies beyond', t: 0, col: '#f3d7a4' }; }
       else if (near && !o.lockTold) { o.lockTold = 1; this.banner = { text: 'Barred', sub: 'These bars want a key. Search the Laboratories.', t: 0, col: '#f3d7a4' }; } }
     for (const c of S.captives || []) if (!c.seen && Math.hypot(c.x - p.x, c.y - p.y) < 240) c.seen = true;
     for (const it of S.interact || []) if (!it.seen && Math.hypot(it.x - p.x, it.y - p.y) < 200) it.seen = true;
@@ -958,6 +1025,9 @@ export class Game {
         for (let i = 0; i < 8; i++) this.P.soul(it.x, it.y - 20, p, RGB.violet, () => { this.anima = Math.min(this.maxAnima, this.anima + 6); });
         this.P.shock(it.x, it.y - 10, 3, 50, 0.5, RGB.violet, 6, 3); this.pulse(it.x, it.y - 20, 240, [0.8, 0.5, 1.0], 2.2, 2); this.gainXp(20 + this.floor * 10);
         this.onSave && this.onSave();
+      } else if (it.kind === 'lore') {
+        it.used = true; audio.play('memory'); this.reading = { title: 'A Hidden Page', lines: HIDDEN_PAGES[(this.floor + it.id + (this.profile.runs || 0)) % HIDDEN_PAGES.length], t: 0, col: '#d7b2f6' };
+        for (let i = 0; i < 3; i++) this.dropLoot(it.x, it.y + 8, 'shard'); this.anima = Math.min(this.maxAnima, this.anima + 30); this.gainXp(15 + this.floor * 8);
       } else if (it.kind === 'note') { this.reading = { title: "The Alchemist's Journal", lines: NOTES[(this.floor * 3 + it.id + (this.profile.runs || 0)) % NOTES.length], t: 0, col: '#8fe07f' }; }
     }
   }
@@ -976,18 +1046,37 @@ export class Game {
       if (st === 2 && !p.dead && Math.abs(p.x - sp.x) < 8 && Math.abs(p.y - 2 - sp.y) < 8) this.hurtPlayer(13, 0, 0);
     }
     const AS = arrowSprites();
+    // pressure plates: stepping on one (not dashing over it) clicks it down and looses every launcher wired to it
+    for (const pl of S.plates || []) {
+      const c0 = pl.cells[0]; if (Math.abs(c0.x - p.x) > 400 || Math.abs(c0.y - p.y) > 300) continue;
+      let on = false; if (!p.dead && p.dashT <= 0) for (const c of pl.cells) if (Math.abs(p.x - c.x) < 9 && Math.abs(p.y - 2 - c.y) < 9) { on = true; break; }
+      if (on && pl.down <= 0) {
+        for (const c of pl.cells) this.R.setImage(c.mesh, AS.plate[1], null);
+        audio.play('hit_stone', { x: p.x, y: p.y, rate: 0.7, vol: 0.9 }); audio.play('gate_up', { x: p.x, y: p.y, rate: 1.8, vol: 0.5 }); this.addTrauma(0.12); P.smoke(p.x, p.y, 4, [70, 60, 50], 24);
+        let k = 0; for (const a of S.arrows || []) if (a.plate === pl.id) { a.fireIn = 0.3 + (k++ % 2) * 0.12; P.flash(a.x, a.y, 2, 0.3, RGB.bone, 0); }
+      }
+      if (on) pl.down = 0.9; else if (pl.down > 0) { pl.down -= dt; if (pl.down <= 0) for (const c of pl.cells) this.R.setImage(c.mesh, AS.plate[0], null); }
+    }
+    const loose = (a) => {
+      const h = a.vx !== 0, im = h ? AS.arrowH : AS.arrow; audio.play('swing', { x: a.sx, y: a.sy, rate: 1.5, vol: 0.9 });
+      const m = this.R.sprite(im.img, { emi: im.emi, x: a.sx, y: a.sy, ax: h ? 5 : 1, ay: h ? 1 : 9, flip: a.vx < 0 }); this.shots.push({ x: a.sx, y: a.sy, vx: a.vx, vy: a.vy, left: a.dist, m });
+      P.sparks(a.x, a.y + (h ? 0 : 4), h ? (a.vx > 0 ? 0 : Math.PI) : Math.PI / 2, 3, RGB.bone, 90, 0.4);
+    };
     for (const a of S.arrows || []) {
-      if (Math.abs(a.x - p.x) > 400 || Math.abs(a.y0 - p.y) > 300) continue;
+      if (Math.abs(a.x - p.x) > 400 || Math.abs(a.sy - p.y) > 300) continue;
+      if (a.plate >= 0) { if (a.fireIn > 0) { a.fireIn -= dt; if (a.fireIn <= 0) loose(a); } continue; }
       a.t += dt;
       if (a.t > 2.2 && !a.glint) { a.glint = true; P.flash(a.x, a.y, 2, 0.3, RGB.bone, 0); }
-      if (a.t >= 2.6) { a.t = 0; a.glint = false; audio.play('swing', { x: a.x, y: a.y0, rate: 1.5, vol: 0.9 }); const m = this.R.sprite(AS.arrow.img, { emi: AS.arrow.emi, x: a.x, y: a.y0, ax: 1, ay: 9 }); this.shots.push({ x: a.x, y: a.y0, y1: a.y0 + a.len * T - 6, m }); P.sparks(a.x, a.y + 4, Math.PI / 2, 3, RGB.bone, 90, 0.4); }
+      if (a.t >= 2.6) { a.t = 0; a.glint = false; loose(a); }
     }
     for (const s of this.shots) {
-      s.y += 210 * dt; let hit = s.y >= s.y1 || this.wallAt(s.x, s.y);
-      if (!hit && !p.dead && p.dashT <= 0 && Math.abs(p.x - s.x) < 6 && s.y > p.y - 16 && s.y < p.y + 3) { if (p.iframes <= 0) this.hurtPlayer(11, 0, 0.6); hit = true; }
-      if (!hit) for (const e of this.enemies) if (!e.dead && Math.abs(e.x - s.x) < e.r + 2 && s.y > e.y - 18 && s.y < e.y + 3) { this.hurtEnemy(e, 12, 0, 0.5, false); hit = true; break; }
+      const h = s.vx !== 0, step = 210 * dt; s.x += s.vx * step; s.y += s.vy * step; s.left -= step;
+      let hit = s.left <= 0 || this.wallAt(s.x, s.y);
+      const onHero = h ? Math.abs(p.x - s.x) < 7 && Math.abs(p.y - 3 - s.y) < 8 : Math.abs(p.x - s.x) < 6 && s.y > p.y - 16 && s.y < p.y + 3;
+      if (!hit && !p.dead && p.dashT <= 0 && onHero) { if (p.iframes <= 0) this.hurtPlayer(11, s.vx * 0.6, s.vy * 0.6); hit = true; }
+      if (!hit) for (const e of this.enemies) if (!e.dead && Math.abs(e.x - s.x) < e.r + 2 && s.y > e.y - 18 && s.y < e.y + 3) { this.hurtEnemy(e, 12, s.vx * 0.5, s.vy * 0.5, false); hit = true; break; }
       if (!hit) for (const [px, py, pr] of S.solid) if (Math.abs(px - s.x) < pr && Math.abs(py - s.y) < pr * 0.7) { hit = true; break; }
-      if (hit) { s.dead = true; this.remove(s.m); P.sparks(s.x, s.y, -Math.PI / 2, 4, RGB.bone, 80, 1.2); } else this.R.place(s.m, s.x, s.y - 10, s.y);
+      if (hit) { s.dead = true; this.remove(s.m); P.sparks(s.x, s.y, h ? (s.vx > 0 ? Math.PI : 0) : -Math.PI / 2, 4, RGB.bone, 80, 1.2); } else this.R.place(s.m, s.x, s.y - (h ? 8 : 10), s.y, s.vx < 0);
     }
     this.shots = this.shots.filter((s) => !s.dead);
   }
@@ -1001,7 +1090,10 @@ export class Game {
     const o = this.obj; if (!o || this.mode !== 'dungeon') return null;
     const ex = this.map.exit, guard = ex && !ex.cleared;
     const freed = o.freed >= o.total, locked = !!this.lockCells;
-    const lines = [{ text: `Free the captives  ${o.freed}/${o.total}`, done: freed, hot: !freed }];
+    const lines = [];
+    // the story beat the floor is waiting on comes first; the standing goals follow
+    if (this.stage < 5 && this.stage !== 4) lines.push({ text: this.stageInfo(this.stage).text, done: false, hot: true });
+    lines.push({ text: `Free the captives  ${o.freed}/${o.total}`, done: freed, hot: !freed && this.stage === 4 });
     if (this.map.key) lines.push({ text: locked ? (this.hasKey ? "Carry the key to the Warden's Gate" : 'Find the gate key') : "Warden's Gate opened", done: !locked, hot: locked && this.hasKey });
     if ((this.S.interact || []).some((i) => i.kind === 'memory')) lines.push({ text: 'Find the memory shard', done: o.memory, optional: true });
     lines.push({ text: this.portal ? 'Take the stair down' : guard ? (ex.boss ? 'Slay the Alchemist' : 'Break the guard on the stair') : 'The stair is sealed', done: false, hot: !!this.portal });

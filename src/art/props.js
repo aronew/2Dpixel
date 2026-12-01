@@ -13,13 +13,13 @@ const TEAL = [0.3, 1.0, 0.85], GREEN = [0.5, 1.0, 0.45], WARM = [1.0, 0.68, 0.34
 
 export const PROP_DEFS = {
   // ---- great vats (96 px)
-  bigVat: { f: 'v0', r: 13, glow: teal, light: [...TEAL, 130, 1.0], brk: 'vat' },
-  rootVat: { f: 'v1', r: 13, glow: teal, light: [...TEAL, 140, 1.15], brk: 'vat' },
-  wokeVat: { f: 'v2', r: 13, glow: teal, light: [...TEAL, 110, 0.7] },
+  bigVat: { f: 'v0', r: 13, glow: teal, light: [...TEAL, 200, 1.7], brk: 'vat' },
+  rootVat: { f: 'v1', r: 13, glow: teal, light: [...TEAL, 190, 1.6], brk: 'vat' },
+  wokeVat: { f: 'v2', r: 13, glow: teal, light: [...TEAL, 150, 1.1] },
   tank: { f: 'v3', r: 15, brk: 'tank' },
   // ---- machinery and tall pieces (64 px)
-  vat: { f: 'a0', r: 9, glow: teal, light: [...TEAL, 100, 0.8], brk: 'vat' },
-  vatHusk: { f: 'a1', r: 9, glow: teal, light: [...TEAL, 90, 0.6], brk: 'vat' },
+  vat: { f: 'a0', r: 9, glow: teal, light: [...TEAL, 150, 1.4], brk: 'vat' },
+  vatHusk: { f: 'a1', r: 9, glow: teal, light: [...TEAL, 110, 0.9], brk: 'vat' },
   vatBroken: { f: 'a2', r: 9, glow: teal, light: [...TEAL, 70, 0.45], brk: 'brokenVat' },
   boiler: { f: 'a3', r: 12, brk: 'tank' },
   pipes: { f: 'a4', r: 9, wide: 14, brk: 'machine' },

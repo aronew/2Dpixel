@@ -112,9 +112,9 @@ export function bakeGround(map, opts = {}) {
       if (cellAt(map, tx, ty) !== FLOOR) continue;
       // ragged islands of tile a few squares across, with rough cobble showing between them
       const n = fbm(tx / 2.9, ty / 2.5, seed + 200, 2) * 0.75 + fbm(tx / 7, ty / 7, seed + 206, 2) * 0.25 + rich;
-      if (n < 0.515) continue;
+      if (n < 0.565) continue;
       const h = hash2(tx, ty, seed + 202);
-      if (h < (n < 0.55 ? 0.3 : 0.06)) continue;              // missing tiles, more of them at the ragged rim
+      if (h < (n < 0.6 ? 0.3 : 0.06)) continue;              // missing tiles, more of them at the ragged rim
       tiled[ty * map.w + tx] = h > 0.8 ? 2 : h > 0.68 ? 3 : 1; // 2 = cracked / chipped, 3 = plain worn slab
     }
   }
@@ -360,7 +360,9 @@ export const LAB_FACE_H = 42;   // the lab's north wall faces are drawn tall (ca
 
 // ---------------------------------------------------------------- walls
 // Returns [{img, x0, y0, sortY}] one per tile row containing walls.
-export function bakeWalls(map) {
+// `rect` ({x0, y0, x1, y1} in tiles) limits the bake to that patch (rows outside it are skipped and cells
+// outside it left transparent); used to re-bake around a secret room when it is opened.
+export function bakeWalls(map, rect = null) {
   const seed = (map.seed || 1) + 100;
   const W = map.w * T;
   const rows = [];
@@ -465,14 +467,14 @@ export function bakeWalls(map) {
       img.set(wx, fy, col);
     }
   };
-  for (let ty = 0; ty < map.h; ty++) {
+  for (let ty = rect ? rect.y0 : 0; ty < (rect ? rect.y1 + 1 : map.h); ty++) {
     let any = false;
     for (let tx = 0; tx < map.w; tx++) if (cellAt(map, tx, ty) === WALL) { any = true; break; }
     if (!any) continue;
     const H = T + WALL_H; // cap (16) + face (WALL_H) shifted up so total spans y0..y0+H
     const img = new Img(W, H);
     const y0 = ty * T - WALL_H + 0; // cap drawn starting here
-    for (let tx = 0; tx < map.w; tx++) {
+    for (let tx = rect ? rect.x0 : 0; tx < (rect ? rect.x1 + 1 : map.w); tx++) {
       if (cellAt(map, tx, ty) !== WALL) continue;
       const faceVisible = cellAt(map, tx, ty + 1) !== WALL;
       const capN = cellAt(map, tx, ty - 1) === WALL, capW = cellAt(map, tx - 1, ty) === WALL, capE = cellAt(map, tx + 1, ty) === WALL;
@@ -520,8 +522,8 @@ export function bakeWalls(map) {
           else { const v = fbm(wx / 14, wy / 14, seed + 90, 3), band = Math.abs(v - 0.5); col = band < 0.014 ? V[1] : V[0]; }
         }
         // pipes and conduits run across the tops near the rooms
-        if (lab && d > 4 && dist[ty * map.w + tx] <= 4) {
-          const hp = hash2(ty, 7, seed + 180) < 0.2, vp = hash2(tx, 9, seed + 181) < 0.13;
+        if (lab && d > 4 && dist[ty * map.w + tx] <= 3) {
+          const hp = hash2(ty, 7, seed + 180) < 0.1, vp = hash2(tx, 9, seed + 181) < 0.1;
           if (hp && ly >= 6 && ly <= 8) col = ly === 6 ? [112, 70, 52] : ly === 7 ? [78, 46, 40] : [30, 18, 22];
           if (vp && lx >= 5 && lx <= 7 && !(hp && ly >= 5 && ly <= 9)) col = lx === 5 ? [84, 96, 110] : lx === 6 ? [52, 60, 76] : [20, 22, 32];
           if (hp && ly >= 5 && ly <= 9 && wx % 24 < 2) col = ly === 5 ? [120, 128, 144] : [62, 68, 84];
@@ -618,7 +620,7 @@ export function bakeWalls(map) {
       // base contact line
       for (let lx = 0; lx < T; lx++) img.set(tx * T + lx, T + WALL_H - 1, V[1]);
     }
-    rows.push({ img, x0: 0, y0, sortY: (ty + 1) * T });
+    rows.push({ img, x0: 0, y0, ty, sortY: (ty + 1) * T });
   }
   return rows;
 }

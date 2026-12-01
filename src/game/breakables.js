@@ -14,7 +14,7 @@ export const BRK = {
   // the Vat Depths lab pack
   tank: { hp: 4, mat: 'metal' }, machine: { hp: 3, mat: 'metal' }, jarShelf: { hp: 2, mat: 'glass' }, banner: { hp: 1, mat: 'paper' }, glassware: { hp: 1, mat: 'glass' },
   lamp: { hp: 1, mat: 'metal' }, cauldron: { hp: 2, mat: 'metal' }, sacks: { hp: 1, mat: 'hay' }, urn: { hp: 1, mat: 'stone' }, rubble: { hp: 1, mat: 'stone' }, bucket: { hp: 1, mat: 'water' },
-  captiveVat: { hp: 3, mat: 'vat' }, captiveCage: { hp: 3, mat: 'metal' },
+  captiveVat: { hp: 3, mat: 'vat' }, captiveCage: { hp: 3, mat: 'metal' }, crackedWall: { hp: 3, mat: 'stone' },
   // town
   fence: { hp: 1, mat: 'wood' }, hay: { hp: 1, mat: 'hay' }, cart: { hp: 3, mat: 'wood' }, firewood: { hp: 1, mat: 'wood' }, bench: { hp: 2, mat: 'wood' },
   stall: { hp: 3, mat: 'wood' }, notice: { hp: 1, mat: 'paper' }, signpost: { hp: 1, mat: 'wood' }, waterbarrel: { hp: 1, mat: 'water' }, bush: { hp: 1, mat: 'plant' },
@@ -104,7 +104,7 @@ export function updateBreakables(g, dt) {
     if (b.wob <= 0) continue;
     b.wob = Math.max(0, b.wob - dt);
     const off = Math.round(Math.sin(b.wob * 70) * b.wob * 9);
-    g.R.place(b.mesh, b.x + off, b.y, b.y, b.flip);
+    g.R.place(b.mesh, b.x + off, b.y, b.sortY ?? b.y, b.flip);
     const u = b.mesh.material.uniforms; if (u.flash) u.flash.value = b.wob > 0.17 ? 0.9 : 0;
     if (b.wob > 0.1) { b.mesh.scale.y = 0.9; } else b.mesh.scale.y = 1;
   }
