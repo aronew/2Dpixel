@@ -88,6 +88,15 @@ log are in `docs/ROADMAP.md`.
   - **It must be challenging.** "Enemies are really easy to kill and the player never dies."
 - **Hero readability (1 Dec):** a little soft bloom around the hero is wanted, with edges faded so
   no circle is visible. No hard-edged discs or rings of light around characters.
+- **Third message of 1 Dec 2026** (standing rules; these override any critic asking for more clutter):
+  - **Props must be purposeful, not scattered.** "Too many random props around the rooms and the
+    town, it looks pretty wild." Dress in a few deliberate groups that say what a place is; leave
+    clean ground between them. Never fill space for its own sake.
+  - **Hazards must be placed strategically, and there should be fewer.** Spikes and arrow traps
+    belong at chokepoints, guarding treasure, keys and shortcuts, in a few designed gauntlets; not
+    "randomly everywhere".
+  - **Goals must not feel random.** One clear goal at a time, each following from the last with a
+    stated reason, so the floor reads as one story.
 - They originally asked for a `/loop` workflow. Implement a roadmap item, then have a **harsh,
   separate critic subagent** blind-compare screenshots against Emberville, and repeat until the
   critic is wowed. See section 5.
