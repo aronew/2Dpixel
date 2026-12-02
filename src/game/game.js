@@ -557,12 +557,24 @@ export class Game {
     // room framing: bias toward the current room's centre and keep its bounds on screen (less dead black)
     const room = this.roomAt ? this.roomAt(p.x, p.y) : null;
     if (this.camFocus && this.camFocus.t > 0) { this.camFocus.t -= rawDt; tx = this.camFocus.x - this.NW / 2; ty = this.camFocus.y - this.NH / 2; }
-    else if (room) {
-      const rcx = (room.cx + 0.5) * T - this.NW / 2, rcy = (room.cy + 0.5) * T - 10 - this.NH / 2;
-      tx += (rcx - tx) * 0.35; ty += (rcy - ty) * 0.35;
-      const minX = (room.x - 2) * T, maxX = (room.x + room.w + 2) * T - this.NW, minY = (room.y - 3) * T, maxY = (room.y + room.h + 2) * T - this.NH;
-      if (maxX > minX) tx = clamp(tx, minX, maxX); else tx = (minX + maxX) / 2;
-      if (maxY > minY) ty = clamp(ty, minY, maxY); else ty = (minY + maxY) / 2;
+    else {
+      // Room framing eases in: stepping through a doorway starts a slow pan toward the new room's
+      // framing instead of jumping to it, and corridors ease back to a plain follow.
+      if (room !== this.camRoom) { this.camRoom = room; this.camW = 0; this.camFrom = this.camOff || [0, 0]; }
+      this.camW = Math.min(1, (this.camW || 0) + rawDt / 1.1);
+      const w = this.camW * this.camW * (3 - 2 * this.camW);
+      let fx = tx, fy = ty;
+      if (room) {
+        const rcx = (room.cx + 0.5) * T - this.NW / 2, rcy = (room.cy + 0.5) * T - 10 - this.NH / 2;
+        fx += (rcx - fx) * 0.35; fy += (rcy - fy) * 0.35;
+        const minX = (room.x - 2) * T, maxX = (room.x + room.w + 2) * T - this.NW, minY = (room.y - 3) * T, maxY = (room.y + room.h + 2) * T - this.NH;
+        if (maxX > minX) fx = clamp(fx, minX, maxX); else fx = (minX + maxX) / 2;
+        if (maxY > minY) fy = clamp(fy, minY, maxY); else fy = (minY + maxY) / 2;
+      }
+      // blend the framing offset from where it was when the hero changed area to the new one
+      const from = this.camFrom || [0, 0];
+      this.camOff = [from[0] + (fx - tx - from[0]) * w, from[1] + (fy - ty - from[1]) * w];
+      tx += this.camOff[0]; ty += this.camOff[1];
     }
     const k = 1 - Math.exp(-rawDt * 6);
     this.cam.x += (tx - this.cam.x) * k; this.cam.y += (ty - this.cam.y) * k;
