@@ -50,6 +50,11 @@ export const ENEMY_TOUGHNESS = 2.1;
 // Enemy roles on the back burner: the Cantor's ward, the Penitent's front plate and the Warden as the
 // stair's keeper. The code stays; this switch keeps them out of play on chunk-built floors.
 export const ENEMY_ROLES = false;
+// knockback levels, in the reference's order (its curves run 2, 3, 4, 6, 7 against a walk of 3)
+const KNOCKBACK = { none: 50, veryLow: 100, low: 140, medium: 180, high: 250, veryHigh: 300 };
+// Lasting effects on the hero, with the reference's durations; damage per second is scaled to the hero's
+// health. Stun roots the hero in place.
+const AFFLICT = { poison: { dps: 2, col: '#9fe07f', word: 'Poisoned' }, burn: { dps: 3, col: '#f0a040', word: 'Burning' }, bleed: { dps: 2, col: '#ff5a4a', word: 'Bleeding' }, stun: { dps: 0, col: '#f3d7a4', word: 'Stunned' } };
 export const enemyHpScale = (floor = 1) => ENEMY_TOUGHNESS * (1 + 0.28 * Math.max(0, floor - 2));   // the Quarter and the level below it are one outing: no climb between them
 const SECTION_SUB = { waking: 'Where they drained you', pens: 'Cages for those awaiting the vats', labs: "The Alchemist's benches. Its key is kept here.", chapel: 'The Choir sings the Shepherds\' lie', pump: 'Flooded works. Mind the floor.', gate: 'Beyond it, the stair' };
 const NOTES = [
@@ -76,6 +81,7 @@ export const GUNS = {
 const SPLATS = new Map();
 const splatImg = (pal, w, h) => { const v = (Math.random() * 6) | 0, k = pal.join() + ':' + v + ':' + w + ':' + h; let s = SPLATS.get(k); if (!s) SPLATS.set(k, s = SP.splat(pal, v * 131 + 7, w, h)); return s; };
 
+// No mob outruns the hero: the reference's hero walks at 5 to every mob's 3, so speeds cap at 0.6 of 96.
 export const ENEMIES = {
   cantor: { hp: 52, r: 5, speed: 46, range: 150, fps: 7, glow: [0.7, 0.4, 1.0], rim: [0.85, 0.6, 1.0], gib: [RGB.metal[2], RGB.violet[2], RGB.violet[3], RGB.cloth[1]], splat: [[30, 22, 40], [60, 40, 80]], xp: 6, tintRGB: [0.78, 0.62, 1.15] },
   acolyte: { hp: 52, r: 5, speed: 40, range: 95, fps: 7, glow: [1.0, 0.5, 0.2], rim: [1.0, 0.72, 0.45], gib: [RGB.metal[2], RGB.metal[3], RGB.ember[3], RGB.cloth[1]], splat: [[30, 22, 30], [52, 40, 46]], xp: 6 },
@@ -83,9 +89,9 @@ export const ENEMIES = {
   carapax: { hp: 270, r: 11, speed: 24, range: 18, fps: 5, glow: [1.0, 0.5, 0.15], rim: [1.0, 0.7, 0.4], gib: [RGB.metal[2], RGB.metal[3], RGB.rust[3], RGB.ember[3]], splat: [[34, 26, 24], [70, 44, 30]], xp: 45, big: true },
   warden: { hp: 240, r: 9, speed: 50, range: 20, fps: 9, glow: [0.3, 1.0, 0.85], rim: [0.6, 1.0, 0.9], gib: [RGB.bone[4], RGB.bone[3], RGB.teal[2], RGB.metal[2], RGB.cloth[1]], splat: [[20, 54, 50], [36, 110, 96]], xp: 45, big: true },
   alchemist: ALCHEMIST,
-  biter: { hp: 14, r: 4, speed: 92, range: 8, fps: 10, glow: [1.0, 0.75, 0.3], rim: [1.0, 0.8, 0.6], gib: [RGB.rust[3], RGB.rust[4], RGB.bone[4], RGB.violet[2]], splat: [[60, 20, 40], [110, 40, 50]], xp: 5, hop: 1 },
+  biter: { hp: 14, r: 4, speed: 58, range: 8, fps: 10, glow: [1.0, 0.75, 0.3], rim: [1.0, 0.8, 0.6], gib: [RGB.rust[3], RGB.rust[4], RGB.bone[4], RGB.violet[2]], splat: [[60, 20, 40], [110, 40, 50]], xp: 5, hop: 1 },
   spitter: { hp: 36, r: 5, speed: 40, range: 120, fps: 8, glow: [0.5, 1.0, 0.3], rim: [0.8, 1.0, 0.6], gib: [RGB.moss[4], RGB.moss[5], RGB.violet[2], [160, 255, 90]], splat: [[40, 80, 30], [90, 170, 50]], xp: 6, hop: 1 },
-  imp: { hp: 16, r: 4, speed: 82, range: 8, fps: 12, glow: [1.0, 0.7, 0.2], rim: [1.0, 0.85, 0.5], gib: [RGB.violet[1], RGB.violet[2], RGB.fungus[4], RGB.fungus[3]], splat: [[40, 22, 56], [120, 70, 20]], xp: 5 },
+  imp: { hp: 16, r: 4, speed: 58, range: 8, fps: 12, glow: [1.0, 0.7, 0.2], rim: [1.0, 0.85, 0.5], gib: [RGB.violet[1], RGB.violet[2], RGB.fungus[4], RGB.fungus[3]], splat: [[40, 22, 56], [120, 70, 20]], xp: 5 },
 };
 
 export class Game {
@@ -125,6 +131,8 @@ export class Game {
     this.cam = { x: p.x - NW / 2, y: p.y - NH / 2 }; this.shake = { x: 0, y: 0 };
   }
 
+  // the reference's outgoing damage grows 1.5% per point of the attack stat; here that stat is the hero's level
+  get levelDmg() { return Math.pow(1.015, Math.max(0, (this.profile.level || 1) - 1)); }
   // the hero cannot be hurt once the stair has taken hold (the floor change is already committed)
   get onStair() { return this.mode === 'dungeon' && this.leaving > 0; }
   // how hard the Spire hits: a careless hero should die on floor 1, and each floor bites harder
@@ -149,16 +157,27 @@ export class Game {
     }
     if (this.levelUps && !this.perkChoice) { this.levelUps--; this.perkChoice = { options: rollPerks(pr.perks), t: 0 }; }
   }
+  afflict(kind, dur) {
+    const p = this.player, A = AFFLICT[kind]; if (!A || p.dead) return;
+    const fx = p.fx || (p.fx = {}); if (!(fx[kind] > 0)) this.num(p.x, p.y - 42, A.word, false, A.col);
+    fx[kind] = Math.max(fx[kind] || 0, dur);
+  }
+  updateAfflictions(dt) {
+    const p = this.player, fx = p.fx; if (!fx) return;
+    if (p.dead) { p.fx = null; return; }
+    p.fxTick = (p.fxTick || 0) - dt; const tick = p.fxTick <= 0; if (tick) p.fxTick = 1;
+    for (const k in fx) { if (!(fx[k] > 0)) continue; fx[k] -= dt; const A = AFFLICT[k]; if (tick && A.dps) this.hurtPlayerDot(A.dps, A.col); if (Math.random() < dt * 10) this.P.add({ t: 'spark', x: p.x + rnd(-5, 5), y: p.y - 4, z: rnd(6, 22), vx: 0, vy: 0, vz: rnd(10, 30), g: 0, life: 0.4, ramp: k === 'poison' ? RGB.moss : k === 'stun' ? RGB.bone : RGB.ember, drag: 1 }); }
+  }
   bossFlask(e, x, y) { makeFlask(this, e, x, y); }
   spawnAfterimage(e) {
     const f = e.curF; if (!f) return;
     const m = this.R.sprite(f.img, { kind: 1, x: e.x, y: e.y, ax: f.ax, ay: f.ay, flip: e.curFlip, alpha: 0.4, sortY: e.y - 1 });
     m.material.uniforms.tint.value.setRGB(0.2, 0.9, 0.75); this.ghosts.push({ m, t: 0.22 });
   }
-  hurtPlayerDot(dmg) {
+  hurtPlayerDot(dmg, col = '#9fe07f') {
     const p = this.player; if (p.dead || p.dashT > 0 || this.onStair) return;
     dmg = Math.round(dmg * this.dangerK * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; if (this.settings.flash !== false) this.flashRed = Math.max(this.flashRed, 0.15);
-    this.num(p.x, p.y - 30, dmg, false, '#9fe07f'); this.tookDmg = (this.tookDmg || 0) + dmg;
+    this.num(p.x, p.y - 30, dmg, false, col); this.tookDmg = (this.tookDmg || 0) + dmg;
     if (p.hp <= 0) { p.hp = 0; p.dead = 2.2; audio.play('player_death'); this.P.ring(p.x, p.y, 3, 40, 0.6, RGB.violet); this.addTrauma(0.8); }
   }
   // ---- skills
@@ -353,7 +372,7 @@ export class Game {
     const D = e.D, n = Math.round(D.xp * 0.5 + Math.random() * D.xp * 0.4);
     for (let i = 0; i < Math.min(8, Math.ceil(n / 3)); i++) { this.dropLoot(e.x, e.y, 'gold'); this.loot[this.loot.length - 1].amount = 3; }
     const def = DROPPERS[e.kind];
-    if (def) for (const d of rollDrops(def, { level: this.floor, loot: difficultyOf(this.settings).loot })) this.giveDrop(e.x, e.y, d);
+    if (def) for (const d of rollDrops(def, { level: this.floor, loot: difficultyOf(this.settings).loot, needy: this.profile.potions < (this.stats.potionCap || 3) || this.player.hp < this.player.maxHp })) this.giveDrop(e.x, e.y, d);
   }
   giveDrop(x, y, d) {
     if (d.kind === 'item') this.dropLoot(x, y, 'item', d.item);
@@ -489,6 +508,7 @@ export class Game {
   hurtEnemy(e, dmg, dirX, dirY, crit) {
     const heavy = e.kind === 'alchemist' ? 30 : e.D.big ? 8 : e.kind === 'penitent' ? 2.5 : 1;
     if (e.dormant) this.wakePack(e);
+    dmg = Math.round(dmg * this.levelDmg);
     if (e.stagT > 0 && this.stats.stagDmg) dmg = Math.round(dmg * (1 + this.stats.stagDmg));
     // a Cantor's ward soaks most of a blow; a Penitent's plate turns blows that land on its front
     if (e.ward > 0) { dmg = Math.max(1, Math.round(dmg * 0.5)); if (Math.random() < 0.5) this.P.star(e.x, e.y - 12, Math.atan2(dirY, dirX) + Math.PI, 5, RGB.violet); }
@@ -557,10 +577,13 @@ export class Game {
     const d = this.R.sprite(splatImg(e.D.splat, big ? 24 : 18, big ? 11 : 9), { kind: 2, x: cx, y: cy + 2, ax: big ? 12 : 9, ay: big ? 6 : 5 });
     this.decals.push(d); while (this.decals.length > 48) this.remove(this.decals.shift());
   }
-  hurtPlayer(dmg, dx, dy) {
+  // Enemy hits roll around their base (the reference's "sum plus or minus a range"), and knock the
+  // hero back by the attack's level: most attacks barely move you, a few throw you.
+  hurtPlayer(dmg, dx, dy, kb = 'none', fx = null) {
     const p = this.player; if (p.iframes > 0 || p.dashT > 0 || p.dead || this.onStair) return;
-    dmg = Math.round(dmg * this.dangerK * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; p.iframes = 0.5; audio.play('hurt'); audio.play('hero_hurt'); this.flashRed = this.settings.flash === false ? 0 : 0.35; this.stop(0.06); this.addTrauma(0.5);
-    p.vx += dx * 160; p.vy += dy * 160;
+    dmg = Math.round(dmg * (0.88 + Math.random() * 0.24) * this.dangerK * (1 - Math.min(0.6, this.stats.armor)));
+    if (fx) this.afflict(...fx); p.hp -= dmg; p.iframes = 0.5; audio.play('hurt'); audio.play('hero_hurt'); this.flashRed = this.settings.flash === false ? 0 : 0.35; this.stop(0.06); this.addTrauma(0.5);
+    const K = KNOCKBACK[kb] ?? KNOCKBACK.none; p.vx += dx * K; p.vy += dy * K;
     this.num(p.x, p.y - 30, dmg, false, '#ff5a4a'); this.tookDmg = (this.tookDmg || 0) + dmg;
     this.P.sparks(p.x, p.y, Math.atan2(dy, dx), 10, RGB.rust, 120, 1.2);
     this.P.gibs(p.x, p.y, 6, [RGB.rust[2], RGB.rust[3]], 70);
@@ -633,7 +656,8 @@ export class Game {
       P.feathers(p.x, p.y - 10, 14, Math.atan2(dy, dx)); P.ring(p.x, p.y, 2, 12, 0.25, RGB.violet, 2); P.smoke(p.x, p.y, 4, [44, 38, 56], 20);
       this.addTrauma(0.08);
     }
-    const SPEED = 96 * (1 + this.stats.moveSpeed);
+    this.updateAfflictions(dt);
+    const SPEED = p.fx && p.fx.stun > 0 ? 0 : 96 * (1 + this.stats.moveSpeed);
     if (p.dashT > 0) {
       p.dashT -= dt; p.vx = p.dashDir[0] * 340; p.vy = p.dashDir[1] * 340;
       p.ghostT -= dt; if (p.ghostT <= 0) { p.ghostT = 0.03; this.spawnGhost(); }
@@ -719,7 +743,7 @@ export class Game {
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
       if (Math.random() < dt * 20) P.add({ t: 'spark', x: s.x, y: s.y + 12, z: 12, vx: rnd(-10, 10), vy: rnd(-10, 10), vz: 0, life: 0.25, ramp: s.L.c[1] > 0.8 ? RGB.teal : RGB.ember, drag: 2 });
       if (this.wallAt(s.x, s.y + 12)) { s.life = 0; P.flash(s.x, s.y + 12, 3, 0.08, RGB.ember, 12); P.sparks(s.x, s.y + 12, 0, 5, RGB.ember, 70, 3); }
-      if (!p.dead && Math.hypot(s.x - p.x, (s.y + 12) - (p.y - 2)) < 6) { s.life = 0; this.hurtPlayer(s.dmg, s.vx / 120, s.vy / 120); P.flash(s.x, s.y + 12, 4, 0.1, RGB.ember, 12); }
+      if (!p.dead && Math.hypot(s.x - p.x, (s.y + 12) - (p.y - 2)) < 6) { s.life = 0; this.hurtPlayer(s.dmg, s.vx / 120, s.vy / 120, 'veryLow'); P.flash(s.x, s.y + 12, 4, 0.1, RGB.ember, 12); }
       s.L.x = s.x; s.L.y = s.y; this.R.place(s.m, s.x, s.y, s.y + 12);
     }
     for (const s of this.eshots) if (s.life <= 0) { this.remove(s.m); if (!s.L.skip) this.dropLight(s.L); }
@@ -1476,9 +1500,9 @@ export class Game {
         if (Math.random() < dt * 40) P.add({ t: 'spark', x: e.x + rnd(-4, 4), y: e.y - 6, z: rnd(2, 10), vx: 0, vy: 0, vz: rnd(15, 40), g: 0, life: 0.3, ramp: RGB.ember, drag: 1 });
         if (e.st <= 0) {
           const lead = Math.min(0.7, d / 130) * 0.8, a = Math.atan2(p.y + p.vy * lead - 8 - (e.y - 12), p.x + p.vx * lead - e.x);   // they lead their shots
-          for (const o of [-0.2, 0, 0.2]) this.enemyShoot(e, a + o, 140, this.orbImg, 18); audio.play('acolyte_cast', e); audio.vox(e, 'attack');
+          for (const o of [-0.2, 0, 0.2]) this.enemyShoot(e, a + o, 140, this.orbImg, 30); audio.play('acolyte_cast', e); audio.vox(e, 'attack');
           P.flash(e.x, e.y - 6, 5, 0.1, RGB.ember, 8); this.pulse(e.x, e.y - 12, 90, [1, 0.5, 0.2], 1.0, 8);
-          e.state = 'move'; e.cd = rnd(1.4, 2.1); e.light.i = 0.35; e.repos = rnd(0.5, 0.8); e.flank = -e.flank;
+          e.state = 'move'; e.cd = rnd(4.5, 5.5); e.light.i = 0.35; e.repos = rnd(0.5, 0.8); e.flank = -e.flank;
         }
       }
     } else if (e.kind === 'penitent') {
@@ -1492,8 +1516,8 @@ export class Game {
       } else if (e.state === 'charge') {
         e.vx = e.chargeDir[0] * 290; e.vy = e.chargeDir[1] * 290; speed = -1;
         if (Math.random() < dt * 40) P.smoke(e.x, e.y, 1, [50, 40, 40], 10);
-        if (d < 13) this.hurtPlayer(24, ux, uy);
-        if (e.st <= 0) { e.state = 'move'; e.cd = rnd(1.0, 1.7); }
+        if (d < 13) this.hurtPlayer(29, ux, uy, 'medium');
+        if (e.st <= 0) { e.state = 'move'; e.cd = rnd(1.8, 2.2); }
       }
     } else if (e.D.big) {
       if (e.state === 'move') {
@@ -1508,7 +1532,7 @@ export class Game {
           P.ring(e.x, e.y, 4, 40, 0.4, RGB.ember, 0); P.ring(e.x, e.y, 2, 28, 0.3, RGB.rust, 0);
           P.smoke(e.x, e.y, 14, [46, 38, 36], 60); P.gibs(e.x, e.y, 14, [RGB.stone[2], RGB.stone[3], RGB.dirt[2]], 120);
           this.pulse(e.x, e.y - 10, 160, [1, 0.5, 0.2], 1.8, 6);
-          if (Math.hypot(dx, dy * 1.4) < 36) this.hurtPlayer(26, ux, uy);
+          if (Math.hypot(dx, dy * 1.4) < 36) this.hurtPlayer(26, ux, uy, 'high', ['stun', 1]);
         }
       } else if (e.state === 'recover') { speed = 0; if (e.st <= 0) e.state = 'move'; }
     } else if (e.kind === 'biter') {
@@ -1519,8 +1543,8 @@ export class Game {
       } else if (e.state === 'wind') { speed = 0; tint = 1; e.sq = 1; if (e.st <= 0) { e.state = 'lunge'; e.st = 0.16; audio.play('chomp', e); audio.vox(e, 'attack'); e.lungeDir = [ux, uy]; } }
       else if (e.state === 'lunge') {
         e.vx = e.lungeDir[0] * 240; e.vy = e.lungeDir[1] * 240; speed = -1;
-        if (d < 10 && !e.bit) { e.bit = true; this.hurtPlayer(11, ux, uy); P.slash(p.x, p.y - 8, Math.atan2(-uy, -ux), 1, 4, 9, 2.4, RGB.rust, 0.14); }
-        if (e.st <= 0) { e.state = 'move'; e.cd = rnd(0.45, 0.9); e.bit = false; }
+        if (d < 10 && !e.bit) { e.bit = true; this.hurtPlayer(19, ux, uy, 'none', Math.random() < 0.35 ? ['bleed', 5] : null); P.slash(p.x, p.y - 8, Math.atan2(-uy, -ux), 1, 4, 9, 2.4, RGB.rust, 0.14); }
+        if (e.st <= 0) { e.state = 'move'; e.cd = rnd(1.8, 2.2); e.bit = false; }
       }
     } else if (e.kind === 'spitter') {
       if (e.state === 'move') {
@@ -1530,7 +1554,7 @@ export class Game {
         if (e.cd <= 0 && d < 200 && !p.dead) { e.state = 'wind'; e.st = 0.6; }
       } else if (e.state === 'wind') {
         speed = 0; e.sq = 1 + (0.6 - e.st) * 0.6; tint = Math.floor(e.st * 14) % 2; e.light.i = 0.4 + (0.6 - e.st) * 2;
-        if (e.st <= 0) { makeFlask(this, e, p.x + p.vx * 0.5, p.y + p.vy * 0.5, { small: true }); audio.play('spit', e); audio.vox(e, 'attack'); P.muzzle(e.x, e.y - 6, Math.atan2(uy, ux), 7, RGB.moss); e.state = 'move'; e.cd = rnd(1.5, 2.3); e.sq = 0.7; e.light.i = 0.35; }
+        if (e.st <= 0) { makeFlask(this, e, p.x + p.vx * 0.5, p.y + p.vy * 0.5, { small: true }); audio.play('spit', e); audio.vox(e, 'attack'); P.muzzle(e.x, e.y - 6, Math.atan2(uy, ux), 7, RGB.moss); e.state = 'move'; e.cd = rnd(4.5, 5.5); e.sq = 0.7; e.light.i = 0.35; }
       }
     } else if (e.kind === 'imp') {
       if (e.state === 'move') {
@@ -1540,8 +1564,8 @@ export class Game {
       } else if (e.state === 'wind') { speed = 0; tint = 1; if (e.st <= 0) { e.state = 'lunge'; e.st = 0.2; audio.play('chomp', { x: e.x, y: e.y, rate: 1.3 }); audio.vox(e, 'attack'); e.lungeDir = [ux, uy]; } }
       else if (e.state === 'lunge') {
         e.vx = e.lungeDir[0] * 230; e.vy = e.lungeDir[1] * 230; speed = -1;
-        if (d < 9) this.hurtPlayer(13, ux, uy);
-        if (e.st <= 0) { e.state = 'move'; e.cd = rnd(0.6, 1.1); }
+        if (d < 9) this.hurtPlayer(20, ux, uy);
+        if (e.st <= 0) { e.state = 'move'; e.cd = rnd(1.8, 2.2); }
       }
     }
     if (e.spawnT > 0 || e.stagT > 0) speed = 0;

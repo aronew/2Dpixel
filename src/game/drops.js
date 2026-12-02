@@ -50,14 +50,17 @@ export const LOOT_TABLES = {
 // that wins the roll still ends the pool with nothing, which is what keeps gear scarce. Vermin have
 // no area drop; the Choir carries no spare weapon and no area drop.
 const none = (p) => ({ table: null, p });
+// the common dropper only pays while the hero is short of a full flask belt (ctx.needy), as a
+// conditional drop: a full belt blocks it instead of wasting the roll on a draught nobody can carry
+const common = (p) => ({ table: 'Common', p, cond: (ctx) => ctx.needy !== false });
 const gear = (table, p, weights) => ({ table, p, quality: [0, 3], weights });
 export const DROPPERS = {
-  biter: { pools: [[{ table: 'Vermin', p: 0.2 }], [{ table: 'Common', p: 0.075 }, gear('Weapon', 0.05), gear('Armor', 0.05), none(0.075)]] },
-  imp: { pools: [[{ table: 'Vermin', p: 0.2 }], [{ table: 'Common', p: 0.075 }, gear('Weapon', 0.05), gear('Armor', 0.05), none(0.075)]] },
-  spitter: { pools: [[{ table: 'Vermin', p: 0.3 }], [{ table: 'Common', p: 0.075 }, gear('Weapon', 0.05), gear('Armor', 0.05), none(0.075)]] },
-  acolyte: { pools: [[{ table: 'Choir', p: 0.3, quality: [0, 3], weights: 'SlightlyImproved' }], [{ table: 'Common', p: 0.1 }, none(0.05), gear('Armor', 0.1, 'SlightlyImproved'), none(0.075)]] },
-  penitent: { pools: [[{ table: 'Choir', p: 0.3, quality: [0, 3], weights: 'SlightlyImproved' }], [{ table: 'Common', p: 0.1 }, none(0.05), gear('Armor', 0.1, 'SlightlyImproved'), none(0.075)]] },
-  cantor: { pools: [[{ table: 'Choir', p: 0.3, quality: [0, 3], weights: 'SlightlyImproved' }], [{ table: 'Common', p: 0.1 }, none(0.05), gear('Armor', 0.1, 'SlightlyImproved'), none(0.075)]] },
+  biter: { pools: [[{ table: 'Vermin', p: 0.2 }], [common(0.075), gear('Weapon', 0.05), gear('Armor', 0.05), none(0.075)]] },
+  imp: { pools: [[{ table: 'Vermin', p: 0.2 }], [common(0.075), gear('Weapon', 0.05), gear('Armor', 0.05), none(0.075)]] },
+  spitter: { pools: [[{ table: 'Vermin', p: 0.3 }], [common(0.075), gear('Weapon', 0.05), gear('Armor', 0.05), none(0.075)]] },
+  acolyte: { pools: [[{ table: 'Choir', p: 0.3, quality: [0, 3], weights: 'SlightlyImproved' }], [common(0.1), none(0.05), gear('Armor', 0.1, 'SlightlyImproved'), none(0.075)]] },
+  penitent: { pools: [[{ table: 'Choir', p: 0.3, quality: [0, 3], weights: 'SlightlyImproved' }], [common(0.1), none(0.05), gear('Armor', 0.1, 'SlightlyImproved'), none(0.075)]] },
+  cantor: { pools: [[{ table: 'Choir', p: 0.3, quality: [0, 3], weights: 'SlightlyImproved' }], [common(0.1), none(0.05), gear('Armor', 0.1, 'SlightlyImproved'), none(0.075)]] },
   // elites are the exception to scarcity: a piece of gear that is Rare or better, every time
   carapax: { pools: [[{ table: 'Carapax', p: 1, rolls: [2, 3] }], [{ table: 'Gear', p: 1, quality: [2, 4], weights: 'Elite' }]] },
   warden: { pools: [[{ table: 'Carapax', p: 1, rolls: [2, 3] }], [{ table: 'Gear', p: 1, quality: [2, 4], weights: 'Elite' }]] },
@@ -92,6 +95,7 @@ export function rollQuality(range, weights, rnd = Math.random) {
 }
 function tryDrop(d, ctx, out) {
   const rnd = ctx.rnd;
+  if (d.cond && !d.cond(ctx)) return false; // a conditional dropper can be blocked outright
   for (const m of d.mandatory || []) out.push({ kind: m.kind, amount: randInt(rnd, m.amount) });
   if (rnd() > d.p) return false;
   if (!d.table) return true; // an empty dropper still wins its pool

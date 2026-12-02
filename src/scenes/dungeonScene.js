@@ -440,7 +440,14 @@ export function setupDungeonScene(R, map, PR = null, TA = null) {
   };
   let stair = null;
   if (map.stairAt) { const x = map.stairAt[0] * T + 8, y = map.stairAt[1] * T + 8, im = stairSprite(false); const m = R.sprite(im.img, { emi: im.emi, x, y, ax: 15, ay: 11, sortY: 2 }); meshes.push(m); stair = { x, y, mesh: m }; light(x, y - 6, 70, [0.7, 0.4, 1.0], 0.5, 0.1); }
-  const water = []; for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.cells[y * map.w + x] === 2) water.push([x, y]);
+  // chasms: baked like brine, then drowned in a dark sheet per tile so they read as a drop into nothing
+  // (a cold violet-black, never the flat black of a raised wall top), with a faint mote here and there
+  const chasmSet = new Set(map.chasm || []);
+  if (chasmSet.size) {
+    const tiles = [0, 1, 2, 3].map((v) => { const im = new Img(T, T); for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const h = (x * 7 + y * 13 + v * 5) % 23; im.set(x, y, h === 0 ? [34, 22, 58] : (x + y + v) % 9 === 0 ? [16, 11, 30] : [9, 6, 18]); } return im; });
+    for (const i of chasmSet) { const x = i % map.w, y = (i / map.w) | 0; meshes.push(R.sprite(tiles[(x * 3 + y * 5) % 4], { x: x * T, y: y * T, ax: 0, ay: 0, layer: -1, sortY: 0.5 })); }
+  }
+  const water = []; for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.cells[y * map.w + x] === 2 && !chasmSet.has(y * map.w + x)) water.push([x, y]);
   for (let k = 0; k < water.length; k += 6) { const [x, y] = water[k]; light(x * T + 8, y * T + 8, 40, [0.3, 0.9, 0.8], 0.25, 0.08); }
   // ---- corridors are kept clean: bracket lanterns on the side walls throwing amber pools to walk between,
   // and the odd copper pipe run along the foot of a wall. Nothing stands in the way.

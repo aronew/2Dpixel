@@ -58,7 +58,7 @@ export function bossUpdate(g, e, dt) {
     if (e.dashing) {
       e.dashing -= dt; speed = -1; e.vx = e.dashDir[0] * 330; e.vy = e.dashDir[1] * 330;
       if (Math.random() < dt * 60) g.spawnAfterimage(e);
-      if (d < 20) g.hurtPlayer(32, ux, uy);
+      if (d < 20) g.hurtPlayer(32, ux, uy, 'high');
       if (e.dashing <= 0) { e.dashing = 0; e.state = 'move'; e.cd = rnd(1.2, 1.8); P.smoke(e.x, e.y, 10, [30, 50, 46], 40); }
     }
   } else if (e.state === 'spiral') {
@@ -125,7 +125,7 @@ export function updateFlasks(g, dt) {
       f.done = true; g.remove(f.m); audio.play('acid', { x, y });
       P.flash(x, y, 7, 0.12, RGB.moss, 4); P.gibs(x, y, 10, [RGB.teal[3], RGB.moss[4], [200, 230, 220]], 80); P.ring(x, y, 3, 20, 0.3, RGB.moss, 0);
       g.pulse(x, y - 6, 100, [0.4, 1, 0.5], 1.2, 5); g.addTrauma(0.12);
-      if (Math.hypot(p.x - x, (p.y - y) * 1.3) < (f.small ? 12 : 18)) g.hurtPlayer(f.small ? 10 : 18, 0, 0);
+      if (Math.hypot(p.x - x, (p.y - y) * 1.3) < (f.small ? 12 : 18)) g.hurtPlayer(f.small ? 16 : 18, 0, 0, 'none', f.small ? ['poison', 5] : ['burn', 5]);
       g.pools.push({ x, y, r: f.small ? 12 : 18, t: 0, life: f.small ? 3 : 4.5, tick: 0 });
     }
   }

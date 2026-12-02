@@ -196,7 +196,15 @@ export function generateChunks(seed, recipe, build = (S) => S) {
       if (!fits(ent, cx, cy)) fail('entrance does not fit');
       prev = place(ent, cx, cy);
     }
-    const k = randInt(step.featureMin, step.featureMax), chain = [];
+    const chain = [];
+    if (step.pick === 'kit') {
+      // the reference's candidate list: at most one counted room and two fillers, shuffled together
+      const counted = shuffle(CHUNKS.filter((c) => c.role === 'feature' && (step.counted || []).includes(c.slot) && onFloor(c) && (S.uses.get(c.name) || 0) < (c.maxUses ?? 99))).slice(0, 1);
+      const fillers = shuffle(CHUNKS.filter((c) => c.role === 'filler' && onFloor(c))).slice(0, 2);
+      for (const c of shuffle(counted.concat(fillers))) { const idx = placeNext(prev, c, step); if (idx >= 0) prev = idx; }
+      return;
+    }
+    const k = randInt(step.featureMin, step.featureMax);
     const slots = (step.require || []).slice();
     while (slots.length < k) slots.push(step.fill || 'roam');
     shuffle(slots);
@@ -290,7 +298,7 @@ export function populate(S, seed, floor = 1) {
   const rnd = mulberry32((seed ^ 0x5bd1e995) >>> 0), camps = [];
   for (const p of S.placed) for (const a of p.chunk.spawnAreas || []) {
     if (rnd() >= a.chance) continue;
-    const g = pickGroup(a.type, floor, rnd);
+    const g = a.type === 'Custom' ? pickGroup(a.custom, floor, rnd) : pickGroup(a.type, floor, rnd); // an area may name its own collection
     if (g) camps.push({ placed: p.idx, area: a, type: a.type, group: g.name, enemies: g.enemies });
   }
   return camps;

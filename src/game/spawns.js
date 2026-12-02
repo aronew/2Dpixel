@@ -18,6 +18,8 @@ export const SPAWN_COLLECTIONS = {
     { name: 'Brood', enemies: [S, S, B, B] }, { name: 'Swarm', enemies: [B, B, B, B] }, { name: 'Harriers', enemies: [I, I, B, B] },
     { name: 'Nest-guard', enemies: [I, S, S, B] }, { name: 'Coursers', enemies: [I, I, I, S] },
   ],
+  // a custom collection, named by the spawn areas that use it: what hides in a storage nook
+  Lurkers: [{ name: 'Nest', enemies: [B, B, B] }, { name: 'Ambushers', enemies: [I, I, B] }, { name: 'Spit-hole', enemies: [S, B, B] }],
   Big: [
     { name: 'Choir Cell', enemies: [P, P, A, A, A] }, { name: 'Firing Line', enemies: [P, A, A, A, A] }, { name: 'Procession', enemies: [P, P, P, A, A] },
     { name: 'Vigil', enemies: [P, P, A, A, A] }, { name: 'Cloister', enemies: [P, A, A, A, A] },

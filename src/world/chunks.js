@@ -11,6 +11,7 @@ import { mulberry32 } from '../art/rng.js';
 
 export const CS = 10; // tiles per chunk cell
 export const FLOOR = 0, WALL = 1, PIT = 2; // same values as art/terrain.js
+export const CHASM = 3; // chunk art only: the rasteriser turns it into an unwalkable pit and lists it in map.chasm
 
 // ---- connection rules. The type being placed decides: floors accept each other, walls accept
 // floors and their own kind, liquid accepts only plain floor and is never reported on a corner.
@@ -19,6 +20,7 @@ export const CONNECTION_TYPES = {
   Flagstone: { category: 'Floor', baseValue: 'Cobble' }, // cosmetic variation: paved plazas
   Bulwark: { category: 'Wall', allowedFloors: ['Cobble'], allowedWalls: ['Bulwark'] }, // raised, black-topped rock
   Brine: { category: 'Wall', allowedFloors: ['Cobble'], allowedWalls: ['Brine'] }, // vat run-off
+  Chasm: { category: 'Wall', allowedFloors: ['Cobble'], allowedWalls: ['Chasm'] }, // a drop into the dark; never touches brine
 };
 export const DEFAULT_CONNECTION = 'Cobble';
 
@@ -80,10 +82,10 @@ function finish(d) {
     const x0 = i * CS, y0 = j * CS, sockets = {};
     let portal = 0;
     const c4 = [at(b, x0 + 4, y0 + 4), at(b, x0 + 5, y0 + 4), at(b, x0 + 4, y0 + 5), at(b, x0 + 5, y0 + 5)];
-    sockets.Center = c4.every((v) => v === PIT) ? 'Brine' : c4.filter((v) => v === WALL).length >= 2 ? 'Bulwark' : d.paved ? 'Flagstone' : 'Cobble';
+    sockets.Center = c4.every((v) => v === PIT) ? 'Brine' : c4.every((v) => v === CHASM) ? 'Chasm' : c4.filter((v) => v === WALL).length >= 2 ? 'Bulwark' : d.paved ? 'Flagstone' : 'Cobble';
     for (const [name, [dx, dy]] of Object.entries(SOCKETS)) {
       if (!dx || !dy) continue; // corners: liquid is prohibited there, so it reads as floor
-      sockets[name] = at(b, x0 + (dx < 0 ? 0 : CS - 1), y0 + (dy < 0 ? 0 : CS - 1)) === WALL ? 'Bulwark' : 'Cobble';
+      sockets[name] = at(b, x0 + (dx < 0 ? 0 : CS - 1), y0 + (dy < 0 ? 0 : CS - 1)) === WALL ? 'Bulwark' : 'Cobble'; // liquid and void never sit on a corner point
     }
     for (const [dir, D] of Object.entries(DIRS)) {
       const outer = !has(i + D.d[0], j + D.d[1]);
@@ -94,7 +96,7 @@ function finish(d) {
         // clear. Open rooms (ring 0) are read like any other art: the edge is open where it is floor.
         open = d.ring ? !blocked.has(`${i},${j},${dir}`) && edgeTiles(x0, y0, dir, d.ring).every(([x, y]) => at(b, x, y) === FLOOR) : edge.every((v) => v === FLOOR);
       } else open = edge.every((v) => v === FLOOR);
-      sockets[D.s] = open ? 'Cobble' : !outer && edge.every((v) => v === PIT) ? 'Brine' : !outer && edge.every((v) => v !== WALL) ? 'Cobble' : 'Bulwark';
+      sockets[D.s] = open ? 'Cobble' : edge.every((v) => v === PIT) ? 'Brine' : edge.every((v) => v === CHASM) ? 'Chasm' : !outer && edge.every((v) => v !== WALL) ? 'Cobble' : 'Bulwark';
       if (outer && open) portal |= D.bit;
     }
     return { pos: [i, j], sockets, portal };
@@ -185,7 +187,13 @@ function camps(cw, ch, R) {
 // Floor 1 opens in the harvest hall: the hero climbs out of a shattered vat.
 room('VatCradle', 2, 2, { role: 'entrance', kind: 'start', floors: [1, 1], chamfer: 1, theme: 'lab',
   setPieces: [{ prop: 'brokenVat', x: 10.5, y: 9.1 }, { prop: 'vat', x: 6.5, y: 4.6 }, { prop: 'vat', x: 14.5, y: 4.6 }] });
+room('VatGallery', 3, 2, { role: 'entrance', kind: 'start', floors: [1, 1], chamfer: 1, theme: 'lab' }, (b) => pillars(b, [[8, 12], [20, 12]]));
+room('VatWell', 2, 3, { role: 'entrance', kind: 'start', floors: [1, 1], chamfer: 1, theme: 'lab' }, (b) => block(b, 8, 18, 4, 2));
 room('StairLanding', 2, 2, { role: 'entrance', kind: 'start', floors: [2, 99], weight: 2, chamfer: 1 });
+room('StairHall', 3, 2, { role: 'entrance', kind: 'start', floors: [2, 99], chamfer: 1 }, (b) => pillars(b, [[9, 6], [19, 6], [9, 12], [19, 12]]));
+room('StairWell', 2, 3, { role: 'entrance', kind: 'start', floors: [2, 99], chamfer: 1 });
+room('StairCloister', 3, 3, { role: 'entrance', kind: 'start', floors: [2, 99], chamfer: 5 }, (b) => block(b, 13, 20, 4, 2));
+room('LongLanding', 3, 1, { role: 'entrance', kind: 'start', floors: [2, 99], chamfer: 1 });
 room('SluiceLanding', 2, 1, { role: 'entrance', kind: 'start', floors: [2, 99], chamfer: 1 });
 
 // ================================================================== exits (guardian arena / boss)
@@ -230,6 +238,11 @@ room('Antechamber', 2, 1, { role: 'feature', slot: 'quiet', kind: 'quiet', maxUs
 function pathArt(mask, cut) {
   const b = art(1, 1);
   fill(b, DOOR_O, DOOR_O, DOOR_W, DOOR_W);
+  if (cut === 'Broad') { // a wide, cave-like passage: eight tiles across on every open arm
+    fill(b, 1, 1, 8, 8); chamfer(b, 1, 1, 8, 8, 1);
+    if (mask & 1) fill(b, 1, 0, 8, 1); if (mask & 2) fill(b, 9, 1, 1, 8); if (mask & 4) fill(b, 1, 9, 8, 1); if (mask & 8) fill(b, 0, 1, 1, 8);
+    return b;
+  }
   if (cut === 'Gallery') { fill(b, 2, 2, 6, 6); chamfer(b, 2, 2, 6, 6, 1); }
   if (cut === 'Crossing') { fill(b, 1, 1, 8, 8); chamfer(b, 1, 1, 8, 8, 2); }
   if (mask & 1) fill(b, DOOR_O, 0, DOOR_W, DOOR_O); else if (cut === 'Niche') fill(b, DOOR_O, 1, DOOR_W, 2);
@@ -244,6 +257,8 @@ for (let m = 1; m < 16; m++) {
   add({ name: `Gallery_${tag}`, role: 'path', mask: m, weight: 2, art: pathArt(m, 'Gallery') });
   add({ name: `Crossing_${tag}`, role: 'path', mask: m, weight: 1, paved: true, art: pathArt(m, 'Crossing'), spawnAreas: [area('Small', 0.4, 5, 5, 2)] });
   add({ name: `Niche_${tag}`, role: 'path', mask: m, weight: 2, art: pathArt(m, 'Niche') });
+  // the reference's crossroads are mostly wide open: junctions favour the broad cut
+  add({ name: `Broad_${tag}`, role: 'path', mask: m, weight: [0, 0, 2, 5, 8][[1, 2, 4, 8].filter((q) => m & q).length], art: pathArt(m, 'Broad') });
 }
 
 // ================================================================== borders (the WFC fill)
@@ -256,30 +271,38 @@ for (let m = 1; m < 16; m++) {
 // A nook is a storage closet that must hang off a doorway or an open edge.
 add({ name: 'Bulwark', role: 'border', weight: 950, art: art(1, 1) });
 const ORDER = ['Up', 'Right', 'Down', 'Left'];
-function brineArt(shoreDir, brineBits) {
-  const b = art(1, 1);
+// One border piece of liquid (PIT) or void (CHASM). `bits` are the edges the body runs out through.
+// Bodies are rounded: a lobe reaches each open edge, so two adjacent open edges give a diagonal
+// shoreline and a piece with none is a small rounded point of water.
+function bodyArt(shoreDir, bits, tile, small) {
+  const b = art(1, 1), n = [1, 2, 4, 8].filter((q) => bits & q).length;
   fill(b, 0, 0, CS, CS);
-  pool(b, 5, 5, 3.6, 3.6);
-  for (const dir of ORDER) if (brineBits & DIRS[dir].bit) {
-    const [x0, y0, w, h] = dir === 'Up' ? [2, 0, 6, 5] : dir === 'Down' ? [2, 5, 6, 5] : dir === 'Left' ? [0, 2, 5, 6] : [5, 2, 5, 6];
-    fill(b, x0, y0, w, h, PIT);
-  }
-  // everything that is not brine is rock, except the floor strip on the shore side
+  const blob = (cx, cy, rx, ry) => { for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) { const ex = (x + 0.5 - cx) / rx, ey = (y + 0.5 - cy) / ry; if (ex * ex + ey * ey <= 1) b.t[y * CS + x] = tile; } };
+  blob(5, 5, small ? 2.3 : n ? 3.1 : 3.6, small ? 1.9 : n ? 3.1 : 3.0);
+  for (const dir of ORDER) if (bits & DIRS[dir].bit) { const [cx, cy, rx, ry] = dir === 'Up' ? [5, 1, 3.3, 4.2] : dir === 'Down' ? [5, 9, 3.3, 4.2] : dir === 'Left' ? [1, 5, 4.2, 3.3] : [9, 5, 4.2, 3.3]; blob(cx, cy, rx, ry); }
+  // two adjacent open edges: fill the corner between them, which makes the diagonal
+  for (const [a, c, cx, cy] of [['Up', 'Right', 8, 2], ['Right', 'Down', 8, 8], ['Down', 'Left', 2, 8], ['Left', 'Up', 2, 2]]) if (bits & DIRS[a].bit && bits & DIRS[c].bit) blob(cx, cy, 3.2, 3.2);
+  // everything that is not the body is rock, except the floor strip on the shore side
   const keep = (x, y) => shoreDir && (shoreDir === 'Up' ? y < 3 : shoreDir === 'Down' ? y > 6 : shoreDir === 'Left' ? x < 3 : x > 6);
-  for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) { const i = y * CS + x; if (keep(x, y)) b.t[i] = FLOOR; else if (b.t[i] !== PIT) b.t[i] = WALL; }
+  for (let y = 0; y < CS; y++) for (let x = 0; x < CS; x++) { const i = y * CS + x; if (keep(x, y)) b.t[i] = FLOOR; else if (b.t[i] !== tile) b.t[i] = WALL; }
   return b;
 }
 const bitCount = (m) => [1, 2, 4, 8].filter((q) => m & q).length;
-for (const dir of ORDER) for (let m = 0; m < 16; m++) {
-  if (m & DIRS[dir].bit) continue;
-  add({ name: `Shore_${dir}_${m.toString(2).padStart(4, '0')}`, role: 'border', weight: [36, 27, 12, 6][bitCount(m)], must: DIRS[dir].bit, mustOpen: true, art: brineArt(dir, m) });
+// Weights keep the reference's order: straights and diagonals common, points rare, and void pieces at
+// under half the weight of water ones (its water edges are 9 to 12, its void edges 4).
+for (const [kind, tile, k] of [['Shore', PIT, 2.5], ['Ledge', CHASM, 1]]) for (const dir of ORDER) {
+  for (let m = 0; m < 16; m++) {
+    if (m & DIRS[dir].bit) continue;
+    add({ name: `${kind}_${dir}_${m.toString(2).padStart(4, '0')}`, role: 'border', weight: [27, 27, 12, 6][bitCount(m)] * k, must: DIRS[dir].bit, mustOpen: true, art: bodyArt(dir, m, tile) });
+  }
+  add({ name: `${kind}Point_${dir}`, role: 'border', weight: 9 * k, must: DIRS[dir].bit, mustOpen: true, art: bodyArt(dir, 0, tile, true) });
 }
-for (let m = 0; m < 16; m++) add({ name: `Deep_${m.toString(2).padStart(4, '0')}`, role: 'border', weight: [0.1, 0.6, 0.2, 0.1, 0.05][bitCount(m)], art: brineArt(null, m) });
+for (const [kind, tile, k] of [['Deep', PIT, 1], ['Rift', CHASM, 2]]) for (let m = 0; m < 16; m++) add({ name: `${kind}_${m.toString(2).padStart(4, '0')}`, role: 'border', weight: [0.1, 0.6, 0.2, 0.1, 0.05][bitCount(m)] * k, art: bodyArt(null, m, tile) });
 for (const dir of ORDER) {
   const b = art(1, 1);
   fill(b, 1, 1, 8, 8); chamfer(b, 1, 1, 8, 8, 2);
   for (const [x, y] of edgeTiles(0, 0, dir)) fill(b, x, y, 1, 1);
-  add({ name: `Nook_${dir}`, role: 'border', kind: 'nook', weight: 30, must: DIRS[dir].bit, art: b, spawnAreas: [area('Small', 0.3, 5, 5, 2)] });
+  add({ name: `Nook_${dir}`, role: 'border', kind: 'nook', weight: 30, must: DIRS[dir].bit, art: b, spawnAreas: [{ ...area('Custom', 0.3, 5, 5, 2), custom: 'Lurkers' }] });
 }
 
 export const byRole = (r) => CHUNKS.filter((c) => c.role === r);

@@ -68,8 +68,8 @@ export function floorRecipe(floor = 1) {
         require: floor >= 3 ? ['arena', 'arena', 'cavern'] : ['arena', 'cavern'], fill: 'roam', openWith: 'roam', exit: true },
       branch({ end: ['treasure'] }),
       branch({ end: ['treasure'], optional: true }),
-      branch({ end: ['quiet'], optional: true }),
-      branch({ featureMin: 1, optional: true }),
+      // one side region picked the reference's way: at most one counted room (here a quiet one) and two fillers
+      branch({ pick: 'kit', counted: ['quiet'], optional: true }),
       { type: 'ConnectChunks', count: 2, maxDistance: 3, optional: true },
       { type: 'WFC' },
     ],
@@ -88,6 +88,21 @@ function rasterise(S, seed, floor) {
     for (const c of p.chunk.cells) for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++)
       cells[(oy + (p.ay + c.pos[1]) * CS + j) * W + ox + (p.ax + c.pos[0]) * CS + i] = b.t[(c.pos[1] * CS + j) * b.w + c.pos[0] * CS + i];
   }
+  // chasm tiles become unwalkable pits; the scene draws them as a dark drop instead of brine
+  const chasm = [];
+  for (let i = 0; i < W * H; i++) if (cells[i] === 3) { cells[i] = PIT; chasm.push(i); }
+  // Barrier variation, the reference's way of keeping chunk edges from reading as straight lines: where
+  // open floor meets a solid rock cell along a cell edge, one of 16 profiles bites alcoves into the rock.
+  { const prof = Array.from({ length: 16 }, (_, k) => { const r = mulberry32(700 + k), out = new Array(CS).fill(0); if (k < 4) return out; for (let n = 0; n < 1 + (k % 3); n++) { const a = 1 + Math.floor(r() * (CS - 4)), w = 2 + Math.floor(r() * 3), d = 1 + (r() < 0.4 ? 1 : 0); for (let t = a; t < Math.min(CS - 1, a + w); t++) out[t] = d; } return out; });
+    const rb = mulberry32((seed ^ 0x2c1b3c6d) >>> 0), rock = (x, y) => { if (x < 0 || y < 0 || x >= S.w || y >= S.h) return false; const q = S.placed[S.occ[y * S.w + x]]; return !!q && q.chunk.name === 'Bulwark'; };
+    for (let gy = 0; gy < S.h; gy++) for (let gx = 0; gx < S.w; gx++) { if (!rock(gx, gy)) continue;
+      for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const q = S.placed[S.occ[(gy + dy) * S.w + gx + dx]]; if (gx + dx < 0 || gy + dy < 0 || gx + dx >= S.w || gy + dy >= S.h || !q || q.role === 'border') continue;
+        const p = prof[Math.floor(rb() * 16)];
+        for (let t = 0; t < CS; t++) for (let d = 0; d < p[t]; d++) {
+          const tx = ox + gx * CS + (dx ? (dx > 0 ? CS - 1 - d : d) : t), ty = oy + gy * CS + (dy ? (dy > 0 ? CS - 1 - d : d) : t);
+          const nx = tx + dx * (d + 1), ny = ty + dy * (d + 1);   // the tile just outside the rock cell must be open floor
+          if (cells[ny * W + nx] === FLOOR) cells[ty * W + tx] = FLOOR;
+        } } } }
   // Open rooms, corridors and shores simply run together wherever their art meets. Walled rooms
   // need their ring cut: a doorway opens where the neighbour offers an open edge and is a corridor
   // or a nook, or a room the generator linked to this one. A gated room (ambush hall, exit) gets a
@@ -162,7 +177,7 @@ function rasterise(S, seed, floor) {
     const p = S.placed[c.placed];
     return { x: (ox + p.ax * CS + c.area.x) * 16, y: (oy + p.ay * CS + c.area.y) * 16, r: c.area.r * 16, type: c.type, group: c.group, enemies: c.enemies };
   });
-  return furnish({ w: W, h: H, cells, seed, rooms, start, exit, zones, spawns, corridors, reach: seen, gen: 'chunks', attempts: S.attempts, chunks: S.placed.map((p) => ({ name: p.chunk.name, role: p.role, at: [p.ax, p.ay] })) });
+  return furnish({ w: W, h: H, cells, seed, rooms, start, exit, zones, spawns, corridors, chasm, reach: seen, gen: 'chunks', attempts: S.attempts, chunks: S.placed.map((p) => ({ name: p.chunk.name, role: p.role, at: [p.ax, p.ay] })) });
 }
 
 export function generateFloor(seed = 1, opts = {}) {

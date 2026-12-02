@@ -30,8 +30,18 @@ The sections below predate this and are partly stale. Current state of the dunge
   3/4/5, Small chances 0.3 to 1.0); drops use pools (`src/game/drops.js`, including the reference's
   empty droppers); enemy health tiers and near-flat XP follow the reference ratios; the Settings
   menu has the four difficulty presets. The camera pans into a new area instead of snapping.
-- **Not done from the kit:** chasm tiles, diagonal shore pieces, barrier pieces, status effects on
-  the hero, the reference's attack timings and damage formulas, the 5:3 speed ratio.
+- **Also from the kit (second pass):** rounded, diagonal and point shore pieces; chasm pieces
+  (`CHASM` in chunk art becomes an unwalkable pit listed in `map.chasm`, drawn dark by the scene);
+  barrier variation along rock edges (16 profiles, in `rasterise`); a wide `Broad` corridor cut;
+  ten entrances; a custom spawn collection for nooks; one side region picked the kit's way (one
+  counted room plus two fillers); conditional droppers; hit variance and knockback levels on
+  `hurtPlayer`; lasting effects on the hero (`afflict`: poison, burn, bleed, stun); the kit's
+  attack timings (melee about 2s, ranged about 5s, each hit heavier by the square root of the
+  slowdown); mob speeds capped at 0.6 of the hero's; hero damage ×1.015 per level.
+- **Still not done from the kit:** multi-cell corridor pieces, extra decorative floor variants,
+  the camera and wall margin values, block/parry/counter chances, the trapping web effect.
+- **Open question for the user:** the Carapax is the stair's keeper again because the Warden is on
+  the back burner, but an earlier rule says no unexplained machines and called the Carapax out.
 - Check tools: `node tools/gen_check.mjs` (seeds) and `node tools/sim_drops.mjs` (drop rates).
 - The user rule on reference content: use the kit's parameters freely, but layouts and names stay
   Vaelora's own.
