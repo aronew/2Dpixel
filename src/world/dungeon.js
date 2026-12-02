@@ -1,10 +1,131 @@
-// Procedural Spire floor: scattered rooms joined by an MST (+ a few loops) of wide corridors.
-// Everything not carved is raised, unwalkable ground (drawn as dark wall tops with trim).
+// Procedural Spire floors.
+//
+// generateFloor builds a floor from chunks (world/chunks.js) with the chunk-and-socket pipeline in
+// world/chunkgen.js, then rasterises the placed chunks into the tile map the rest of the game
+// uses. Everything not carved is raised, unwalkable ground (drawn as dark wall tops with trim).
 // Returns the tile map plus room metadata used for encounters and set dressing.
 import { FLOOR, WALL, PIT } from '../art/terrain.js';
 import { mulberry32 } from '../art/rng.js';
+import { CS, DIRS, doorTiles } from './chunks.js';
+import { generateChunks, populate, GenFail } from './chunkgen.js';
+
+// The recipe for one Spire floor: a main line from the entrance through a handful of rooms to the
+// exit, side branches that end in treasure or a quiet room, a couple of loops, then the WFC fill.
+// The main line always holds the floor's cavern and its gated ambush hall(s); the rest is open
+// ground with roaming camps.
+export function floorRecipe(floor = 1) {
+  const branch = (o) => ({ type: 'LinearRegion', from: 'placed', featureMin: 0, featureMax: 1, featureMinDistance: 0, featureMaxDistance: 2, fill: 'roam', ...o });
+  return {
+    grid: { w: 14, h: 10 }, floor, maxTries: 60,
+    steps: [
+      { type: 'LinearRegion', featureMin: floor >= 3 ? 5 : 4, featureMax: floor >= 3 ? 6 : 5, featureMinDistance: 0, featureMaxDistance: 2,
+        require: floor >= 3 ? ['arena', 'arena', 'cavern'] : ['arena', 'cavern'], fill: 'roam', openWith: 'roam', exit: true },
+      branch({ end: ['treasure'] }),
+      branch({ end: ['treasure'], optional: true }),
+      branch({ end: ['quiet'], optional: true }),
+      branch({ featureMin: 1, optional: true }),
+      { type: 'ConnectChunks', count: 2, maxDistance: 3, optional: true },
+      { type: 'WFC' },
+    ],
+  };
+}
+
+const ROOM_ROLES = new Set(['entrance', 'exit', 'feature', 'filler']);
+
+// Stamp the placed chunks into a tile map and derive the room list from them.
+function rasterise(S, seed, floor) {
+  const ox = 2, oy = 3, W = S.w * CS + ox * 2, H = S.h * CS + oy * 2;
+  const cells = new Uint8Array(W * H).fill(WALL);
+  const get = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? WALL : cells[y * W + x]);
+  for (const p of S.placed) {
+    const b = p.chunk.art;
+    for (const c of p.chunk.cells) for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++)
+      cells[(oy + (p.ay + c.pos[1]) * CS + j) * W + ox + (p.ax + c.pos[0]) * CS + i] = b.t[(c.pos[1] * CS + j) * b.w + c.pos[0] * CS + i];
+  }
+  // A doorway opens where both chunks offer an open edge to each other. Corridors and nooks always
+  // join what they touch; two rooms sharing a wall only join if the generator linked them, and a
+  // gated room (ambush hall, exit) gets a single doorway per neighbour so its gates stay readable.
+  const cellAtGrid = (x, y) => { if (x < 0 || y < 0 || x >= S.w || y >= S.h) return null; const q = S.placed[S.occ[y * S.w + x]]; const c = q && q.chunk.cells.find((k) => q.ax + k.pos[0] === x && q.ay + k.pos[1] === y); return c ? { q, c } : null; };
+  const isRoom = (q) => ROOM_ROLES.has(q.role), gated = (q) => q.chunk.kind === 'arena' || q.chunk.kind === 'exit';
+  const cut = (x, y, dir) => { for (const [tx, ty] of doorTiles(ox + x * CS, oy + y * CS, dir)) if (cells[ty * W + tx] === WALL) cells[ty * W + tx] = FLOOR; };
+  const joins = new Map(); // room pair -> facing edges
+  for (const p of S.placed) for (const c of p.chunk.cells) for (const [dir, D] of Object.entries(DIRS)) {
+    if (!(c.portal & D.bit)) continue;
+    const x = p.ax + c.pos[0], y = p.ay + c.pos[1], n = cellAtGrid(x + D.d[0], y + D.d[1]);
+    if (!n || !(n.c.portal & DIRS[D.opp].bit)) continue;
+    if (!(isRoom(p) && isRoom(n.q))) { cut(x, y, dir); continue; }
+    if (p.idx > n.q.idx || !S.links.has(p.idx + '|' + n.q.idx)) continue;
+    const k = p.idx + '|' + n.q.idx; if (!joins.has(k)) joins.set(k, { a: p, b: n.q, edges: [] });
+    joins.get(k).edges.push([x, y, dir, x + D.d[0], y + D.d[1], D.opp]);
+  }
+  for (const { a, b, edges } of joins.values()) {
+    const open = gated(a) || gated(b) ? [edges[edges.length >> 1]] : edges;
+    for (const [x, y, dir, nx, ny, opp] of open) { cut(x, y, dir); cut(nx, ny, opp); }
+  }
+  // remove 1-tile wall slivers so walls read as solid masses
+  for (let pass = 0; pass < 2; pass++) for (let y = 3; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+    if (get(x, y) !== WALL) continue;
+    if ((get(x, y - 1) !== WALL && get(x, y + 1) !== WALL) || (get(x - 1, y) !== WALL && get(x + 1, y) !== WALL)) cells[y * W + x] = FLOOR;
+  }
+
+  // ---- rooms
+  const rooms = [];
+  const nearestFloor = (cx, cy) => { for (let r = 0; r < 8; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) if (get(cx + i, cy + j) === FLOOR) return [cx + i, cy + j]; return [cx, cy]; };
+  for (const p of S.placed) {
+    const ch = p.chunk;
+    if (!ROOM_ROLES.has(p.role) && ch.kind !== 'nook') continue;
+    const x = ox + p.ax * CS + 1, y = oy + p.ay * CS + 1, w = ch.cw * CS - 2, h = ch.ch * CS - 2;
+    const [cx, cy] = nearestFloor(x + (w >> 1), y + (h >> 1));
+    const role = ch.kind === 'nook' ? 'nook' : ch.kind;
+    rooms.push({ x, y, w, h, cx, cy, big: !!ch.big, cavern: !!ch.cavern, role, chunk: ch.name, theme: ch.theme, placed: p.idx, tx0: x - 1, ty0: y - 1,
+      setPieces: (ch.setPieces || []).map((q) => ({ prop: q.prop, x: (x - 1 + q.x) * 16, y: (y - 1 + q.y) * 16 })) });
+  }
+  rooms.sort((a, b) => (b.role === 'start') - (a.role === 'start'));
+  rooms.forEach((r, i) => { r.id = i; });
+  const start = rooms[0], exit = rooms.find((r) => r.role === 'exit');
+  if (!start || start.role !== 'start' || !exit) throw new GenFail('missing start or exit');
+
+  // ---- everything must be reachable from the start; sealed-off floor goes back to rock
+  const seen = new Uint8Array(W * H), q = [start.cy * W + start.cx]; seen[q[0]] = 1;
+  for (let h = 0; h < q.length; h++) { const c = q[h], x = c % W, y = (c / W) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = (y + dy) * W + x + dx; if (!seen[n] && get(x + dx, y + dy) === FLOOR) { seen[n] = 1; q.push(n); } } }
+  for (const r of rooms) if (!seen[r.cy * W + r.cx]) throw new GenFail('room ' + r.chunk + ' is cut off');
+  for (let i = 0; i < W * H; i++) if (cells[i] === FLOOR && !seen[i]) cells[i] = WALL;
+
+  // ---- doorways: floor cells just outside each room rectangle (where gates rise)
+  for (const r of rooms) {
+    r.doors = [];
+    for (let x = r.x; x < r.x + r.w; x++) { if (get(x, r.y - 1) === FLOOR) r.doors.push([x, r.y - 1]); if (get(x, r.y + r.h) === FLOOR) r.doors.push([x, r.y + r.h]); }
+    for (let y = r.y; y < r.y + r.h; y++) { if (get(r.x - 1, y) === FLOOR) r.doors.push([r.x - 1, y]); if (get(r.x + r.w, y) === FLOOR) r.doors.push([r.x + r.w, y]); }
+    r.depth = Math.hypot(r.cx - start.cx, r.cy - start.cy) / Math.hypot(W, H);
+    r.isExit = r === exit;
+    r.cleared = !(r.role === 'arena' || r.role === 'exit');
+  }
+
+  // ---- paved plazas (the Flagstone variation) and camps
+  const zones = [];
+  for (const p of S.placed) {
+    if (!p.chunk.paved) continue;
+    const x = ox + p.ax * CS, y = oy + p.ay * CS, room = p.role !== 'path';
+    zones.push(room ? { x: x + 3, y: y + 3, w: p.chunk.cw * CS - 6, h: p.chunk.ch * CS - 6, mat: 'flag' } : { x: x + 2, y: y + 2, w: 6, h: 6, mat: 'flag' });
+  }
+  // corridor cells, for set dressing: which cut, and which sides are closed (alcoves sit there)
+  const corridors = S.placed.filter((p) => p.role === 'path').map((p) => ({ x: ox + p.ax * CS, y: oy + p.ay * CS, cut: p.chunk.name.split('_')[0], mask: p.chunk.mask }));
+  const spawns = populate(S, seed, floor).map((c) => {
+    const p = S.placed[c.placed];
+    return { x: (ox + p.ax * CS + c.area.x) * 16, y: (oy + p.ay * CS + c.area.y) * 16, r: c.area.r * 16, type: c.type, group: c.group, enemies: c.enemies };
+  });
+  return { w: W, h: H, cells, seed, rooms, start, exit, zones, spawns, corridors, gen: 'chunks', attempts: S.attempts, chunks: S.placed.map((p) => ({ name: p.chunk.name, role: p.role, at: [p.ax, p.ay] })) };
+}
 
 export function generateFloor(seed = 1, opts = {}) {
+  if (opts.legacy) return generateFloorLegacy(seed, opts);
+  const floor = opts.floor || 1;
+  try { return generateChunks(seed, floorRecipe(floor), (S) => rasterise(S, seed, floor)); }
+  catch (e) { if (!(e instanceof GenFail)) throw e; console.warn(e.message + ' (seed ' + seed + '); using the room generator'); return generateFloorLegacy(seed, opts); }
+}
+
+// The earlier rooms-and-corridors generator. Kept as the fallback (and behind ?gen=rooms).
+export function generateFloorLegacy(seed = 1, opts = {}) {
   const R = mulberry32(seed);
   const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
   const W = opts.w || 140, H = opts.h || 104;

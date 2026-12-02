@@ -2,6 +2,8 @@
 // own sprite shatters into tumbling pixel chunks, with material-specific debris, dust and a punchy
 // hit-stop. Non-lethal hits make the prop wobble and flash.
 import { RGB } from '../art/palette.js';
+import { PROP_DROPPERS, rollDrops } from './drops.js';
+import { difficultyOf } from './spawns.js';
 
 // hp = hits to break; mat picks the debris look
 export const BRK = {
@@ -74,11 +76,10 @@ export function shatterProp(g, b, dirX, dirY) {
   P.flash(b.x, b.y - b.h * 0.4, big ? 7 : 5, 0.08, M.ramp);
   g.pulse(b.x, b.y - 8, big ? 120 : 80, b.mat === 'glass' ? [0.4, 1, 0.9] : [1, 0.7, 0.4], big ? 1.2 : 0.8, 8);
   g.stop(big ? 0.07 : 0.05); g.addTrauma(big ? 0.28 : 0.18);
-  // a little reward in the Spire: coins, sometimes a flask; chests spill properly
+  // a little reward in the Spire: every prop type is a dropper (drops.js); chests always pay out
   if (g.mode !== 'town') {
-    const coins = b.loot ? 6 + ((Math.random() * 6) | 0) : Math.random() < 0.35 ? 1 + ((Math.random() * 2) | 0) : 0;
-    for (let i = 0; i < coins; i++) g.dropLoot(b.x, b.y - 4, 'gold');
-    if (b.loot || Math.random() < 0.04) g.dropLoot(b.x, b.y - 4, 'orb');
+    const def = PROP_DROPPERS[b.name];
+    if (def) for (const d of rollDrops(def, { level: g.floor, loot: difficultyOf(g.settings).loot })) g.giveDrop(b.x, b.y - 4, d);
   }
 }
 

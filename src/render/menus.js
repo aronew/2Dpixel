@@ -2,6 +2,7 @@
 // Echo perk cards, town building panel and item tooltips.
 import { T, TW, PAL, plate, panel, button, divider, wrap, rect as R } from './ui.js';
 import { RARITY, SLOTS, itemLines, deriveStats } from '../game/loot.js';
+import { difficultyOf } from '../game/spawns.js';
 
 const dim = (ctx, W, H, a = 0.55) => { ctx.fillStyle = `rgba(6,3,9,${a})`; ctx.fillRect(0, 0, W, H); };
 const inside = (m, x, y, w, h) => m.x >= x && m.x < x + w && m.y >= y && m.y < y + h;
@@ -27,9 +28,17 @@ export function drawPause(ctx, W, H, g) {
         R(ctx, on ? '#bd8af0' : '#4e4c56', on ? bx + bw - 22 : bx + bw - 40, by + 6, 12, 6);
         T(ctx, on ? 'ON' : 'OFF', bx + bw - 52, by + 6, { a: 'r', c: on ? PAL.violet : PAL.dim, sh: false });
       });
-      P.rows = rows.length + 1;
-      const by = inn.iy + 28 + rows.length * 22 + 6, hov = inside(m, W / 2 - 60, by, 120, 18); if (hov) hover = rows.length;
-      button(ctx, W / 2 - 60, by, 120, 18, 'Back', { hover: hov || P.sel === rows.length });
+      { // difficulty: click to cycle Easy / Normal / Hard / Very Hard
+        const i = rows.length, by = inn.iy + 28 + i * 22, bx = x + 50, bw = pw - 100, D = difficultyOf(S);
+        const hov = inside(m, bx, by, bw, 18); if (hov) hover = i;
+        plate(ctx, bx, by, bw, 18, { hot: hov, fill: hov ? '#2c1d36' : undefined });
+        T(ctx, 'Difficulty', bx + 10, by + 6, { c: hov ? PAL.gold : PAL.text });
+        T(ctx, D.label, bx + bw - 10, by + 6, { a: 'r', c: D.life > 100 ? '#ec6a4c' : D.life < 100 ? '#7fe07f' : PAL.violet });
+        T(ctx, D.deathPenalty ? `Foes ${D.life}%/${D.damage}%  XP ${D.xp}%  Death -${D.deathPenalty}% gold` : `Foes ${D.life}% life, ${D.damage}% damage, XP ${D.xp}%`, W / 2, by + 24, { a: 'c', c: PAL.dim, sh: false });
+      }
+      P.rows = rows.length + 2;
+      const by = inn.iy + 28 + (rows.length + 1) * 22 + 18, hov = inside(m, W / 2 - 60, by, 120, 18); if (hov) hover = rows.length + 1;
+      button(ctx, W / 2 - 60, by, 120, 18, 'Back', { hover: hov || P.sel === rows.length + 1 });
     } else {
       const lines = [['WASD / Left stick', 'Move'], ['Mouse / Right stick', 'Aim'], ['LMB / RT', 'Fire Anima bolts'], ['Space / Shift / RB', 'Wing-dash'], ['Q  E  R', 'Ember Nova, Tide Lance, Prism Orb'], ['F', 'Healing draught'], ['I / Tab', 'Inventory'], ['E', 'Interact (town)'], ['Esc', 'Pause']];
       lines.forEach(([k, v], i) => { T(ctx, k, x + 40, inn.iy + 30 + i * 13, { c: PAL.gold }); T(ctx, v, x + pw - 40, inn.iy + 30 + i * 13, { a: 'r', c: PAL.text, sh: false }); });

@@ -109,6 +109,8 @@ log are in `docs/ROADMAP.md`.
 - `breakables.js`: the `BRK` table (hits and material per prop name), `makeBreakable`,
   `hitBreakables`, `shatterProp`, `updateBreakables`. Scenes register props; the Game hits them
   from melee, bolts, nova and lance.
+- `spawns.js`: Small/Medium/Big enemy groups (3/4/5 enemies) and the difficulty presets.
+- `drops.js`: drop pools per enemy and per breakable, loot tables, quality weight sets.
 - `boss.js`: the Alchemist. `loot.js`: items, affixes, rarities. `perks.js`: perk cards.
   `input.js`: keyboard, mouse and gamepad.
 
@@ -125,12 +127,23 @@ log are in `docs/ROADMAP.md`.
   main menu.
 
 **`src/world/`**
-- `dungeon.js`: the floor generator. 140×104 tiles, about 13 rooms joined by an MST plus loops,
-  chamfered corners, alcoves, cover stubs, one big cavern with plateaus and a river with a ford,
-  pools, doors.
-  - **Room roles:** `start`, `exit` (guardian arena, or the boss every 3rd floor), `arena` (1–2
-    big halls that lock their gates), `treasure` (2 small rooms with a chest), `quiet` (empty),
-    and `roam` (open, with dormant camps).
+- `dungeon.js`: `generateFloor(seed, {floor})`. Builds a floor with the chunk pipeline, then
+  rasterises the placed chunks into the tile map and the room list. `floorRecipe(floor)` is the
+  recipe. The older rooms-and-corridors generator is kept as `generateFloorLegacy` (automatic
+  fallback, or `?gen=rooms`).
+- `chunks.js`: the chunk library (all original layouts). A chunk covers one or more 10×10-tile
+  cells and has tile art plus nine sockets per cell, derived from the art. Roles: entrance, exit,
+  feature (counted), filler, path (15 open-edge masks × 4 cuts), border (rock, sump, nook).
+  Connection types: Cobble, Flagstone (variation), Bulwark, Brine.
+- `chunkgen.js`: the generator, ported from the `chunk-dungeon-kit` skill. Steps: `LinearRegion`
+  (entrance → rooms → exit, joined by A* corridors; `from: 'placed'` makes a side branch),
+  `ConnectChunks` (loops), `WFC` (border fill, lowest summed weight first). `populate` rolls spawn
+  areas into camps with its own RNG.
+  - **Room roles:** `start`, `exit` (guardian arena, or the boss every 3rd floor), `arena` (gated
+    ambush hall; 1 per floor, 2 from floor 3), `treasure`, `quiet`, `roam` (camps), `nook`
+    (storage closet hung off an unused doorway by the WFC).
+  - Doorways open only where both chunks offer an open edge; rooms that share a wall join only
+    if the generator linked them.
 - `town.js`: the `BUILDINGS` list.
 
 **`src/art/`**
@@ -155,6 +168,9 @@ log are in `docs/ROADMAP.md`.
 - `shot.mjs`: one screenshot. `burst.mjs`: timed screenshots.
 - `singlefile.mjs`: the artifact build.
 - `fetch_refs.mjs`: downloads the Emberville references.
+- `gen_check.mjs`: runs the floor generator over many seeds (failures, room and camp counts);
+  `--show <seed>` prints a floor. `sim_drops.mjs`: Monte-Carlo drop rates. Run both after
+  touching chunks, recipes or drop tables.
 
 ### Feature state
 - **Combat:**
@@ -270,6 +286,7 @@ node tools/shot.mjs "/?notitle&scene=dungeon&scale=3&seed=5" shots/x.png 2500
 | `in=tavern\|forge\|apothecary\|shrine` | start inside a building |
 | `at=x,y` | spawn at a tile position |
 | `seed=N` | dungeon seed |
+| `gen=rooms` | use the older room generator |
 | `scale=3` | force the upscale factor |
 | `town=tavern:1,forge:1` | set building levels |
 | `fresh` | ignore the save |

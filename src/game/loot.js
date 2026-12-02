@@ -58,9 +58,11 @@ export function rollRarity(bonus = 0) {
 }
 
 let uid = 1;
-export function rollItem(level = 1, minRarity = 0, bonus = 0) {
-  const base = BASES[Math.floor(Math.random() * BASES.length)];
-  const rarity = Math.max(minRarity, rollRarity(bonus));
+// opts.rarity fixes the rarity (the drop tables roll it themselves); opts.slots limits the item base
+export function rollItem(level = 1, minRarity = 0, bonus = 0, opts = {}) {
+  const bases = opts.slots ? BASES.filter((b) => opts.slots.includes(b.slot)) : BASES;
+  const base = bases[Math.floor(Math.random() * bases.length)];
+  const rarity = opts.rarity != null ? opts.rarity : Math.max(minRarity, rollRarity(bonus));
   const R = RARITY[rarity];
   const stats = {};
   const mult = 1 + (level - 1) * 0.15 + rarity * 0.1;

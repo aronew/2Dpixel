@@ -7,6 +7,7 @@ import { buildTownMap, BUILDINGS } from './world/town.js';
 import { setupTownScene, loadTownAssets } from './scenes/townScene.js';
 import { setupInteriorScene, loadFurniture, THEMES } from './scenes/interiorScene.js';
 import { BASES } from './game/loot.js';
+import { difficultyOf } from './game/spawns.js';
 import { loadUI } from './render/ui.js';
 import { drawTitle, titleItems } from './render/title.js';
 import { loadCharacter } from './art/sheets.js';
@@ -93,7 +94,7 @@ async function start() {
     if (mode === 'arena') { S = setupTestScene(R, { dynamic: true }); }
     else if (mode === 'town' && interiorId) { S = setupInteriorScene(R, interiorId, FURN, profile); }
     else if (mode === 'town') { S = setupTownScene(R, buildTownMap(), townA, profile); }
-    else { const map = generateFloor(seed0 + profile.runs * 7919 + floorN * 977); S = setupDungeonScene(R, map, PR); }
+    else { const map = generateFloor(seed0 + profile.runs * 7919 + floorN * 977, { floor: floorN, legacy: params.get('gen') === 'rooms' }); S = setupDungeonScene(R, map, PR); }
     R.lights = S.lights; atmosphere();
     game = new Game(R, S, chars, input, NW, NH, { mode, floor: floorN, onExit: nextFloor, onDeath, onDescend, onSave: save, profile, icons, iconCanvases, spawn, forceBoss: params.has('boss'), settings });
     game.onSettings = saveSettings; game.chars = chars; game.onEnter = enterBuilding; game.onLeaveInterior = leaveBuilding;
@@ -116,7 +117,11 @@ async function start() {
     if (game.floor % 3 === 0 || game.forceBoss) { profile.rescued++; profile.runs++; toTown({ text: 'Home to Vaelora', sub: 'A Rootling, freed from the vats, follows you home', t: 0, col: '#e0b56c' }); return; }
     teardown(); floorN++; save(); build();
   }
-  function onDeath(retreat) { profile.runs++; toTown(retreat ? { text: 'Home to Vaelora', sub: 'You slip out of the Spire with your spoils', t: 0, col: '#e0b56c' } : { text: 'The Spire Releases You', sub: 'You wake by the well. Vaelora remembers.', t: 0, col: '#c2664a' }); }
+  function onDeath(retreat) {
+    // harder difficulties take a cut of the gold you were carrying when you fall
+    const cut = retreat ? 0 : Math.floor(profile.gold * difficultyOf(settings).deathPenalty / 100); profile.gold -= cut;
+    profile.runs++; toTown(retreat ? { text: 'Home to Vaelora', sub: 'You slip out of the Spire with your spoils', t: 0, col: '#e0b56c' } : { text: 'The Spire Releases You', sub: cut ? `You wake by the well, ${cut} gold lighter.` : 'You wake by the well. Vaelora remembers.', t: 0, col: '#c2664a' });
+  }
   function onDescend() { teardown(); mode = 'dungeon'; floorN = 1; profile.potions = Math.max(profile.potions, game.stats.potionCap || 3); save(); build(); game.banner = { text: 'The Vat Depths', sub: 'Spire Floor 1', t: 0, col: '#3fe0c8' }; }
   function enterBuilding(id) { teardown(); interiorId = id; save(); build(); game.player.face = -Math.PI / 2; }
   function leaveBuilding() { const b = BUILDINGS.find((q) => q.id === interiorId); interiorId = null; teardown(); build([b.cx * 16, (b.by + 2) * 16]); }

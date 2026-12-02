@@ -8,6 +8,8 @@ import { framesFor } from '../art/sheets.js';
 import { Particles } from '../render/particles.js';
 import { text, textOutlined, drawStinger } from '../render/hud.js';
 import { rollItem, deriveStats, itemScore, RARITY } from './loot.js';
+import { DROPPERS, rollDrops } from './drops.js';
+import { pickGroup, difficultyOf, DIFFICULTY_ORDER } from './spawns.js';
 import { drawInventory, drawPause, drawPerks as drawPerkCards, drawBuildingPanel, prompt as drawPrompt, PAUSE_ITEMS } from '../render/menus.js';
 import { T as UT, PAL } from '../render/ui.js';
 import { rollPerks, applyPerks, xpForLevel, PERKS } from './perks.js';
@@ -47,6 +49,7 @@ export class Game {
     this.kills = 0; this.wave = 0;
     if (this.mode === 'arena') for (const [ex, ey, k] of [[24.5, 15.2, 'acolyte'], [27, 12.5, 'penitent'], [22, 19.5, 'imp'], [10, 9.5, 'acolyte'], [32, 13, 'imp'], [29, 20, 'imp'], [14, 18, 'penitent']]) this.spawnEnemy(ex * T, ey * T, k, true);
     this.floor = opts.floor || 1; this.onExit = opts.onExit; this.onDeath = opts.onDeath; this.onDescend = opts.onDescend; this.onSave = opts.onSave; this.forceBoss = opts.forceBoss; this.portal = null;
+    this.settings = opts.settings || {};
     if (this.mode === 'dungeon') this.populateFloor();
     // persistent run profile (survives floor changes)
     this.profile = opts.profile || { gold: 0, shards: 0, inv: [], equip: {}, potions: 3, hp: null };
@@ -87,7 +90,7 @@ export class Game {
   }
   hurtPlayerDot(dmg) {
     const p = this.player; if (p.dead || p.dashT > 0) return;
-    dmg = Math.round(dmg * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; this.flashRed = Math.max(this.flashRed, 0.15);
+    dmg = Math.round(dmg * difficultyOf(this.settings).damage / 100 * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; this.flashRed = Math.max(this.flashRed, 0.15);
     this.num(p.x, p.y - 30, dmg, false, '#9fe07f');
     if (p.hp <= 0) { p.hp = 0; p.dead = 2.2; this.P.ring(p.x, p.y, 3, 40, 0.6, RGB.violet); this.addTrauma(0.8); }
   }
@@ -209,20 +212,25 @@ export class Game {
       this.P.ring(l.x, l.y, 2, 14, 0.3, RGB.violet, 0);
     }
   }
+  // Every kill pays out coins; the rest comes from the enemy's drop pools (drops.js).
   dropsFor(e) {
     const D = e.D, n = Math.round(D.xp * 0.5 + Math.random() * D.xp * 0.4);
     for (let i = 0; i < Math.min(8, Math.ceil(n / 3)); i++) { this.dropLoot(e.x, e.y, 'gold'); this.loot[this.loot.length - 1].amount = 3; }
-    if (Math.random() < 0.12) this.dropLoot(e.x, e.y, 'orb');
-    if (Math.random() < 0.18) this.dropLoot(e.x, e.y, 'shard');
-    const gearChance = { imp: 0.04, acolyte: 0.08, penitent: 0.14, carapax: 1 }[e.kind] || 0.05;
-    if (Math.random() < gearChance) this.dropLoot(e.x, e.y, 'item', rollItem(this.floor, e.kind === 'carapax' ? 2 : 0, this.floor * 0.1));
-    if (Math.random() < 0.05) { this.profile.potions = Math.min(this.stats.potionCap || 3, this.profile.potions + 1); this.toast('+ Healing Draught', '#c2664a'); }
+    const def = DROPPERS[e.kind];
+    if (def) for (const d of rollDrops(def, { level: this.floor, loot: difficultyOf(this.settings).loot })) this.giveDrop(e.x, e.y, d);
+  }
+  giveDrop(x, y, d) {
+    if (d.kind === 'item') this.dropLoot(x, y, 'item', d.item);
+    else if (d.kind === 'potion') { this.profile.potions = Math.min(this.stats.potionCap || 3, this.profile.potions + 1); this.toast('+ Healing Draught', '#c2664a'); }
+    else if (d.kind === 'gold') { const coins = Math.min(10, Math.ceil(d.amount / 3)); for (let i = 0; i < coins; i++) { this.dropLoot(x, y, 'gold'); this.loot[this.loot.length - 1].amount = Math.max(1, Math.round(d.amount / coins)); } }
+    else for (let i = 0; i < d.amount; i++) this.dropLoot(x, y, d.kind);
   }
 
   // ------------------------------------------------------------------ helpers
   spawnEnemy(x, y, kind = 'acolyte', quiet = false) {
     const D = ENEMIES[kind]; const ch = this.chars[kind];
-    const e = { kind, D, ch, x, y, hp: D.hp, maxHp: D.hp, r: D.r, flash: 0, animT: Math.random() * 3, face: Math.PI / 2, vx: 0, vy: 0, think: Math.random(), strafe: 0, state: 'move', st: 0, cd: rnd(1, 2.5), spawnT: quiet ? 0 : 0.45 };
+    const hp = Math.max(1, Math.round(D.hp * difficultyOf(this.settings).life / 100));
+    const e = { kind, D, ch, x, y, hp, maxHp: hp, r: D.r, flash: 0, animT: Math.random() * 3, face: Math.PI / 2, vx: 0, vy: 0, think: Math.random(), strafe: 0, state: 'move', st: 0, cd: rnd(1, 2.5), spawnT: quiet ? 0 : 0.45 };
     const shImg = kind === 'alchemist' ? (this.shadowB || (this.shadowB = SP.shadowBlob(38, 11))) : kind === 'carapax' ? (this.shadowXL || (this.shadowXL = SP.shadowBlob(30, 9))) : kind === 'penitent' ? this.shadowL : this.shadow;
     e.shadow = this.R.sprite(shImg, { kind: 2, x, y, ax: shImg.w >> 1, ay: Math.round(shImg.h * 0.6) });
     const f = ch.rot.south;
@@ -316,7 +324,7 @@ export class Game {
     if (e.hp <= 0) this.killEnemy(e, dirX, dirY);
   }
   killEnemy(e, dx, dy) {
-    e.dead = true; this.kills++; this.dropsFor(e); this.gainXp(e.D.xp);
+    e.dead = true; this.kills++; this.dropsFor(e); this.gainXp(e.D.xp * difficultyOf(this.settings).xp / 100);
     if (this.stats.lifeOnKill) { const p = this.player; p.hp = Math.min(p.maxHp, p.hp + this.stats.lifeOnKill); }
     const big = e.kind === 'penitent' || e.kind === 'carapax' || e.kind === 'alchemist';
     if (e.kind === 'alchemist') {
@@ -360,7 +368,7 @@ export class Game {
   }
   hurtPlayer(dmg, dx, dy) {
     const p = this.player; if (p.iframes > 0 || p.dashT > 0 || p.dead) return;
-    dmg = Math.round(dmg * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; p.iframes = 0.7; this.flashRed = this.settings.flash === false ? 0 : 0.35; this.stop(0.06); this.addTrauma(0.5);
+    dmg = Math.round(dmg * difficultyOf(this.settings).damage / 100 * (1 - Math.min(0.6, this.stats.armor))); p.hp -= dmg; p.iframes = 0.7; this.flashRed = this.settings.flash === false ? 0 : 0.35; this.stop(0.06); this.addTrauma(0.5);
     p.vx += dx * 160; p.vy += dy * 160;
     this.num(p.x, p.y - 30, dmg, false, '#ff5a4a');
     this.P.sparks(p.x, p.y, Math.atan2(dy, dx), 10, RGB.rust, 120, 1.2);
@@ -630,7 +638,31 @@ export class Game {
   }
   // roaming packs placed through the open rooms at load; they idle around their camp until the hero
   // comes close (or hits one), then the whole pack wakes with a "!" and gives chase
+  // Camps come from the floor's spawn areas (rolled by the generator, see world/chunkgen.js): each
+  // camp is one enemy group scattered inside its area. Floors from the older room generator have
+  // no spawn areas and fall back to per-room packs.
   populateFloor() {
+    const camps = this.map.spawns;
+    if (!camps) return this.populateRooms();
+    let pack = 0;
+    for (const c of camps) {
+      if (Math.hypot(c.x - this.player.x, c.y - this.player.y) < 190) continue;
+      pack++;
+      for (const kind of c.enemies) {
+        if (!this.chars[kind]) continue;
+        let ex = 0, ey = 0, ok = false;
+        for (let k = 0; k < 20 && !ok; k++) { // 20 tries for a free point inside the area
+          const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * c.r;
+          ex = c.x + Math.cos(a) * rr; ey = c.y + Math.sin(a) * rr * 0.7;
+          ok = !this.solidAt(ex, ey) && !this.solidAt(ex + 6, ey) && !this.solidAt(ex - 6, ey) && !this.solidAt(ex, ey - 6);
+        }
+        if (!ok) continue;
+        this.spawnEnemy(ex, ey, kind, true);
+        const e = this.enemies[this.enemies.length - 1]; e.dormant = true; e.home = [ex, ey]; e.pack = pack; e.room = null; e.spawnT = 0; e.wt = Math.random() * 3;
+      }
+    }
+  }
+  populateRooms() {
     if (!this.map.rooms) return;
     let pack = 0;
     for (const r of this.map.rooms) {
@@ -661,24 +693,26 @@ export class Game {
     // engage when the player is well inside an uncleared room
     if (room && !room.cleared && !room.active && p.x / T > room.x + 1 && p.x / T < room.x + room.w - 1 && p.y / T > room.y + 1 && p.y / T < room.y + room.h - 1) {
       room.active = true; this.activeRoom = room; this.raiseGates(room); this.banner = room.isExit ? { text: 'Guardians of the Stair', sub: 'The way down is sealed', t: 0, col: '#c2664a' } : { text: 'Ambush', sub: 'The gates slam shut', t: 0, col: '#c2664a' };
+      // the ambush is built from the same spawn groups as the camps, dropped in around the hero
       const n = Math.round((room.big ? 7 : 4) + room.depth * 10 + (this.floor - 1) * 2);
-      for (let i = 0; i < n; i++) {
+      for (let made = 0, wave = 0; made < n; wave++) {
+        const g = pickGroup(n - made >= 5 ? 'Big' : n - made >= 4 ? 'Medium' : 'Small', this.floor);
         let x, y, k = 0;
-        do { x = (room.x + 1 + Math.random() * (room.w - 2)) * T; y = (room.y + 1.5 + Math.random() * (room.h - 2.5)) * T; k++; }
+        do { x = (room.x + 2 + Math.random() * (room.w - 4)) * T; y = (room.y + 2.5 + Math.random() * (room.h - 4.5)) * T; k++; }
         while (k < 40 && (this.solidAt(x, y) || Math.hypot(x - p.x, y - p.y) < 70));
-        const r = Math.random();
-        if (r < 0.22) { // biter pack
-          for (let q = 0; q < 3; q++) { const qx = x + rnd(-14, 14), qy = y + rnd(-10, 10); if (!this.solidAt(qx, qy)) { this.spawnEnemy(qx, qy, 'biter'); const bq = this.enemies[this.enemies.length - 1]; bq.room = room; bq.spawnT = 0.45 + i * 0.06; } }
-          continue;
-        }
-        this.spawnEnemy(x, y, r < 0.36 ? 'spitter' : r < 0.55 ? 'imp' : r < 0.8 ? 'acolyte' : 'penitent');
-        this.enemies[this.enemies.length - 1].room = room;
-        this.enemies[this.enemies.length - 1].spawnT = 0.45 + i * 0.06;
+        g.enemies.forEach((kind, i) => {
+          made++;
+          if (kind === 'carapax' || !this.chars[kind]) return; // the hall's elite is placed below
+          const qx = x + rnd(-18, 18), qy = y + rnd(-12, 12);
+          if (this.solidAt(qx, qy)) return;
+          this.spawnEnemy(qx, qy, kind);
+          const q = this.enemies[this.enemies.length - 1]; q.room = room; q.spawnT = 0.45 + wave * 0.14 + i * 0.05;
+        });
       }
       if (room.isExit && this.chars.alchemist && (this.forceBoss || this.floor % 3 === 0)) {
         const bx = (room.cx + 0.5) * T, by = (room.y + 3.5) * T;
         this.spawnEnemy(bx, by, 'alchemist', true); const b = this.enemies[this.enemies.length - 1];
-        b.room = room; b.spawnT = 2.2; b.maxHp = b.hp = Math.round(ALCHEMIST.hp * (1 + (this.floor - 1) * 0.35)); this.boss = b;
+        b.room = room; b.spawnT = 2.2; b.maxHp = b.hp = Math.round(ALCHEMIST.hp * (1 + (this.floor - 1) * 0.35) * difficultyOf(this.settings).life / 100); this.boss = b;
         this.camFocus = { x: bx, y: by - 30, t: 2.0 };
         this.banner = { text: 'The Alchemist', sub: 'Vexari Shepherd of the Vats', t: -0.4, col: '#3fe0c8' };
         this.P.ring(bx, by, 4, 60, 0.8, RGB.teal, 0); this.pulse(bx, by - 30, 300, [0.3, 1, 0.85], 2.5, 1.2);
@@ -913,6 +947,10 @@ R2('#0b080d', X - 1, Y - 1, 3, 6); R2('#0b080d', X - 1, Y + 5, 3, 3);
     if (P.sub === 'settings') {
       const keys = ['shake', 'numbers', 'hitstop', 'flash'];
       if (i < keys.length) { this.settings[keys[i]] = this.settings[keys[i]] === false; this.onSettings && this.onSettings(this.settings); }
+      else if (i === keys.length) { // difficulty cycles; it applies to enemies spawned from now on
+        this.settings.difficulty = DIFFICULTY_ORDER[(DIFFICULTY_ORDER.indexOf(this.settings.difficulty || 'normal') + 1) % DIFFICULTY_ORDER.length];
+        this.onSettings && this.onSettings(this.settings);
+      }
       else { P.sub = null; P.sel = 2; }
       return;
     }

@@ -63,6 +63,14 @@ export function setupDungeonScene(R, map, PR = null) {
       if (PR.candles) for (const [ox, oy] of [[-22, -6], [22, -6], [-14, 12], [14, 12]]) prop(PR.candles, x + ox, y + oy, { noShadow: true });
       light(x, y - 14, 150, [1.0, 0.72, 0.35], 1.3, 0.06);
     }
+    // set pieces authored on the room's chunk (the vat the hero climbs out of, a shrine's statue...)
+    const setAt = [];
+    if (PR) for (const q of r.setPieces || []) {
+      const d = PR[q.prop]; if (!d) continue;
+      setAt.push([q.x, q.y]);
+      const pb = prop(d, q.x, q.y, { big: d.r > 9, collide: d.r || 0, noShadow: d.name === 'candles' });
+      if (d.light) pb.L = light(q.x, q.y - 12, d.light[3], d.light.slice(0, 3), d.light[4], d.flicker || 0.02);
+    }
     const corners = [[r.x + 2, r.y + 2], [r.x + r.w - 3, r.y + 2], [r.x + 2, r.y + r.h - 2], [r.x + r.w - 3, r.y + r.h - 2]];
     // braziers flanking the room centre in bigger rooms
     if (r.big || rand() < 0.4) for (const dx of [-3, 3]) {
@@ -75,11 +83,11 @@ export function setupDungeonScene(R, map, PR = null) {
     }
     // themed clutter from the PixelLab prop pack: clusters hugging the north wall and corners
     if (PR) {
-      const theme = r.isExit ? 'crypt' : ['lab', 'lab', 'crypt', 'store'][Math.floor(rand() * 4)];
+      const theme = r.theme || (r.isExit ? 'crypt' : r.role === 'nook' ? 'store' : ['lab', 'lab', 'crypt', 'store'][Math.floor(rand() * 4)]);
       const pool = Object.values(PR).filter((d) => d.themes.includes(theme)).sort(() => rand() - 0.5);
       const used = new Set();
       const wallPool = pool.filter((d) => d.wall), freePool = pool.filter((d) => !d.wall);
-      const placed = [];
+      const placed = setAt.slice();
       const tryPlace = (d, x, y) => {
         const tx = Math.floor(x / T), ty = Math.floor((y - 4) / T);
         if ((r.doors || []).some(([dx, dy]) => Math.abs(dx - tx) <= 2 && Math.abs(dy - ty) <= 2)) return false;
@@ -147,6 +155,21 @@ export function setupDungeonScene(R, map, PR = null) {
     }
     // scattered bones
     if (rand() < 0.6) { const tx = r.x + 2 + Math.floor(rand() * (r.w - 4)), ty = r.y + 2 + Math.floor(rand() * (r.h - 4)); if (isFloor(tx, ty)) prop(SP.bones((rand() * 99) | 0), tx * T, ty * T, { noShadow: true, flip: rand() < 0.5 }); }
+  }
+
+  // ---- corridors: alcoves hold candles and stores, plazas a violet brazier, so the way between
+  // rooms is never a dark, empty walk
+  if (PR) for (const c of map.corridors || []) {
+    const put = (name, tx, ty, o = {}) => {
+      const d = PR[name]; if (!d || !clearAround(Math.floor(tx), Math.floor(ty), 0)) return;
+      const x = tx * T, y = ty * T + 6, pb = prop(d, x, y, { big: d.r > 9, collide: o.solid === false ? 0 : d.r || 0, noShadow: name === 'candles' });
+      if (d.light) pb.L = light(x, y - 12, d.light[3], d.light.slice(0, 3), d.light[4], d.flicker || 0.02);
+    };
+    if (c.cut === 'Crossing') put('violetBrazier', c.x + 2.5, c.y + 2.6);
+    else if (c.cut === 'Niche') {
+      const pockets = [[1, 5, 1.8], [2, 8.2, 5], [4, 5, 8.2], [8, 1.8, 5]].filter(([bit]) => !(c.mask & bit));
+      pockets.forEach(([, ox, oy], i) => put(i === 0 ? 'candles' : ['barrels', 'crateStack', 'crystals'][Math.floor(rand() * 3)], c.x + ox, c.y + oy));
+    } else if (c.cut === 'Gallery' && rand() < 0.6) put('candles', c.x + 2.6, c.y + 2.6);
   }
 
   const water = []; for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) if (map.cells[y * map.w + x] === 2) water.push([x, y]);
