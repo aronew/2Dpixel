@@ -68,7 +68,8 @@ async function start() {
   await loadUI(); await loadTitleArt();
   const input = new Input(hudc, (cx, cy) => { const r = hudc.getBoundingClientRect(); return { x: (cx - r.left) / r.width * NW, y: (cy - r.top) / r.height * NH }; });
   const warden = await loadCharacter({ name: 'warden', anims: { walk: { folder: 'walk', n: 8 }, slash: { folder: 'slash', n: 8 } }, emissive: ([r, g, b]) => g > 170 && b > 150 && r < 150 }).catch(() => null);
-  const chars = { hero, acolyte, cantor: acolyte, penitent, imp, carapax, alchemist, biter, spitter, warden, rootling };
+  const brood = await loadCharacter({ name: 'brood', anims: { walk: { folder: 'walk', n: 9 } }, emissive: ([r, g, b]) => r > 225 && g > 215 && b > 170 }).catch(() => null);
+  const chars = { hero, acolyte, cantor: acolyte, penitent, imp, carapax, alchemist, biter, spitter, warden, rootling, brood };
   const PR = await loadProps();
   // item icons (PixelLab pack) as Img for world drops and canvases for the HUD
   const { loadImg } = await import('./art/sheets.js');
@@ -317,7 +318,7 @@ async function start() {
     audio.listen(game.cam.x + NW / 2, game.cam.y + NH / 2 + 12); audio.muffle(!!(game.pause || game.paused || game.perkChoice || game.reading));
     audio.music(title ? 'title' : interiorId ? 'interior' : game.mode === 'town' ? 'town' : game.boss ? 'boss' : game.enemies.some((e) => !e.dead && !e.dormant && !(e.spawnT > 0) && Math.hypot(e.x - game.player.x, e.y - game.player.y) < 300) ? 'combat' : 'dungeon');
     HUD_STATE.hp = game.player.hp / game.player.maxHp; glc.style.filter = (game.pause || game.paused || game.perkChoice) ? 'blur(2px) brightness(0.7) saturate(0.8)' : ''; HUD_STATE.ghost = Math.max(HUD_STATE.hp, (HUD_STATE.ghost ?? 1) - dt * 0.4); HUD_STATE.hpText = `${Math.ceil(game.player.hp)}/${game.player.maxHp}`;
-    HUD_STATE.portrait = chars.hero.rot.south.img; HUD_STATE.map = game.map.rooms ? game.map : null; HUD_STATE.px = game.player.x; HUD_STATE.py = game.player.y; HUD_STATE.enemies = game.enemies; HUD_STATE.boss = game.boss && game.boss.spawnT <= 0 ? { name: 'The Alchemist', hp: Math.max(0, game.boss.hp / game.boss.maxHp), ghost: (HUD_STATE.bossGhost = Math.max(game.boss.hp / game.boss.maxHp, (HUD_STATE.bossGhost ?? 1) - dt * 0.25)) } : null; HUD_STATE.potions = profile.potions; HUD_STATE.gold = profile.gold; HUD_STATE.shards = profile.shards; HUD_STATE.iconCanvases = iconCanvases;
+    HUD_STATE.portrait = chars.hero.rot.south.img; HUD_STATE.map = game.map.rooms ? game.map : null; HUD_STATE.px = game.player.x; HUD_STATE.py = game.player.y; HUD_STATE.enemies = game.enemies; HUD_STATE.boss = game.boss && game.boss.spawnT <= 0 ? { name: game.boss.kind === 'brood' ? 'The Brood-Mother' : 'The Alchemist', hp: Math.max(0, game.boss.hp / game.boss.maxHp), ghost: (HUD_STATE.bossGhost = Math.max(game.boss.hp / game.boss.maxHp, (HUD_STATE.bossGhost ?? 1) - dt * 0.25)) } : null; HUD_STATE.potions = profile.potions; HUD_STATE.gold = profile.gold; HUD_STATE.shards = profile.shards; HUD_STATE.iconCanvases = iconCanvases;
     HUD_STATE.en = game.anima / game.maxAnima; HUD_STATE.enText = `${Math.floor(game.anima)} / ${game.maxAnima}`; HUD_STATE.cds = [Math.max(0, game.player.dashCd) / 0.6, game.cds.nova / 6, game.cds.lance / 5, game.cds.orb / 8]; HUD_STATE.level = profile.level; HUD_STATE.xp = profile.xp / (40 * Math.pow(1.35, profile.level - 1));
     HUD_STATE.objective = game.objectiveHud ? game.objectiveHud() : null;
     HUD_STATE.sub = game.mode === 'town' ? `Rootlings saved ${profile.rescued}` : game.mode === 'arena' ? `Wave ${game.wave + 1}  Kills ${game.kills}` : `Spire Floor ${game.floor}  Kills ${game.kills}`;

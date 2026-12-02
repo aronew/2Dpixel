@@ -44,6 +44,11 @@ The sections below predate this and are partly stale. Current state of the dunge
   wall (`doorSprite` in `dungeonScene.js`, `map.exitDoor`); it is sealed until the keeper dies, then
   you walk through it. Below floor 1 the hero arrives through a door too (`map.entryDoor`). The user
   called the old stair "tiny" and "terrible".
+- **The Brood-Mother keeps the door (user, 2 Dec):** a giant skull-backed spider drawn with PixelLab
+  from the user's own reference image (`public/sprites/brood/`, PixelLab character
+  `c945548b-48d5-4af5-8cb5-5775bf05e4be`; concept steps in `art/concepts/`). Enemy kind `brood` in
+  `game.js`: bite, a web volley that roots, a pounce that throws the hero and shakes biters loose.
+  Her room is held by vermin. If the sprite is missing, a Choirmaster keeps the door instead.
 - **No Carapax and no Warden (user, 2 Dec):** the user disliked both. The exit's keeper is a
   Choirmaster: an elite Acolyte (`makeElite`: 4.9× life, five-orb volley, violet cast, elite drops),
   the kit's "elite version of an ordinary enemy". Elite groups use it too. Don't bring either back.

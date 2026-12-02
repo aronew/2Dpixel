@@ -88,6 +88,9 @@ export const ENEMIES = {
   penitent: { hp: 76, r: 7, speed: 48, range: 14, fps: 6, glow: [0.5, 1.0, 0.3], rim: [1.0, 0.6, 0.45], gib: [RGB.rust[2], RGB.rust[3], RGB.metal[3], RGB.skin[2]], splat: [[60, 16, 22], [96, 28, 30]], xp: 7 },
   carapax: { hp: 270, r: 11, speed: 24, range: 18, fps: 5, glow: [1.0, 0.5, 0.15], rim: [1.0, 0.7, 0.4], gib: [RGB.metal[2], RGB.metal[3], RGB.rust[3], RGB.ember[3]], splat: [[34, 26, 24], [70, 44, 30]], xp: 45, big: true },
   warden: { hp: 240, r: 9, speed: 50, range: 20, fps: 9, glow: [0.3, 1.0, 0.85], rim: [0.6, 1.0, 0.9], gib: [RGB.bone[4], RGB.bone[3], RGB.teal[2], RGB.metal[2], RGB.cloth[1]], splat: [[20, 54, 50], [36, 110, 96]], xp: 45, big: true },
+  // The Brood-Mother keeps the door on. A giant spider with a skull-marked abdomen: no machine, and the
+  // vermin are her brood. Life is in the reference's boss tier (about as much as an elite).
+  brood: { hp: 300, r: 14, speed: 66, range: 26, fps: 8, glow: [1.0, 0.55, 0.2], rim: [1.0, 0.75, 0.5], gib: [RGB.violet[1], RGB.violet[2], RGB.rust[3], RGB.bone[4]], splat: [[44, 20, 60], [90, 50, 110]], xp: 45, big: true },
   alchemist: ALCHEMIST,
   biter: { hp: 14, r: 4, speed: 58, range: 8, fps: 10, glow: [1.0, 0.75, 0.3], rim: [1.0, 0.8, 0.6], gib: [RGB.rust[3], RGB.rust[4], RGB.bone[4], RGB.violet[2]], splat: [[60, 20, 40], [110, 40, 50]], xp: 5, hop: 1 },
   spitter: { hp: 36, r: 5, speed: 40, range: 120, fps: 8, glow: [0.5, 1.0, 0.3], rim: [0.8, 1.0, 0.6], gib: [RGB.moss[4], RGB.moss[5], RGB.violet[2], [160, 255, 90]], splat: [[40, 80, 30], [90, 170, 50]], xp: 6, hop: 1 },
@@ -371,7 +374,7 @@ export class Game {
   dropsFor(e) {
     const D = e.D, n = Math.round(D.xp * 0.5 + Math.random() * D.xp * 0.4);
     for (let i = 0; i < Math.min(8, Math.ceil(n / 3)); i++) { this.dropLoot(e.x, e.y, 'gold'); this.loot[this.loot.length - 1].amount = 3; }
-    const def = e.elite ? DROPPERS.elite : DROPPERS[e.kind];
+    const def = e.elite || e.kind === 'brood' ? DROPPERS.elite : DROPPERS[e.kind];
     if (def) for (const d of rollDrops(def, { level: this.floor, loot: difficultyOf(this.settings).loot, needy: this.profile.potions < (this.stats.potionCap || 3) || this.player.hp < this.player.maxHp })) this.giveDrop(e.x, e.y, d);
   }
   giveDrop(x, y, d) {
@@ -532,7 +535,7 @@ export class Game {
     if (e.hp <= 0) this.killEnemy(e, dirX, dirY);
   }
   killEnemy(e, dx, dy) {
-    e.dead = true; this.kills++; this.dropsFor(e); this.gainXp((e.elite ? 45 : e.D.xp) * difficultyOf(this.settings).xp / 100);
+    e.dead = true; this.kills++; if (this.boss === e && e.kind !== 'alchemist') this.boss = null; this.dropsFor(e); this.gainXp((e.elite ? 45 : e.D.xp) * difficultyOf(this.settings).xp / 100);
     if (this.stats.animaKill) this.anima = Math.min(this.maxAnima, this.anima + this.stats.animaKill);
     if (this.stats.burnSpread && e.burn > 0) for (const o of this.enemies) if (!o.dead && o !== e && Math.hypot(o.x - e.x, o.y - e.y) < 60) o.burn = 3;
     if (this.stats.lifeOnKill) { const p = this.player; p.hp = Math.min(p.maxHp, p.hp + this.stats.lifeOnKill); }
@@ -743,7 +746,7 @@ export class Game {
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
       if (Math.random() < dt * 20) P.add({ t: 'spark', x: s.x, y: s.y + 12, z: 12, vx: rnd(-10, 10), vy: rnd(-10, 10), vz: 0, life: 0.25, ramp: s.L.c[1] > 0.8 ? RGB.teal : RGB.ember, drag: 2 });
       if (this.wallAt(s.x, s.y + 12)) { s.life = 0; P.flash(s.x, s.y + 12, 3, 0.08, RGB.ember, 12); P.sparks(s.x, s.y + 12, 0, 5, RGB.ember, 70, 3); }
-      if (!p.dead && Math.hypot(s.x - p.x, (s.y + 12) - (p.y - 2)) < 6) { s.life = 0; this.hurtPlayer(s.dmg, s.vx / 120, s.vy / 120, 'veryLow'); P.flash(s.x, s.y + 12, 4, 0.1, RGB.ember, 12); }
+      if (!p.dead && Math.hypot(s.x - p.x, (s.y + 12) - (p.y - 2)) < 6) { s.life = 0; this.hurtPlayer(s.dmg, s.vx / 120, s.vy / 120, 'veryLow', s.fx || null); P.flash(s.x, s.y + 12, 4, 0.1, RGB.ember, 12); }
       s.L.x = s.x; s.L.y = s.y; this.R.place(s.m, s.x, s.y, s.y + 12);
     }
     for (const s of this.eshots) if (s.life <= 0) { this.remove(s.m); if (!s.L.skip) this.dropLight(s.L); }
@@ -911,10 +914,11 @@ export class Game {
       }
       // a guarded room holds two groups, three if it is big, all of one faction. The way on is kept by a
       // Choirmaster and its choir: no machines, nothing that does not belong to the Choir.
-      const side = r.isExit ? 'choir' : Math.random() < 0.5 ? 'choir' : 'vermin';
+      const brood = r.isExit && !!this.chars.brood;   // the Brood-Mother and her vermin hold the door; without her sprite, a Choirmaster does
+      const side = brood ? 'vermin' : r.isExit ? 'choir' : Math.random() < 0.5 ? 'choir' : 'vermin';
       const sizes = r.isExit ? ['Big', 'Medium'] : r.big ? ['Big', 'Medium', 'Small'] : ['Medium', 'Small'];
       sizes.forEach((size) => { const g = pickGroup(size, this.floor, Math.random, side), at = spot(4); if (g && at) scatter(g.enemies.filter((k) => k !== 'elite'), at[0], at[1], 28, r, tag); });
-      if (r.isExit) { const at = stand((r.cx + 0.5) * T, (r.y + 4) * T) ? [(r.cx + 0.5) * T, (r.y + 4) * T] : spot(); if (at) { const e = post('acolyte', at[0], at[1], r, tag); e.guard = true; this.makeElite(e); } }
+      if (r.isExit) { const at = stand((r.cx + 0.5) * T, (r.y + 4) * T) ? [(r.cx + 0.5) * T, (r.y + 4) * T] : spot(); if (at) { const e = post(brood ? 'brood' : 'acolyte', at[0], at[1], r, tag); e.guard = true; if (brood) r.keeper = e; else this.makeElite(e); } }
     }
   }
   populateRooms() {
@@ -1001,8 +1005,9 @@ export class Game {
       if (!guards.length) { room.cleared = true; if (room.isExit) this.tryOpenStair(true); }
       else {
         room.active = true; this.activeRoom = room; this.raiseGates(room); room.guards0 = guards.length; room.reinforced = !!room.boss;
-        this.banner = room.isExit ? { text: this.map.gen === 'chunks' ? 'The Choirmaster' : 'Guardians of the Stair', sub: this.map.gen === 'chunks' ? 'The door on is barred while it sings' : 'The way down is sealed', t: 0, col: '#c2664a' } : { text: 'Ambush', sub: 'The gates slam shut', t: 0, col: '#c2664a' };
+        this.banner = room.isExit ? { text: this.map.gen === 'chunks' ? (room.keeper ? 'The Brood-Mother' : 'The Choirmaster') : 'Guardians of the Stair', sub: this.map.gen === 'chunks' ? 'The door on is barred while it sings' : 'The way down is sealed', t: 0, col: '#c2664a' } : { text: 'Ambush', sub: 'The gates slam shut', t: 0, col: '#c2664a' };
         for (const e of guards) { e.guard = false; this.wakePack(e); e.dormant = false; e.alerted = true; e.alertT = 0.55 + Math.random() * 0.25; }
+        if (room.keeper && !room.keeper.dead) { this.boss = room.keeper; audio.play('boss_intro'); this.camFocus = { x: room.keeper.x, y: room.keeper.y - 20, t: 1.4 }; this.banner = { text: 'The Brood-Mother', sub: 'She keeps the door, and her brood keeps her', t: -0.3, col: '#f2b154' }; }
         const b = room.boss;
         if (b && !b.dead) {
           this.boss = b; b.spawnT = 1.8; audio.play('boss_intro'); this.camFocus = { x: b.x, y: b.y - 30, t: 1.8 };
@@ -1181,7 +1186,7 @@ export class Game {
   }
   // ---- one goal at a time. Each follows from the last, and says why (see GOALS at the top of the file).
   stageInfo(s = this.stage) {
-    if (this.outing === 'spire') { const ex = this.map.exit, boss = !!(ex && ex.boss), done = ex && ex.cleared; return { text: done ? 'Go through the door' : boss ? 'Defeat the Alchemist' : 'Defeat the Choirmaster', why: done ? 'The way on is open.' : 'The door on is barred while its keeper lives.', head: 'Spire Floor ' + this.floor, say: '' }; }
+    if (this.outing === 'spire') { const ex = this.map.exit, boss = !!(ex && ex.boss), done = ex && ex.cleared; return { text: done ? 'Go through the door' : boss ? 'Defeat the Alchemist' : ex && ex.keeper ? 'Defeat the Brood-Mother' : 'Defeat the Choirmaster', why: done ? 'The way on is open.' : 'The door on is barred while its keeper lives.', head: 'Spire Floor ' + this.floor, say: '' }; }
     if (this.outing === 'district') return { text: 'Find a way down', why: 'Cellar doors lead under the Quarter. Each is marked.', head: 'The Fallen Quarter', say: '' };
     if (this.outing === 'vat' && s >= 9) return { text: 'Bring them to the lift', why: 'The way you came down.', head: 'Get Them Out', say: '' };
     if (this.outing === 'shrine') return this.escape ? { text: 'Run for the lift  ' + Math.max(0, Math.ceil(this.escape.t)) + 's', why: this.escape.t > 0 ? 'The Blight is rising.' : 'The Blight has you. Move!', head: 'The Blight Rises', say: '' } : { text: 'Find the Anima Shard', why: 'A memory of yours is held in this shrine.', head: 'The Orun Shrine', say: '' };
@@ -1450,6 +1455,47 @@ export class Game {
       // reinforcements file in through their door before they pick a fight
       const [wx, wy] = e.way[0]; tx = wx - e.x; ty = wy - e.y; e.wayT = (e.wayT || 0) + dt;
       if (Math.hypot(tx, ty) < 8 || e.wayT > 7) { e.way.shift(); if (e.wayT > 7) e.way = null; }
+    } else if (e.kind === 'brood') {
+      // Brood-Mother: circles at mid range and picks one of three attacks, each with its own tell. A bite up
+      // close; a web spat from range that roots whoever it hits; and a crouch and pounce that lands hard,
+      // throws the hero back and shakes two of her brood loose. The reference's boss has the same set
+      // (melee, a trapping shot, a slam) on short cooldowns.
+      if (e.state === 'move') {
+        e.think -= dt; if (e.think <= 0) { e.think = rnd(0.6, 1.2); e.strafe = rnd(-1, 1); }
+        const want = d > 90 ? 1 : d < 40 ? -0.4 : 0.15;
+        tx = ux * want - uy * e.strafe * 0.7; ty = uy * want + ux * e.strafe * 0.7; e.tintC = null;
+        if (e.cd <= 0 && !p.dead && d < 230) {
+          const roll = Math.random();
+          if (d < 44) { e.state = 'biteW'; e.st = 0.35; }
+          else if (roll < 0.5) { e.state = 'webW'; e.st = 0.5; }
+          else { e.state = 'crouch'; e.st = 0.7; }
+          audio.vox(e, 'windup');
+        }
+      } else if (e.state === 'biteW') {
+        speed = 0; e.sq = 1 + (0.35 - e.st) * 0.5; tint = Math.floor(e.st * 16) % 2;
+        if (e.st <= 0) { if (d < 30) this.hurtPlayer(16, ux, uy, 'medium'); P.slash(e.x + ux * 14, e.y - 8 + uy * 10, Math.atan2(uy, ux), 1, 8, 20, 2.6, RGB.bone, 0.16); audio.play('chomp', e); e.state = 'move'; e.cd = rnd(0.8, 1.1); e.sq = 0.8; }
+      } else if (e.state === 'webW') {
+        speed = 0; tint = Math.floor(e.st * 12) % 2; e.light.i = 0.9 + (0.5 - e.st) * 2;
+        if (e.st <= 0) {
+          const a = Math.atan2(p.y - 12 - (e.y - 12), p.x - e.x);
+          for (const o of [-0.16, 0, 0.16]) { this.enemyShoot(e, a + o, 170, this.orbTeal, 14, [0.8, 0.9, 1.0]); this.eshots[this.eshots.length - 1].fx = ['stun', 1.2]; }
+          audio.play('spit', e); P.muzzle(e.x, e.y - 10, a, 9, RGB.bone); e.state = 'move'; e.cd = rnd(1.0, 1.4); e.light.i = 0.9;
+        }
+      } else if (e.state === 'crouch') {
+        speed = 0; e.sq = 1 - (0.7 - e.st) * 0.35; e.tintC = [1.4, 1.0, 0.7]; e.dashDir = [ux, uy]; e.dashLen = Math.min(0.42, Math.max(0.18, d / 330));
+        if (e.st <= 0) { e.state = 'pounce'; e.st = e.dashLen; e.hitP = false; audio.vox(e, 'attack'); this.addTrauma(0.1); }
+      } else if (e.state === 'pounce') {
+        e.vx = e.dashDir[0] * 330; e.vy = e.dashDir[1] * 330; speed = -1; e.sq = 1.15;
+        if (Math.random() < dt * 60) this.spawnAfterimage(e);
+        if (e.st <= 0) {
+          e.vx *= 0.1; e.vy *= 0.1; e.tintC = null; e.sq = 0.75;
+          P.shock(e.x, e.y, 4, 46, 0.4, RGB.ember, 4, 3); P.smoke(e.x, e.y, 14, [70, 60, 80], 50); this.addTrauma(0.45); this.stop(0.05); audio.play('cleave', e); audio.play('hit_stone', e);
+          if (Math.hypot(p.x - e.x, (p.y - e.y) * 1.3) < 42) this.hurtPlayer(30, ux, uy, 'veryHigh', ['stun', 1]);
+          e.slams = (e.slams || 0) + 1;
+          if (e.slams % 2 === 0 && this.chars.biter && this.enemies.filter((q) => q.room === e.room && !q.dead).length < 9) for (const sx of [-1, 1]) { const x = e.x + sx * 22, y = e.y + 10; if (!this.solidAt(x, y)) { this.spawnEnemy(x, y, 'biter'); const q = this.enemies[this.enemies.length - 1]; q.room = e.room; q.alerted = true; } }
+          e.state = 'recover'; e.st = 0.7; e.cd = rnd(1.6, 2.2);
+        }
+      } else if (e.state === 'recover') { speed = 0; if (e.st <= 0) e.state = 'move'; }
     } else if (e.kind === 'warden') {
       // Vexari Warden: stalks at blade range, rears up with its scythes alight, then crosses the room in
       // two fast slashing dashes and has to catch its breath
