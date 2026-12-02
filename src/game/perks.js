@@ -12,6 +12,21 @@ export const PERKS = [
   { id: 'leech', name: 'Anima Leech', desc: '+4 life on kill', icon: 53, apply: (s) => { s.lifeOnKill += 4; } },
   { id: 'nova', name: 'Wildfire', desc: 'Ember Nova cooldown -30%', icon: 63, apply: (s) => { s.novaCd = (s.novaCd || 0) + 0.3; } },
   { id: 'lance', name: 'Riptide', desc: 'Tide Lance +60% damage', icon: 31, apply: (s) => { s.lanceDmg = (s.lanceDmg || 0) + 0.6; } },
+  // ---- tagged cards: they play off the siphon, stagger, dash and skills
+  { id: 'deepdraw', name: 'Deep Draw', desc: 'Siphons heal 50% more', icon: 54, tag: 'Siphon', apply: (s) => { s.siphon = (s.siphon || 0) + 0.5; } },
+  { id: 'rupture', name: 'Rupture', desc: 'A siphon bursts, hurting everything near it', icon: 63, tag: 'Siphon', apply: (s) => { s.siphonNova = 1; }, max: 1 },
+  { id: 'breaker', name: 'Breaker', desc: 'Enemies stagger 35% sooner', icon: 30, tag: 'Stagger', apply: (s) => { s.stagger = (s.stagger || 0) + 0.35; } },
+  { id: 'cull', name: 'Cull the Reeling', desc: 'Staggered enemies take 50% more damage', icon: 22, tag: 'Stagger', apply: (s) => { s.stagDmg = (s.stagDmg || 0) + 0.5; } },
+  { id: 'forked', name: 'Forked Light', desc: 'Critical bolts jump to another enemy', icon: 31, tag: 'Arc', apply: (s) => { s.critArc = (s.critArc || 0) + 1; }, max: 2 },
+  { id: 'wildfire2', name: 'Catching Fire', desc: 'Burning enemies ignite those near them when they die', icon: 32, tag: 'Burn', apply: (s) => { s.burnSpread = 1; }, max: 1 },
+  { id: 'razor', name: 'Razor Step', desc: 'Your dash cuts whatever you pass through', icon: 45, tag: 'Dash', apply: (s) => { s.dashDmg = (s.dashDmg || 0) + 18; } },
+  { id: 'harvest', name: 'Harvest', desc: '+3 Anima on every kill', icon: 53, tag: 'Anima', apply: (s) => { s.animaKill = (s.animaKill || 0) + 3; } },
+  { id: 'thrift', name: 'Thrift', desc: 'Skills cost 20% less Anima', icon: 57, tag: 'Anima', apply: (s) => { s.skillCost = Math.min(0.6, (s.skillCost || 0) + 0.2); }, max: 3 },
+  { id: 'bladework', name: 'Bladework', desc: '+40% melee damage', icon: 30, tag: 'Melee', apply: (s) => { s.meleeDmg = (s.meleeDmg || 0) + 0.4; } },
+  { id: 'heavyorb', name: 'Collapsing Prism', desc: 'Prism Orb detonation +50% damage', icon: 63, tag: 'Skill', apply: (s) => { s.orbDmg = (s.orbDmg || 0) + 0.5; } },
+  { id: 'wind', name: 'Second Wind', desc: 'Once per level, a killing blow leaves you on 1 life', icon: 54, tag: 'Survival', apply: (s) => { s.secondWind = 1; }, max: 1 },
+  { id: 'glass', name: 'Glass Prism', desc: 'CURSED: +45% damage, -35 maximum life', icon: 0, tag: 'Cursed', cursed: true, apply: (s) => { s.dmg += 0.45; s.maxHp -= 35; }, max: 1 },
+  { id: 'price', name: 'Blood Price', desc: 'CURSED: +30% fire rate, draughts no longer heal', icon: 1, tag: 'Cursed', cursed: true, apply: (s) => { s.fireRate += 0.3; s.noPotion = 1; }, max: 1 },
 ];
 export function rollPerks(taken, n = 3) {
   const pool = PERKS.filter((p) => !p.max || (taken.filter((t) => t === p.id).length < p.max));

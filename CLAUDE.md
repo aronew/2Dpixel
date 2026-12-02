@@ -61,6 +61,71 @@ log are in `docs/ROADMAP.md`.
     room another battle... too predictable."
   - UI, HUD and menus must look AAA (ornate frames, liquid orbs). Fog is liked ("the fog is
     rad").
+- **Feedback of 1 Dec 2026** (with five reference screenshots, saved in `refs/user/1-5.webp`,
+  gitignored; 1 is the hub, 2 to 5 are dungeon/zone sections). Treat these as standing rules:
+  - The hub must be big, dense and alive like reference 1, 3 and 5: dark teal ground, organic
+    cobble and dirt paths (never straight bright brick strips on a grid), terraces with stone
+    retaining walls and stairs, water with bridges, fences, stone lanterns, clutter, NPCs doing
+    things. "Lame, small, not much going on" was the verdict on the old town.
+  - Interiors must be dense and cosy with a rich back wall; the old ones "don't look good".
+  - Dungeons must be **places with a story**, not rooms of waves: themed zones like the
+    references (camp, ruined village, alchemy lab), objectives and lore beats that progress the
+    story, enemies standing in the world rather than popping in. They should also be bigger.
+  - **Enemies must make sense in the world.** No unexplained machines (the Carapax "big metal
+    machine" was called out).
+  - **Props face the camera** (front view with a little top, like the references). Nothing drawn
+    at an isometric three-quarter turn (the old chest and bookshelf were called out).
+  - Skills must read and feel great: no slow projectiles that never arrive, no thin blink-and-miss
+    beams. E is now a fat channelled beam, R a fast orb that anchors, pulls and detonates.
+  - The main menu must look premium: painted key art, crisp native-pixel logo. **Never scale text
+    or sprites with smoothing** (the old 4x-scaled title font was "blurry, amateur").
+- **Second message of 1 Dec 2026, about dungeons** (standing rules):
+  - Each dungeon is a **big world with a direction**: several named sections in a fixed story
+    order. The story beats happen the same way every run; only the route changes with the
+    procedural layout. "Not just clearing waves", "not small zones".
+  - Secret rooms; locked doors whose key must be found; floor spikes that rise on a cycle
+    (dashing over them is safe); wall arrow traps that need timing.
+  - **It must be challenging.** "Enemies are really easy to kill and the player never dies."
+- **Hero readability (1 Dec):** a little soft bloom around the hero is wanted, with edges faded so
+  no circle is visible. No hard-edged discs or rings of light around characters.
+- **Third message of 1 Dec 2026** (standing rules; these override any critic asking for more clutter):
+  - **Props must be purposeful, not scattered.** "Too many random props around the rooms and the
+    town, it looks pretty wild." Dress in a few deliberate groups that say what a place is; leave
+    clean ground between them. Never fill space for its own sake.
+  - **Hazards must be placed strategically, and there should be fewer.** Spikes and arrow traps
+    belong at chokepoints, guarding treasure, keys and shortcuts, in a few designed gauntlets; not
+    "randomly everywhere".
+  - **Goals must not feel random.** One clear goal at a time, each following from the last with a
+    stated reason, so the floor reads as one story.
+- **Fourth message of 1 Dec 2026** (standing rules):
+  - Enemies are "still too easy to kill" after the first rebalance: keep pushing toughness and
+    threat until fights are a real challenge.
+  - **No cheesy zap sounds.** Gunfire must sound weighty. Characters need voices: the hero makes
+    short boxer-style effort grunts ("hut", "ha") on sword swings; enemies grunt, bark and snarl
+    when they attack, get hit, notice you and die.
+- **Token use (1 Dec):** "don't offload everything to agents, so I don't burn through so many
+  tokens." Do the work directly; keep subagents for the blind critic and for the rare job that is
+  genuinely large and separable. Never run several big agents at once.
+- **Fifth message of 1 Dec 2026: what a "dungeon" is** (with Emberville references saved as
+  `refs/user/7-11.webp`; this replaces the rooms-and-corridors design):
+  - A dungeon is **an open, corrupted town or district that has been taken over**, not a maze of
+    tight rooms. Wide open ground to explore and move in, with irregular organic edges; black
+    raised masses with stone rims as islands and borders; water; a few paths; ruined houses.
+  - **Sparse and deliberate.** "It's not cluttered with a bunch of stuff, it's all deliberate."
+  - **Houses inside the dungeon can be entered.** Tight rooms exist only there or where there is
+    a reason for them; they are never the whole design.
+  - **Sections connect through doors** you walk through, like one big world, not a portal that
+    sends you to the next level.
+  - "Right now it is a bunch of randomness with tight rooms" and "all the same looking": each
+    section needs its own identity.
+- **Town must read as an actual town** (1 Dec, reference `refs/user/13.png`): streets lined with
+  buildings, each building with its own character and a fenced yard that shows what it is (the
+  reference has a house with a huge cauldron and pipes beside it), paved lanes between them. "Not
+  a square with a bunch of random carts and boxes everywhere."
+- **The lab halls are liked as a deeper place** (1 Dec): the rebuilt Vat Depths rooms were "pretty
+  good" and should be "a place you go to when you reach deeper into a section". Keep both: the
+  open fallen district on the surface, the lab halls below it. Floor 1 is the district; floors 2
+  and 3 are the lab (`generateFloor(seed, { open })`).
 - They originally asked for a `/loop` workflow. Implement a roadmap item, then have a **harsh,
   separate critic subagent** blind-compare screenshots against Emberville, and repeat until the
   critic is wowed. See section 5.
@@ -122,7 +187,8 @@ log are in `docs/ROADMAP.md`.
 - `ui.js`: UI kit. Silkscreen pixel font as glyph canvases; PixelLab frames for orbs, bars, slots
   and windows (nine-slice).
 - `hud.js`, `menus.js`: pause, inventory, perks, building panel. `title.js`: title screen and
-  main menu.
+  main menu (key art `public/ui/title.png`, wordmark built in code from glyph bitmaps via
+  Scale2x, list menu).
 
 **`src/world/`**
 - `dungeon.js`: the floor generator. 140×104 tiles, about 13 rooms joined by an MST plus loops,
@@ -321,6 +387,14 @@ the system reminder. Don't commit `dist/`, `dist-single/`, `refs/` or `shots/tmp
   `game.pulse()`.
 - The particle matter layer is lit by scene lights. Things that must read in the dark need a
   glow-layer contribution (see the `bright` / `glow` options on `shatter`).
+- Transitions (`onExit`, `onDeath`, `onDescend`, `onEnter`, `onLeaveInterior`) are queued by
+  `main.js` and run between frames, never from inside `Game.update`. Tests must wait a frame.
+- One-frame particle primitives use `once: true` (drawn once, removed on the next update). Use
+  them for anything re-emitted every frame (beams, halos) instead of tiny `life` values.
+- `tools/qa/` holds the regression checks (generator fuzz and Playwright probes). Run
+  `node tools/qa/genfuzz.mjs` after touching `dungeon.js` and `node tools/qa/t_core.mjs` /
+  `t_more.mjs` after touching collision, transitions or saves. `docs/QA_REPORT.md` lists what
+  they cover.
 - Probing for missing animation frames returns 404s by design (`sheets.js` stops at the first
   missing frame).
 - Keep the user's lore names and spelling exact: Vaelora, Oru'Vex, Vexari, Orun, Lirien,

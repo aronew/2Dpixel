@@ -443,6 +443,18 @@ export function footRing(w = 16, h = 6) {
   return img;
 }
 
+// a soft halo behind the hero: falls away smoothly to nothing (no rim, no disc), stepped through an ordered
+// dither so it stays pixel art. Drawn additively into the glow pass, where the bloom softens it further.
+export function softGlow(w = 46, h = 42, col = [150, 112, 232]) {
+  const img = new Img(w, h), B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const nx = (x + 0.5 - w / 2) / (w / 2), ny = (y + 0.5 - h / 2) / (h / 2), d = Math.sqrt(nx * nx + ny * ny); if (d >= 1) continue;
+    const a = Math.pow(1 - d, 2.2), q = Math.floor(a * 9 + (B[(y & 3) * 4 + (x & 3)] + 0.5) / 16) / 9;
+    if (q > 0) img.set(x, y, col, Math.round(Math.min(1, q) * 255));
+  }
+  return img;
+}
+
 // tiny gold coin (ground pickup)
 export function coin() {
   const rows = ['.ooo.', 'oYyYo', 'oyYyo', 'oYyyo', '.ooo.'];
