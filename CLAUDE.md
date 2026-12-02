@@ -131,10 +131,12 @@ log are in `docs/ROADMAP.md`.
   rasterises the placed chunks into the tile map and the room list. `floorRecipe(floor)` is the
   recipe. The older rooms-and-corridors generator is kept as `generateFloorLegacy` (automatic
   fallback, or `?gen=rooms`).
-- `chunks.js`: the chunk library (all original layouts). A chunk covers one or more 10×10-tile
-  cells and has tile art plus nine sockets per cell, derived from the art. Roles: entrance, exit,
-  feature (counted), filler, path (15 open-edge masks × 4 cuts), border (rock, sump, nook).
-  Connection types: Cobble, Flagstone (variation), Bulwark, Brine.
+- `chunks.js`: the chunk library (all original layouts, sized from the reference kit's measured
+  parameters). A chunk covers one or more 10×10-tile cells and has tile art plus nine sockets per
+  cell, derived from the art. Open rooms (`cave`, ring 0) have floor to the chunk edge with rock
+  lobes closing some edges, so neighbours run together; walled rooms (`room`, 2-tile ring: start,
+  exit, ambush halls, treasure, oratory) only open at doorways. Paths: 15 open-edge masks × 4
+  cuts. Borders for the WFC: rock, brine `Shore_*` and `Deep_*` pieces, storage nooks.
 - `chunkgen.js`: the generator, ported from the `chunk-dungeon-kit` skill. Steps: `LinearRegion`
   (entrance → rooms → exit, joined by A* corridors; `from: 'placed'` makes a side branch),
   `ConnectChunks` (loops), `WFC` (border fill, lowest summed weight first). `populate` rolls spawn

@@ -42,25 +42,27 @@ function rasterise(S, seed, floor) {
     for (const c of p.chunk.cells) for (let j = 0; j < CS; j++) for (let i = 0; i < CS; i++)
       cells[(oy + (p.ay + c.pos[1]) * CS + j) * W + ox + (p.ax + c.pos[0]) * CS + i] = b.t[(c.pos[1] * CS + j) * b.w + c.pos[0] * CS + i];
   }
-  // A doorway opens where both chunks offer an open edge to each other. Corridors and nooks always
-  // join what they touch; two rooms sharing a wall only join if the generator linked them, and a
-  // gated room (ambush hall, exit) gets a single doorway per neighbour so its gates stay readable.
+  // Open rooms, corridors and shores simply run together wherever their art meets. Walled rooms
+  // need their ring cut: a doorway opens where the neighbour offers an open edge and is a corridor
+  // or a nook, or a room the generator linked to this one. A gated room (ambush hall, exit) gets a
+  // single doorway per neighbouring room so its gates stay readable.
   const cellAtGrid = (x, y) => { if (x < 0 || y < 0 || x >= S.w || y >= S.h) return null; const q = S.placed[S.occ[y * S.w + x]]; const c = q && q.chunk.cells.find((k) => q.ax + k.pos[0] === x && q.ay + k.pos[1] === y); return c ? { q, c } : null; };
   const isRoom = (q) => ROOM_ROLES.has(q.role), gated = (q) => q.chunk.kind === 'arena' || q.chunk.kind === 'exit';
-  const cut = (x, y, dir) => { for (const [tx, ty] of doorTiles(ox + x * CS, oy + y * CS, dir)) if (cells[ty * W + tx] === WALL) cells[ty * W + tx] = FLOOR; };
+  const cut = (q, x, y, dir) => { for (let k = 0; k < (q.chunk.ring || 1); k++) for (const [tx, ty] of doorTiles(ox + x * CS, oy + y * CS, dir, k)) if (cells[ty * W + tx] === WALL) cells[ty * W + tx] = FLOOR; };
   const joins = new Map(); // room pair -> facing edges
   for (const p of S.placed) for (const c of p.chunk.cells) for (const [dir, D] of Object.entries(DIRS)) {
     if (!(c.portal & D.bit)) continue;
     const x = p.ax + c.pos[0], y = p.ay + c.pos[1], n = cellAtGrid(x + D.d[0], y + D.d[1]);
     if (!n || !(n.c.portal & DIRS[D.opp].bit)) continue;
-    if (!(isRoom(p) && isRoom(n.q))) { cut(x, y, dir); continue; }
+    if (!(isRoom(p) && isRoom(n.q))) { if (p.chunk.ring || p.chunk.kind === 'nook') cut(p, x, y, dir); continue; }
+    if (!p.chunk.ring && !n.q.chunk.ring) continue; // two open rooms: nothing to cut
     if (p.idx > n.q.idx || !S.links.has(p.idx + '|' + n.q.idx)) continue;
     const k = p.idx + '|' + n.q.idx; if (!joins.has(k)) joins.set(k, { a: p, b: n.q, edges: [] });
     joins.get(k).edges.push([x, y, dir, x + D.d[0], y + D.d[1], D.opp]);
   }
   for (const { a, b, edges } of joins.values()) {
     const open = gated(a) || gated(b) ? [edges[edges.length >> 1]] : edges;
-    for (const [x, y, dir, nx, ny, opp] of open) { cut(x, y, dir); cut(nx, ny, opp); }
+    for (const [x, y, dir, nx, ny, opp] of open) { cut(a, x, y, dir); cut(b, nx, ny, opp); }
   }
   // remove 1-tile wall slivers so walls read as solid masses
   for (let pass = 0; pass < 2; pass++) for (let y = 3; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
@@ -74,11 +76,11 @@ function rasterise(S, seed, floor) {
   for (const p of S.placed) {
     const ch = p.chunk;
     if (!ROOM_ROLES.has(p.role) && ch.kind !== 'nook') continue;
-    const x = ox + p.ax * CS + 1, y = oy + p.ay * CS + 1, w = ch.cw * CS - 2, h = ch.ch * CS - 2;
+    const g = ch.ring || 1, x = ox + p.ax * CS + g, y = oy + p.ay * CS + g, w = ch.cw * CS - g * 2, h = ch.ch * CS - g * 2;
     const [cx, cy] = nearestFloor(x + (w >> 1), y + (h >> 1));
     const role = ch.kind === 'nook' ? 'nook' : ch.kind;
-    rooms.push({ x, y, w, h, cx, cy, big: !!ch.big, cavern: !!ch.cavern, role, chunk: ch.name, theme: ch.theme, placed: p.idx, tx0: x - 1, ty0: y - 1,
-      setPieces: (ch.setPieces || []).map((q) => ({ prop: q.prop, x: (x - 1 + q.x) * 16, y: (y - 1 + q.y) * 16 })) });
+    rooms.push({ x, y, w, h, cx, cy, big: !!ch.big, cavern: !!ch.cavern, role, chunk: ch.name, theme: ch.theme, placed: p.idx, open: !ch.ring && ch.kind !== 'nook',
+      setPieces: (ch.setPieces || []).map((q) => ({ prop: q.prop, x: (x - g + q.x) * 16, y: (y - g + q.y) * 16 })) });
   }
   rooms.sort((a, b) => (b.role === 'start') - (a.role === 'start'));
   rooms.forEach((r, i) => { r.id = i; });

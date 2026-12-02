@@ -59,7 +59,8 @@ export function generateChunks(seed, recipe, build = (S) => S) {
     if (chunk.must) for (const D of Object.values(DIRS)) {
       if (!(chunk.must & D.bit)) continue;
       const nx = ax + D.d[0], ny = ay + D.d[1], i = occAt(nx, ny);
-      if (i < 0 || S.placed[i].role === 'path') return false;
+      if (i < 0 || S.placed[i].role === 'path' || S.placed[i].role === 'border') return false;
+      if (chunk.mustOpen && S.placed[i].chunk.ring) return false; // shores hang off open rooms only
       const nc = cellOf(S.placed[i], nx, ny);
       if (!nc || !(nc.portal & DIRS[D.opp].bit)) return false;
     }

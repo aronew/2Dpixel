@@ -103,7 +103,12 @@ export function setupDungeonScene(R, map, PR = null) {
       // along the north wall: a run of 2-4 props
       const runs = 2 + Math.floor(rand() * 2);
       for (let k = 0; k < runs; k++) {
-        let x = (r.x + 1.5 + rand() * (r.w - 4)) * T; const y = r.y * T + 20;
+        let x = (r.x + 1.5 + rand() * (r.w - 4)) * T; let y = r.y * T + 20;
+        if (r.open) { // an open room's north side may be open: find the wall there, or skip the run
+          const tx = Math.floor(x / T); let ty = r.y - 1; while (ty < r.y + 4 && !isFloor(tx, ty)) ty++;
+          if (ty === r.y - 1 || ty >= r.y + 4) continue;
+          y = ty * T + 20 - T;
+        }
         const n = 2 + Math.floor(rand() * 3);
         for (let i = 0; i < n; i++) {
           const pick = (rand() < 0.65 && wallPool.length ? wallPool : pool).filter((q) => !used.has(q.name));
@@ -143,6 +148,21 @@ export function setupDungeonScene(R, map, PR = null) {
           const pb = prop(d, tx * T + 8, ty * T + 14, { big: d.r > 9, collide: d.r || 0, noShadow: d.name === 'candles' });
           if (d.light) pb.L = light(tx * T + 8, ty * T + 2, d.light[3], d.light.slice(0, 3), d.light[4], d.flicker || 0.02);
         }
+      }
+    }
+    // open rooms are large and have few walls to hang light on: scatter standing lights and loose
+    // clutter through the middle, roughly one cluster per 150 tiles
+    if (PR && r.open) {
+      const glow = ['crystals', 'violetBrazier', 'candles', 'brokenVat'], loose = ['rubble', 'barrels', 'crateStack', 'coffin', 'cage'];
+      const n = Math.max(2, Math.round(r.w * r.h / 150)), put = [];
+      for (let i = 0, tries = 0; i < n && tries < n * 12; tries++) {
+        const tx = r.x + 2 + Math.floor(rand() * (r.w - 4)), ty = r.y + 2 + Math.floor(rand() * (r.h - 4));
+        if (!clearAround(tx, ty, 2) || put.some(([px, py]) => Math.hypot(px - tx, py - ty) < 7) || Math.hypot(tx - r.cx, ty - r.cy) < 3) continue;
+        put.push([tx, ty]); i++;
+        const x = tx * T + 8, y = ty * T + 12, g = PR[glow[Math.floor(rand() * glow.length)]];
+        if (g) { const pb = prop(g, x, y, { big: g.r > 9, collide: g.r || 0, noShadow: g.name === 'candles' }); if (g.light) pb.L = light(x, y - 12, g.light[3] * 1.25, g.light.slice(0, 3), g.light[4], g.flicker || 0.02); }
+        const d = PR[loose[Math.floor(rand() * loose.length)]];
+        if (d && rand() < 0.7) prop(d, x + (rand() < 0.5 ? -18 : 18), y + 6, { big: d.r > 9, collide: d.r || 0 });
       }
     }
     // glowing fungus near the room edges
