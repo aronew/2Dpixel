@@ -9,10 +9,11 @@ export const RARITY = [
 
 // icon = index into the PixelLab icon sheet (public/icons/iN.png)
 export const BASES = [
-  { name: 'Crystal Focus', slot: 'weapon', icon: 0, base: { dmg: 0.1 } },
-  { name: 'Bone Stave', slot: 'weapon', icon: 1, base: { dmg: 0.18, fireRate: -0.05 } },
-  { name: 'Iron Repeater', slot: 'weapon', icon: 2, base: { fireRate: 0.15 } },
-  { name: 'Silver Caster', slot: 'weapon', icon: 3, base: { crit: 0.05, dmg: 0.06 } },
+  { name: 'Crystal Focus', slot: 'weapon', icon: 0, base: { dmg: 0.1 }, gun: 'repeater' },
+  { name: 'Scatter Prism', slot: 'weapon', icon: 0, base: { dmg: 0.08 }, gun: 'scatter' },
+  { name: 'Bone Lancer', slot: 'weapon', icon: 1, base: { dmg: 0.18 }, gun: 'lancer' },
+  { name: 'Iron Repeater', slot: 'weapon', icon: 2, base: { fireRate: 0.15 }, gun: 'repeater' },
+  { name: 'Arc Caster', slot: 'weapon', icon: 3, base: { crit: 0.05, dmg: 0.06 }, gun: 'arc' },
   { name: 'Horned Helm', slot: 'helm', icon: 4, base: { maxHp: 20 } },
   { name: 'Leather Cowl', slot: 'helm', icon: 5, base: { moveSpeed: 0.04, maxHp: 8 } },
   { name: 'Bone Crown', slot: 'helm', icon: 6, base: { crit: 0.04 } },

@@ -1,7 +1,7 @@
 // Vaelora HUD: liquid health/Anima orbs in horned PixelLab rings, three-slice ornate bars,
 // skill and quick slots with keybinds and radial cooldowns, area plate, minimap, boss bar,
 // and the slash-in stinger banner. Everything is drawn at native 640x360 resolution.
-import { T, TW, PAL, plate, barFrame, barFill, orb, slot, divider, rect as R, uiReady } from './ui.js';
+import { T, TW, PAL, plate, panel, wrap, barFrame, barFill, orb, slot, divider, rect as R, uiReady } from './ui.js';
 
 // legacy helpers (kept for older call sites); now render with the Silkscreen pixel font
 export function text(ctx, s, x, y, col, shadow = '#0b080d') { return T(ctx, s, x, y - 1, { c: col, o: shadow ? PAL.ink : null, sh: !!shadow }); }
@@ -26,13 +26,14 @@ export const icons = {
 let miniCache = null;
 function minimap(ctx, map, st, x, y, w, h) {
   if (!map || !map.rooms) return;
-  if (!miniCache || miniCache.map !== map) {
+  if (!miniCache || miniCache.map !== map || miniCache.rev !== (map.rev || 0)) {
     const c = document.createElement('canvas'); c.width = map.w; c.height = map.h; const g = c.getContext('2d');
     g.fillStyle = '#5a5262';
     for (let ty = 0; ty < map.h; ty++) for (let tx = 0; tx < map.w; tx++) if (!map.cells[ty * map.w + tx]) g.fillRect(tx, ty, 1, 1);
-    miniCache = { map, c };
+    miniCache = { map, c, rev: map.rev || 0 };
   }
   plate(ctx, x - 4, y - 4, w + 8, h + 8);
+  const blinkM = Math.floor(performance.now() / 400) % 2;
   const ptx = Math.floor(st.px / 16), pty = Math.floor(st.py / 16);
   const ox = Math.max(0, Math.min(map.w - w, ptx - (w >> 1))), oy = Math.max(0, Math.min(map.h - h, pty - (h >> 1)));
   R(ctx, '#07050a', x, y, w, h);
@@ -43,6 +44,23 @@ function minimap(ctx, map, st, x, y, w, h) {
     if (r.isExit) { R(ctx, PAL.ink, r.cx - ox + x - 2, r.cy - oy + y - 2, 5, 5); R(ctx, r.cleared ? PAL.violet : PAL.red, r.cx - ox + x - 1, r.cy - oy + y - 1, 3, 3); }
   }
   for (const e of st.enemies || []) R(ctx, '#ec6a4c', Math.floor(e.x / 16) - ox + x, Math.floor(e.y / 16) - oy + y, 1, 1);
+  // wards that still hold: a teal bar across the doorway; the ones the current beat will bring down blink
+  if (st.objective) for (const w of st.objective.wards || []) { const wx = Math.floor(w.x / 16) - ox + x, wy = Math.floor((w.y - 4) / 16) - oy + y, nx = w.sec === st.objective.wardNext; R(ctx, PAL.ink, wx - 1, wy - 1, 3, 3); }
+  if (st.objective) for (const w of st.objective.wards || []) { const wx = Math.floor(w.x / 16) - ox + x, wy = Math.floor((w.y - 4) / 16) - oy + y, nx = w.sec === st.objective.wardNext; R(ctx, nx ? (blinkM ? '#eafffb' : '#3fe0c8') : '#1f8f8a', wx, wy, 1, 1); }
+  for (const mk of (st.objective && st.objective.marks) || []) { const mx = Math.floor(mk.x) - ox + x, my = Math.floor(mk.y) - oy + y; R(ctx, PAL.ink, mx - 2, my - 2, 5, 5); R(ctx, mk.c, mx - 1, my - 1, 3, 3); if (blinkM) R(ctx, '#ffffff', mx, my, 1, 1); }
+  // the current goal: a gold diamond where it is, or, when it lies off the map window, a chevron on the frame
+  // edge pointing the way
+  const tg = st.objective && st.objective.target;
+  if (tg) {
+    const gx = Math.floor(tg.x) - ox, gy = Math.floor(tg.y) - oy, inside = gx >= 2 && gy >= 2 && gx < w - 2 && gy < h - 2, col = blinkM ? '#fff3c4' : PAL.gold;
+    if (inside) { const mx = gx + x, my = gy + y; R(ctx, PAL.ink, mx - 3, my - 1, 7, 3); R(ctx, PAL.ink, mx - 1, my - 3, 3, 7); R(ctx, PAL.ink, mx - 2, my - 2, 5, 5); R(ctx, col, mx - 2, my, 5, 1); R(ctx, col, mx, my - 2, 1, 5); R(ctx, col, mx - 1, my - 1, 3, 3); }
+    else {
+      // clamp along the ray from the hero to the goal
+      const px0 = ptx - ox, py0 = pty - oy, dx = gx - px0, dy = gy - py0, k = Math.min(dx > 0 ? (w - 4 - px0) / dx : dx < 0 ? (3 - px0) / dx : 9, dy > 0 ? (h - 4 - py0) / dy : dy < 0 ? (3 - py0) / dy : 9);
+      const ex = Math.round(px0 + dx * k) + x, ey = Math.round(py0 + dy * k) + y, hz = Math.abs(dx) * h > Math.abs(dy) * w, sx = Math.sign(dx) || 1, sy = Math.sign(dy) || 1;
+      for (const [c, g] of [[PAL.ink, 1], [col, 0]]) for (let i = 0; i < 4; i++) { if (hz) R(ctx, c, ex - sx * i - g, ey - i - g, 1 + g * 2, i * 2 + 1 + g * 2); else R(ctx, c, ex - i - g, ey - sy * i - g, i * 2 + 1 + g * 2, 1 + g * 2); }
+    }
+  }
   ctx.restore();
   const blink = Math.floor(performance.now() / 300) % 2;
   R(ctx, PAL.ink, ptx - ox + x - 1, pty - oy + y - 1, 3, 3); R(ctx, blink ? '#ffffff' : PAL.violet, ptx - ox + x, pty - oy + y, 1, 1);
@@ -80,6 +98,21 @@ export function drawHud(ctx, W, H, st = {}) {
     T(ctx, t1, x0 + pw - 10, 10, { a: 'r', f: 'b', c: PAL.violet });
     T(ctx, t2, x0 + pw - 10, 21, { a: 'r', c: PAL.dim, sh: false });
     if (st.map) minimap(ctx, st.map, st, W - 8 - 76, 44, 72, 48);
+    // the goal tracker under the minimap: the ONE thing to do now and, under it, why. Small, left-aligned,
+    // and it flashes once when the goal changes.
+    const ob = st.objective;
+    if (ob && ob.goal) {
+      const MAXW = 104, goal = wrap(ob.goal, MAXW, 's'), why = ob.why ? wrap(ob.why, MAXW, 's') : [], opt = ob.optional ? wrap(ob.optional, MAXW, 's') : [];
+      const bw = Math.max(...[...goal, ...why, ...opt].map((t) => TW(t)), 60) + 19, bh = 9 + goal.length * 9 + (why.length ? why.length * 8 + 2 : 0) + (opt.length ? opt.length * 8 + 4 : 0);
+      const x0 = W - 8 - bw, y0 = st.map ? 101 : 38;
+      plate(ctx, x0, y0, bw, bh, { rivets: false });
+      if (ob.fresh > 0 && Math.floor(time * 10) % 2) R(ctx, PAL.gold, x0 + 3, y0 + 3, bw - 6, 1);
+      let y = y0 + 5;
+      const bl = Math.floor(time * 2.5) % 2; R(ctx, PAL.ink, x0 + 5, y, 5, 5); R(ctx, bl ? '#fff3c4' : PAL.gold, x0 + 6, y + 1, 3, 3);
+      for (const t of goal) { T(ctx, t, x0 + 13, y - 1, { c: '#fff3c4' }); y += 9; }
+      if (why.length) { y += 1; for (const t of why) { T(ctx, t, x0 + 13, y - 1, { c: PAL.dim, sh: false }); y += 8; } }
+      if (opt.length) { R(ctx, PAL.bronze1, x0 + 6, y + 1, bw - 12, 1); y += 4; for (const t of opt) { T(ctx, t, x0 + 13, y - 1, { c: '#8f7fa8', sh: false }); y += 8; } }
+    }
   }
   // ---- TOP CENTRE: boss bar
   if (st.boss) {
@@ -91,16 +124,30 @@ export function drawHud(ctx, W, H, st = {}) {
   if (st.buffs) st.buffs.forEach((b, i) => T(ctx, b.name, 12, 44 + i * 12, { c: PAL.text }));
 }
 
+// A memory or a journal page: an ornate panel with a few lines, held until dismissed.
+export function drawReading(ctx, W, H, rd) {
+  if (!uiReady()) return;
+  ctx.fillStyle = `rgba(6,3,9,${Math.min(0.6, rd.t * 2)})`; ctx.fillRect(0, 0, W, H);
+  const lines = rd.lines.flatMap((l) => wrap(l, 300)), pw = 360, ph = 78 + lines.length * 12, x = Math.round(W / 2 - pw / 2), y = Math.round(H / 2 - ph / 2) - 10;
+  const inn = panel(ctx, x, y, pw, ph, { skull: false });
+  T(ctx, rd.title, W / 2, inn.iy - 2, { a: 'c', f: 'b', c: rd.col || PAL.gold }); divider(ctx, W / 2 - 60, inn.iy + 10, 120, rd.col || PAL.violet);
+  const shown = Math.floor(rd.t * 60);  let n = 0;
+  lines.forEach((l, i) => { const part = l.slice(0, Math.max(0, shown - n)); n += l.length; if (part) T(ctx, part, W / 2 - Math.round(TW(l) / 2), inn.iy + 20 + i * 12, { c: PAL.text, sh: false }); });
+  if (rd.t > 0.5 && Math.floor(rd.t * 2) % 2) T(ctx, 'E to continue', W / 2, y + ph - 26, { a: 'c', c: PAL.dim, sh: false });
+}
+
 // Stinger banner: an ornate plate slashes open from the centre with title + subtitle.
 export function drawStinger(ctx, W, b) {
   if (!uiReady()) return;
-  const t = b.t, open = Math.min(1, t / 0.15), close = t > 1.5 ? Math.max(0, 1 - (t - 1.5) / 0.22) : 1;
+  const hold = b.hold || 1.5, t = b.t, open = Math.min(1, t / 0.15), close = t > hold ? Math.max(0, 1 - (t - hold) / 0.22) : 1;
   const k = open * close; if (k <= 0) return;
-  const tw = Math.max(TW(b.text, 'T'), TW(b.sub || '')) + 70, bw = Math.max(24, Math.round(tw * k)), x = Math.round(W / 2 - bw / 2), y = 34;
-  plate(ctx, x, y, bw, 36, { fill: '#140c18' });
+  // a long line (someone speaking) wraps onto a second row
+  const subs = b.sub ? wrap(b.sub, 330, 's') : [], extra = Math.max(0, subs.length - 1) * 9;
+  const tw = Math.max(TW(b.text, 'T'), ...subs.map((q) => TW(q))) + 70, bw = Math.max(24, Math.round(tw * k)), x = Math.round(W / 2 - bw / 2), y = 34;
+  plate(ctx, x, y, bw, 36 + extra, { fill: '#140c18' });
   R(ctx, b.col || PAL.violet, x + 3, y + 3, bw - 6, 1);
   if (k < 0.95) return;
   T(ctx, b.text, W / 2, y + 6, { a: 'c', f: 'T', c: PAL.text });
   divider(ctx, Math.round(W / 2 - 40), y + 23, 80, b.col || PAL.violet);
-  if (b.sub) T(ctx, b.sub, W / 2, y + 27, { a: 'c', c: PAL.gold, sh: false });
+  subs.forEach((q, i) => T(ctx, q, W / 2, y + 27 + i * 9, { a: 'c', c: PAL.gold, sh: false }));
 }

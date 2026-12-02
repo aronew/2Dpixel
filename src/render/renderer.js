@@ -14,7 +14,20 @@ void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(p
 const spriteFS = /* glsl */`
 uniform sampler2D map; uniform sampler2D emap; uniform float hasE; uniform float uPass; uniform float kind;
 uniform float flash; uniform float alpha; uniform vec3 tint; uniform vec2 texel; uniform float rim; uniform vec3 rimCol; uniform float ctr;
+uniform float outl; uniform float rimE; uniform float lift; uniform float selfE;
 varying vec2 vUv;
+// silhouette edge weight: the lit upper-left edge gets the full rim, the rest of the outline gets
+// the outl weight (1px, sampled on the native texel grid so it stays pixel art)
+float edgeW(){
+  if (rim <= 0.0) return 0.0;
+  float n = texture2D(map, vUv + vec2(-texel.x, texel.y)).a * texture2D(map, vUv + vec2(0.0, texel.y)).a;
+  if (n < 0.5) return rim;
+  if (outl > 0.0) {
+    float s = texture2D(map, vUv + vec2(texel.x, 0.0)).a * texture2D(map, vUv - vec2(texel.x, 0.0)).a * texture2D(map, vUv - vec2(0.0, texel.y)).a;
+    if (s < 0.5) return outl;
+  }
+  return 0.0;
+}
 void main(){
   vec4 c = texture2D(map, vUv);
   if (kind < 0.5) {               // solid
@@ -22,14 +35,11 @@ void main(){
     if (uPass < 0.5) {
       vec3 col = c.rgb;
       if (ctr < 0.999) { float l = dot(col, vec3(0.3, 0.59, 0.11)); col = mix(vec3(l), col, 0.9) ; col = mix(vec3(0.21, 0.21, 0.27), col, ctr); }
-      if (rim > 0.0) {
-        // 1px rim light on the upper-left silhouette edge (light comes from top-left)
-        float n = texture2D(map, vUv + vec2(-texel.x, texel.y)).a * texture2D(map, vUv + vec2(0.0, texel.y)).a;
-        if (n < 0.5) col = mix(col, rimCol, rim);
-      }
+      if (lift > 0.0) col = col * (1.0 + lift) + vec3(0.05, 0.045, 0.07) * lift;
+      float eg = edgeW(); if (eg > 0.0) col = mix(col, rimCol, eg);
       gl_FragColor = vec4(min(col * tint + vec3(0.55, 0.5, 0.5) * flash * flash, vec3(1.0)), 1.0);
     }
-    else { vec4 e = hasE > 0.5 ? texture2D(emap, vUv) : vec4(0.0); gl_FragColor = vec4(e.rgb * e.a + vec3(0.12, 0.1, 0.1) * flash, 1.0); }
+    else { vec4 e = hasE > 0.5 ? texture2D(emap, vUv) : vec4(0.0); gl_FragColor = vec4(e.rgb * e.a + vec3(0.12, 0.1, 0.1) * flash + rimCol * edgeW() * rimE + c.rgb * selfE, 1.0); }
   } else if (kind < 1.5) {        // glow (emissive only, additive)
     if (uPass < 0.5 || c.a < 0.02) discard;
     gl_FragColor = vec4(c.rgb * c.a * alpha * tint, 1.0);
@@ -175,10 +185,10 @@ export class PixelRenderer {
   }
 
   // kind: 0 solid, 1 glow, 2 shadow/overlay
-  sprite(img, { emi = null, kind = 0, x = 0, y = 0, ax = 0, ay = 0, sortY = null, flip = false, rot = 0, alpha = 1, layer = 0, rim = 0, rimCol = [0.75, 0.85, 1.0], ctr = 1 } = {}) {
+  sprite(img, { emi = null, kind = 0, x = 0, y = 0, ax = 0, ay = 0, sortY = null, flip = false, rot = 0, alpha = 1, layer = 0, rim = 0, rimCol = [0.75, 0.85, 1.0], ctr = 1, outl = 0, rimE = 0, lift = 0, selfE = 0 } = {}) {
     const mat = new THREE.ShaderMaterial({
       vertexShader: spriteVS, fragmentShader: spriteFS,
-      uniforms: { map: { value: this.texture(img) }, emap: { value: this.texture(emi) }, hasE: { value: emi ? 1 : 0 }, uPass: this.uPass, kind: { value: kind }, flash: { value: 0 }, alpha: { value: alpha }, tint: { value: new THREE.Color(1, 1, 1) }, texel: { value: new THREE.Vector2(1 / img.w, 1 / img.h) }, rim: { value: rim }, rimCol: { value: new THREE.Color(...rimCol) }, ctr: { value: ctr } },
+      uniforms: { map: { value: this.texture(img) }, emap: { value: this.texture(emi) }, hasE: { value: emi ? 1 : 0 }, uPass: this.uPass, kind: { value: kind }, flash: { value: 0 }, alpha: { value: alpha }, tint: { value: new THREE.Color(1, 1, 1) }, texel: { value: new THREE.Vector2(1 / img.w, 1 / img.h) }, rim: { value: rim }, rimCol: { value: new THREE.Color(...rimCol) }, ctr: { value: ctr }, outl: { value: outl }, rimE: { value: rimE }, lift: { value: lift }, selfE: { value: selfE } },
       transparent: kind !== 0, depthWrite: kind === 0, depthTest: true,
       blending: kind === 1 ? THREE.AdditiveBlending : THREE.NormalBlending,
     });

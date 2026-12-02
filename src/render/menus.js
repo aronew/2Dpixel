@@ -18,27 +18,21 @@ export function drawPause(ctx, W, H, g) {
     T(ctx, P.sub === 'settings' ? 'Settings' : 'Controls', W / 2, inn.iy - 2, { a: 'c', f: 'T', c: PAL.text });
     divider(ctx, W / 2 - 60, inn.iy + 18, 120);
     if (P.sub === 'settings') {
-      const S = g.settings, rows = [['Screen shake', 'shake'], ['Damage numbers', 'numbers'], ['Hit-stop', 'hitstop'], ['Screen flashes', 'flash']];
+      const S = g.settings, rows = [['Screen shake', 'shake'], ['Damage numbers', 'numbers'], ['Hit-stop', 'hitstop'], ['Screen flashes', 'flash'], ['Music volume', 'music'], ['Sound volume', 'sound'], ['Difficulty', 'difficulty']];
       rows.forEach(([label, key], i) => {
         const by = inn.iy + 28 + i * 22, bx = x + 50, bw = pw - 100;
         const hov = inside(m, bx, by, bw, 18); if (hov) hover = i;
         plate(ctx, bx, by, bw, 18, { hot: hov, fill: hov ? '#2c1d36' : undefined });
         T(ctx, label, bx + 10, by + 6, { c: hov ? PAL.gold : PAL.text });
+        if (key === 'difficulty') { const D = difficultyOf(S); T(ctx, D.label, bx + bw - 10, by + 6, { a: 'r', c: D.life > 100 ? '#ec6a4c' : D.life < 100 ? '#7fe07f' : PAL.violet }); return; }
+        if (key === 'music' || key === 'sound') { const v = Number.isFinite(S[key]) ? S[key] : key === 'music' ? 60 : 80; plate(ctx, bx + bw - 62, by + 3, 54, 12, { rivets: false, fill: '#1a1222' }); for (let q = 0; q < 4; q++) R(ctx, v > q * 25 ? '#bd8af0' : '#3a3340', bx + bw - 58 + q * 12, by + 6, 10, 6); T(ctx, v + '%', bx + bw - 68, by + 6, { a: 'r', c: v ? PAL.violet : PAL.dim, sh: false }); return; }
         const on = S[key] !== false; plate(ctx, bx + bw - 44, by + 3, 36, 12, { rivets: false, fill: on ? '#3e1d68' : '#1a1222' });
         R(ctx, on ? '#bd8af0' : '#4e4c56', on ? bx + bw - 22 : bx + bw - 40, by + 6, 12, 6);
         T(ctx, on ? 'ON' : 'OFF', bx + bw - 52, by + 6, { a: 'r', c: on ? PAL.violet : PAL.dim, sh: false });
       });
-      { // difficulty: click to cycle Easy / Normal / Hard / Very Hard
-        const i = rows.length, by = inn.iy + 28 + i * 22, bx = x + 50, bw = pw - 100, D = difficultyOf(S);
-        const hov = inside(m, bx, by, bw, 18); if (hov) hover = i;
-        plate(ctx, bx, by, bw, 18, { hot: hov, fill: hov ? '#2c1d36' : undefined });
-        T(ctx, 'Difficulty', bx + 10, by + 6, { c: hov ? PAL.gold : PAL.text });
-        T(ctx, D.label, bx + bw - 10, by + 6, { a: 'r', c: D.life > 100 ? '#ec6a4c' : D.life < 100 ? '#7fe07f' : PAL.violet });
-        T(ctx, D.deathPenalty ? `Foes ${D.life}%/${D.damage}%  XP ${D.xp}%  Death -${D.deathPenalty}% gold` : `Foes ${D.life}% life, ${D.damage}% damage, XP ${D.xp}%`, W / 2, by + 24, { a: 'c', c: PAL.dim, sh: false });
-      }
-      P.rows = rows.length + 2;
-      const by = inn.iy + 28 + (rows.length + 1) * 22 + 18, hov = inside(m, W / 2 - 60, by, 120, 18); if (hov) hover = rows.length + 1;
-      button(ctx, W / 2 - 60, by, 120, 18, 'Back', { hover: hov || P.sel === rows.length + 1 });
+      P.rows = rows.length + 1;
+      const by = inn.iy + 28 + rows.length * 22 + 6, hov = inside(m, W / 2 - 60, by, 120, 18); if (hov) hover = rows.length;
+      button(ctx, W / 2 - 60, by, 120, 18, 'Back', { hover: hov || P.sel === rows.length });
     } else {
       const lines = [['WASD / Left stick', 'Move'], ['Mouse / Right stick', 'Aim'], ['LMB / RT', 'Fire Anima bolts'], ['Space / Shift / RB', 'Wing-dash'], ['Q  E  R', 'Ember Nova, Tide Lance, Prism Orb'], ['F', 'Healing draught'], ['I / Tab', 'Inventory'], ['E', 'Interact (town)'], ['Esc', 'Pause']];
       lines.forEach(([k, v], i) => { T(ctx, k, x + 40, inn.iy + 30 + i * 13, { c: PAL.gold }); T(ctx, v, x + pw - 40, inn.iy + 30 + i * 13, { a: 'r', c: PAL.text, sh: false }); });
@@ -65,7 +59,7 @@ export function drawPause(ctx, W, H, g) {
 // ---------------------------------------------------------------- TOOLTIP
 export function tooltip(ctx, W, H, it, mx, my, cmp) {
   const Rr = RARITY[it.rarity], ls = itemLines(it);
-  const head = `${Rr.name} ${it.slot}  ilvl ${it.level}`;
+  const head = `${Rr.name} ${it.slot}  ilvl ${it.level}`; if (it.slot === 'weapon') ls.unshift({ text: ({ scatter: 'Scatter Prism: six short-range shards', lancer: 'Bone Lancer: slow heavy piercing bolts', arc: 'Arc Caster: bolts jump to two more', repeater: 'Repeater: fast steady bolts' })[it.base.gun || 'repeater'], col: '#f3d7a4' });
   const tw = Math.max(TW(it.name, 'b'), TW(head), ...ls.map((l) => TW(l.text)), 90) + 18;
   const th = 32 + ls.length * 10 + (cmp ? 12 : 0);
   const x = Math.min(W - tw - 4, mx + 12), y = Math.min(H - th - 4, my + 8);
@@ -142,7 +136,8 @@ export function drawPerks(ctx, W, H, g) {
     for (let r = 24; r > 0; r -= 2) { ctx.fillStyle = `rgba(189,138,240,${(hov ? 0.06 : 0.035) * (24 - r) / 4})`; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); }
     plate(ctx, cx - 21, cy - 21, 42, 42, { hot: hov, fill: hov ? '#3a2448' : '#24162c' });
     const ic = g.iconCanvases[o.icon]; if (ic) ctx.drawImage(ic, Math.round(cx - ic.width / 2), Math.round(cy - ic.height / 2));
-    T(ctx, o.name, cx, y + 104, { a: 'c', f: 'b', c: hov ? PAL.gold : PAL.violet });
+    T(ctx, o.name, cx, y + 104, { a: 'c', f: 'b', c: o.cursed ? PAL.red : hov ? PAL.gold : PAL.violet });
+    if (o.tag) T(ctx, o.tag, cx, y + 92, { a: 'c', c: o.cursed ? PAL.red : PAL.dim, sh: false });
     divider(ctx, cx - 40, y + 116, 80);
     wrap(o.desc, CW - 44).forEach((l, li) => T(ctx, l, cx, y + 124 + li * 10, { a: 'c', c: PAL.text, sh: false }));
     const owned = g.profile.perks.filter((p) => p === o.id).length;

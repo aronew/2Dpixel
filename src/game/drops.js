@@ -7,7 +7,7 @@
 // rolls a quality from the dropper's quality range and weight set.
 //
 // Enemy tuning follows the kit: pool 1 is the enemy's own table at 0.3 (0.2 for small mobs), pool 2
-// is common 0.075-0.1, weapon 0.05, armor 0.05-0.1 and the area table 0.075.
+// is common 0.075-0.1, weapon 0.05, armor 0.05-0.1 and an area slot at 0.075.
 import { rollItem } from './loot.js';
 
 // Quality weights over Vaelora's rarities: Common, Magic, Rare, Epic, Legendary.
@@ -25,50 +25,57 @@ export function weightSet(name = 'Default', loot = 'Normal') {
   return QUALITY_WEIGHTS[i < 0 ? name : LADDER[Math.min(LADDER.length - 1, i + (STEP[loot] || 0))]];
 }
 
-// entries: kind, chance (a weight inside the table), amount range, and for gear the allowed slots
+// entries: kind, chance (a weight inside the table), amount range, and for gear the allowed slots.
+// Contents lean the way the reference's do: an enemy's own table is what it is made of (vermin) or
+// carries (the Choir: mostly a restorative, sometimes its weapon); the common table is mostly
+// restoratives; crates and pots are mostly coin.
 export const LOOT_TABLES = {
-  // enemy materials
-  Vermin: [{ kind: 'shard', chance: 40 }, { kind: 'orb', chance: 35 }, { kind: 'gold', chance: 25, amount: [4, 8] }],
-  Choir: [{ kind: 'shard', chance: 50, amount: [1, 2] }, { kind: 'orb', chance: 30 }, { kind: 'gold', chance: 20, amount: [6, 12] }],
+  Vermin: [{ kind: 'shard', chance: 45 }, { kind: 'orb', chance: 30 }, { kind: 'gold', chance: 25, amount: [3, 6] }],
+  Choir: [{ kind: 'orb', chance: 60 }, { kind: 'gear', chance: 40, slots: ['weapon'] }],
   Carapax: [{ kind: 'shard', chance: 60, amount: [2, 4] }, { kind: 'gold', chance: 40, amount: [15, 30] }],
-  // shared tables
-  Common: [{ kind: 'gold', chance: 45, amount: [8, 16] }, { kind: 'orb', chance: 30 }, { kind: 'potion', chance: 25 }],
+  Common: [{ kind: 'orb', chance: 53 }, { kind: 'potion', chance: 26 }, { kind: 'gold', chance: 21, amount: [6, 12] }],
   Weapon: [{ kind: 'gear', chance: 100, slots: ['weapon'] }],
   Armor: [{ kind: 'gear', chance: 100, slots: ['helm', 'chest', 'boots'] }],
-  VatDepths: [{ kind: 'gear', chance: 45, slots: ['ring', 'amulet'] }, { kind: 'shard', chance: 40, amount: [1, 3] }, { kind: 'potion', chance: 15 }],
   Gear: [{ kind: 'gear', chance: 100 }],
   // breakables
-  Crate: [{ kind: 'gold', chance: 70, amount: [2, 5] }, { kind: 'orb', chance: 14 }, { kind: 'shard', chance: 10 }, { kind: 'potion', chance: 4 }, { kind: 'gear', chance: 2 }],
-  Jar: [{ kind: 'gold', chance: 55, amount: [1, 3] }, { kind: 'shard', chance: 25 }, { kind: 'orb', chance: 20 }],
-  Furniture: [{ kind: 'gold', chance: 80, amount: [1, 4] }, { kind: 'orb', chance: 20 }],
+  Crate: [{ kind: 'gold', chance: 68, amount: [1, 20] }, { kind: 'orb', chance: 27 }, { kind: 'potion', chance: 5 }],
+  Barrel: [{ kind: 'orb', chance: 50 }, { kind: 'gold', chance: 36, amount: [1, 6] }, { kind: 'potion', chance: 14 }],
+  Jar: [{ kind: 'gold', chance: 71, amount: [1, 3] }, { kind: 'shard', chance: 29 }],
+  Furniture: [{ kind: 'gold', chance: 100, amount: [1, 2] }],
   Coffin: [{ kind: 'gold', chance: 50, amount: [4, 9] }, { kind: 'shard', chance: 30 }, { kind: 'gear', chance: 20, slots: ['ring', 'amulet'] }],
   Hoard: [{ kind: 'shard', chance: 60, amount: [2, 4] }, { kind: 'potion', chance: 40 }],
 };
 
-const mob = (table, p, [common, weapon, armor, area], weights = 'Default') => ({ pools: [
-  [{ table, p }],
-  [{ table: 'Common', p: common }, { table: 'Weapon', p: weapon, quality: [0, 3], weights }, { table: 'Armor', p: armor, quality: [0, 3], weights }, { table: 'VatDepths', p: area, quality: [0, 3], weights }],
-] });
+// The second pool keeps the reference's four slots. Half of them are empty there: an empty dropper
+// that wins the roll still ends the pool with nothing, which is what keeps gear scarce. Vermin have
+// no area drop; the Choir carries no spare weapon and no area drop.
+const none = (p) => ({ table: null, p });
+const gear = (table, p, weights) => ({ table, p, quality: [0, 3], weights });
 export const DROPPERS = {
-  biter: mob('Vermin', 0.2, [0.075, 0.05, 0.05, 0.075]),
-  imp: mob('Vermin', 0.2, [0.075, 0.05, 0.05, 0.075]),
-  spitter: mob('Vermin', 0.3, [0.075, 0.05, 0.05, 0.075]),
-  acolyte: mob('Choir', 0.3, [0.1, 0.05, 0.1, 0.075]),
-  penitent: mob('Choir', 0.3, [0.1, 0.05, 0.1, 0.075], 'SlightlyImproved'),
+  biter: { pools: [[{ table: 'Vermin', p: 0.2 }], [{ table: 'Common', p: 0.075 }, gear('Weapon', 0.05), gear('Armor', 0.05), none(0.075)]] },
+  imp: { pools: [[{ table: 'Vermin', p: 0.2 }], [{ table: 'Common', p: 0.075 }, gear('Weapon', 0.05), gear('Armor', 0.05), none(0.075)]] },
+  spitter: { pools: [[{ table: 'Vermin', p: 0.3 }], [{ table: 'Common', p: 0.075 }, gear('Weapon', 0.05), gear('Armor', 0.05), none(0.075)]] },
+  acolyte: { pools: [[{ table: 'Choir', p: 0.3, quality: [0, 3], weights: 'SlightlyImproved' }], [{ table: 'Common', p: 0.1 }, none(0.05), gear('Armor', 0.1, 'SlightlyImproved'), none(0.075)]] },
+  penitent: { pools: [[{ table: 'Choir', p: 0.3, quality: [0, 3], weights: 'SlightlyImproved' }], [{ table: 'Common', p: 0.1 }, none(0.05), gear('Armor', 0.1, 'SlightlyImproved'), none(0.075)]] },
+  cantor: { pools: [[{ table: 'Choir', p: 0.3, quality: [0, 3], weights: 'SlightlyImproved' }], [{ table: 'Common', p: 0.1 }, none(0.05), gear('Armor', 0.1, 'SlightlyImproved'), none(0.075)]] },
+  // elites are the exception to scarcity: a piece of gear that is Rare or better, every time
   carapax: { pools: [[{ table: 'Carapax', p: 1, rolls: [2, 3] }], [{ table: 'Gear', p: 1, quality: [2, 4], weights: 'Elite' }]] },
+  warden: { pools: [[{ table: 'Carapax', p: 1, rolls: [2, 3] }], [{ table: 'Gear', p: 1, quality: [2, 4], weights: 'Elite' }]] },
 };
 
-const crate = { pools: [[{ table: 'Crate', p: 0.5, quality: [0, 2] }]] };
+// breakables use the placement rates of the reference: crates and barrels 0.5, pots 0.3, furniture 0.15
+const crate = { pools: [[{ table: 'Crate', p: 0.5 }]] }, barrel = { pools: [[{ table: 'Barrel', p: 0.5 }]] };
 const jar = { pools: [[{ table: 'Jar', p: 0.3 }]] };
 const furniture = { pools: [[{ table: 'Furniture', p: 0.15 }]] };
 export const PROP_DROPPERS = {
-  crate, crateStack: crate, crates: crate, barrel: crate, barrels: crate,
-  jars: jar, brokenVat: jar, vat: jar, crystals: jar,
-  table: furniture, chair: furniture, bookshelf: furniture, alchemyTable: furniture, cage: furniture, books: furniture, weapons: furniture, statue: furniture, brazier: furniture, violetBrazier: furniture,
+  crate, crateStack: crate, crates: crate, sacks: crate, barrel, barrels: barrel, bucket: barrel,
+  jars: jar, brokenVat: jar, vat: jar, crystals: jar, jarShelf: jar, glassware: jar, urn: jar,
+  table: furniture, chair: furniture, bookshelf: furniture, alchemyTable: furniture, cage: furniture, books: furniture, weapons: furniture, statue: furniture, brazier: furniture, violetBrazier: furniture, tank: furniture, machine: furniture, cauldron: furniture, lamp: furniture,
   coffin: { pools: [[{ table: 'Coffin', p: 0.5, quality: [0, 3], weights: 'SlightlyImproved' }]] },
-  // a treasure chest always pays: coins and an orb, a piece of gear that is Magic or better, and usually shards
+  // A treasure chest always pays: coins and an orb, a piece of gear that is Rare or better, and usually
+  // shards. This is deliberately richer than the reference's chests, which hold mostly food.
   chest: { pools: [
-    [{ table: 'Gear', p: 1, quality: [1, 4], weights: 'Elite', mandatory: [{ kind: 'gold', amount: [18, 30] }, { kind: 'orb', amount: [1, 1] }] }],
+    [{ table: 'Gear', p: 1, quality: [2, 4], weights: 'Elite', mandatory: [{ kind: 'gold', amount: [18, 30] }, { kind: 'orb', amount: [1, 1] }] }],
     [{ table: 'Hoard', p: 0.8 }],
   ] },
 };
@@ -87,6 +94,7 @@ function tryDrop(d, ctx, out) {
   const rnd = ctx.rnd;
   for (const m of d.mandatory || []) out.push({ kind: m.kind, amount: randInt(rnd, m.amount) });
   if (rnd() > d.p) return false;
+  if (!d.table) return true; // an empty dropper still wins its pool
   const table = LOOT_TABLES[d.table], tot = table.reduce((s, e) => s + e.chance, 0);
   for (let n = randInt(rnd, d.rolls || [1, 1]); n > 0; n--) {
     let r = rnd() * tot, entry = table[table.length - 1];

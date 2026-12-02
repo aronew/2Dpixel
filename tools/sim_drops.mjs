@@ -19,4 +19,4 @@ function sim(name, def) {
 console.log(`${N} rolls each, loot setting ${loot} (every kill also pays its coins, not counted here)`);
 for (const [k, def] of Object.entries(DROPPERS)) sim(k, def);
 console.log('--- breakables');
-for (const k of ['crate', 'jars', 'table', 'coffin', 'chest']) sim(k, PROP_DROPPERS[k]);
+for (const k of ['crate', 'barrel', 'jars', 'table', 'coffin', 'chest']) sim(k, PROP_DROPPERS[k]);

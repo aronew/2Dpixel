@@ -42,7 +42,7 @@ export class Particles {
   // melee crescent: sweeps from (ang - arc/2) to (ang + arc/2) in `dir`, thick white-hot edge
   slash(x, y, ang, dir, r0, r1, arc, ramp, life = 0.2, z = 12) { return this.add({ t: 'slash', x, y, z, ang, dir, r0, r1, arc, ramp, life }); }
   // big muzzle flash: forward spike + side petals + hot core, 3 beats
-  muzzle(x, y, ang, size, ramp, z = 12) { this.add({ t: 'muzzle', x, y, z, ang, size, ramp, life: 0.09 }); }
+  muzzle(x, y, ang, size, ramp, z = 12, big = false) { this.add({ t: 'muzzle', x, y, z, ang, size, ramp, big, seed: Math.random() * 100, life: big ? 0.11 : 0.09 }); }
   // thick expanding shockwave band
   shock(x, y, r0, r1, life, ramp, z = 6, thick = 3) { this.add({ t: 'shock', x, y, z, r0, r1, life, ramp, thick }); }
   // directional impact star: a 3-beat burst (pip -> star -> scattered pixels) oriented along `ang`
@@ -90,6 +90,7 @@ export class Particles {
   clearTelegraphs() { this.list = this.list.filter((p) => p.t !== 'tele' && p.t !== 'pool'); }
   update(dt) {
     for (const p of this.list) {
+      if (p.once) { if (p.ticked) p.age = p.life + 1; p.ticked = true; continue; } // one-frame primitives: drawn once, gone on the next update
       p.age += dt;
       if (p.t === 'soul') {
         p.trail.push([p.x, p.y - p.z]); if (p.trail.length > 6) p.trail.shift();
@@ -113,13 +114,39 @@ export class Particles {
     G.d.fill(0); M.d.fill(0);
     const cx = Math.round(camX), cy = Math.round(camY);
     for (const p of this.list) {
-      const t = p.age / p.life;
+      const t = p.once ? 0 : p.age / p.life;
       const sx = Math.round(p.x - cx), sy = Math.round(p.y - p.z - cy);
       if (p.t === 'spark') {
         const k = Math.max(0, Math.min(p.ramp.length - 1, Math.round((1 - t) * (p.ramp.length - 1))));
         G.set(sx, sy, p.ramp[k]);
         const sp = Math.hypot(p.vx, p.vy);
         if (sp > 60) G.set(Math.round(sx - p.vx / sp), Math.round(sy - p.vy / sp), p.ramp[Math.max(0, k - 2)]);
+      } else if (p.t === 'beam') {
+        // thick energy beam: white-hot core, bright sheath, dithered edge, pulses racing down its length
+        const c = Math.cos(p.ang), s2 = Math.sin(p.ang), tm = p.ph || 0;
+        for (let a = 0; a <= p.len; a += 0.5) {
+          const ww = Math.max(0.6, p.w * (a < 8 ? 0.45 + a / 14.5 : 1) + Math.sin(a * 0.33 - tm * 40) * Math.min(1.1, p.w * 0.22));
+          const band = (((a - tm * 460) % 52) + 52) % 52 < 6, n = Math.ceil(ww + 1);
+          for (let b = -n; b <= n; b += 0.5) {
+            const k = Math.abs(b) / ww; if (k > 1.25) continue;
+            const X = Math.round(sx + a * c - b * s2), Y = Math.round(sy + a * s2 + b * c);
+            const col = k < 0.24 ? p.ramp[5] : k < 0.5 ? (band ? p.ramp[5] : p.ramp[4]) : k < 0.8 ? p.ramp[band ? 4 : 3] : k < 1 ? p.ramp[2] : bayer(X, Y) < 0.5 ? p.ramp[1] : null;
+            if (col) G.set(X, Y, col);
+          }
+        }
+      } else if (p.t === 'arc') {
+        // jagged lightning, re-rolled every frame so it crackles
+        const x0 = p.x - cx, y0 = p.y - cy, x1 = p.x1 - cx, y1 = p.y1 - cy, d = Math.hypot(x1 - x0, y1 - y0) || 1, n = Math.max(2, Math.ceil(d / 8)), nx = -(y1 - y0) / d, ny = (x1 - x0) / d;
+        let px = x0, py = y0; const hot = t < 0.55;
+        for (let i = 1; i <= n; i++) {
+          const u = i / n, j = i === n ? 0 : (Math.random() - 0.5) * 11 * Math.sin(u * Math.PI), tx = x0 + (x1 - x0) * u + nx * j, ty = y0 + (y1 - y0) * u + ny * j, sl = Math.ceil(Math.hypot(tx - px, ty - py));
+          for (let q = 0; q <= sl; q++) { const X = Math.round(px + (tx - px) * q / sl), Y = Math.round(py + (ty - py) * q / sl); G.set(X, Y, hot ? [255, 255, 255] : p.ramp[4]); if (hot) { G.set(X + 1, Y, p.ramp[4]); G.set(X, Y + 1, p.ramp[3]); G.set(X - 1, Y, p.ramp[3]); } }
+          if (hot && i < n && Math.random() < 0.3) { const bx = tx + (Math.random() - 0.5) * 14, by = ty + (Math.random() - 0.5) * 10, bl = Math.ceil(Math.hypot(bx - tx, by - ty)); for (let q = 0; q <= bl; q++) G.set(Math.round(tx + (bx - tx) * q / bl), Math.round(ty + (by - ty) * q / bl), p.ramp[3]); }
+          px = tx; py = ty;
+        }
+      } else if (p.t === 'halo') {
+        // orbiting ring around a hovering sphere: two tilted ellipses with bright beads
+        for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2 + p.ph; G.set(Math.round(sx + Math.cos(a) * p.r), Math.round(sy + Math.sin(a) * p.r * 0.38), p.ramp[i % 10 < 3 ? 5 : 3]); G.set(Math.round(sx + Math.cos(-a) * p.r * 0.5), Math.round(sy + Math.sin(-a) * p.r), p.ramp[i % 10 < 2 ? 4 : 2]); }
       } else if (p.t === 'slash') {
         const prog = Math.min(1, t / 0.45), fade = t < 0.45 ? 1 : 1 - (t - 0.45) / 0.55;
         const a0 = p.ang - p.dir * p.arc / 2, sweep = p.arc * prog;
@@ -142,6 +169,18 @@ export class Particles {
         for (let a = -2; a <= L; a++) { const wdt = Math.max(0, Math.round((1 - a / L) * (beat === 2 ? 1 : 2.5))); for (let b = -wdt; b <= wdt; b++) put(a, b, p.ramp[Math.abs(b) < wdt * 0.5 && a < L * 0.6 ? 5 : a < L * 0.75 ? 4 : 3]); }
         if (beat < 2) for (const sgn of [-1, 1]) for (let i = 1; i <= L * 0.45; i++) put(i * 0.6, sgn * i * 0.75, p.ramp[i < 3 ? 5 : 3]);
         for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) if (a * a + b * b <= (beat === 0 ? 9 : 4)) put(a, b, p.ramp[a * a + b * b < 3 ? 5 : 4]);
+        if (p.big) {
+          // big gun flash: a fan of long tapering blades around the barrel line, white-hot at the root,
+          // re-rolled per shot (p.seed) so every flash has its own shape, plus a hot bloom at the muzzle
+          const W = [255, 255, 255], k = beat === 0 ? 1 : beat === 1 ? 0.8 : 0.4, sd = p.seed || 0;
+          const blades = [[0, 2.1, 2], [0.42, 1.25, 1], [-0.42, 1.25, 1], [0.9, 0.85, 1], [-0.9, 0.85, 1], [1.5, 0.5, 0], [-1.5, 0.5, 0], [2.5, 0.35, 0], [-2.5, 0.35, 0]];
+          blades.forEach(([off, len, wd], bi) => {
+            const j = Math.sin(sd * 12.9898 + bi * 78.233) * 43758.5453, r = j - Math.floor(j), an = off + (r - 0.5) * 0.22, ln = p.size * len * (0.75 + r * 0.5) * k;
+            const ca = Math.cos(an), sa = Math.sin(an);
+            for (let d = 2; d <= ln; d += 0.5) { const u = d / ln, w = Math.max(0, wd * (1 - u)); for (let o = -w; o <= w; o += 0.5) put(d * ca - o * sa, d * sa + o * ca, u < 0.35 ? W : u < 0.6 ? p.ramp[5] : u < 0.85 ? p.ramp[4] : p.ramp[3]); }
+          });
+          const R = beat === 0 ? 5 : beat === 1 ? 4 : 2; for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const d2 = a * a + b * b; if (d2 <= R * R) put(a + 1, b, d2 < R * R * 0.45 ? W : p.ramp[5]); }
+        }
       } else if (p.t === 'shock') {
         const r = p.r0 + (p.r1 - p.r0) * (1 - Math.pow(1 - t, 3)), th = Math.max(1, p.thick * (1 - t)), n = Math.ceil(r * 7);
         for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; for (let d = 0; d < th; d++) { const rr = r - d, k = d === 0 ? 5 : d < th * 0.5 ? 4 : 2; G.set(Math.round(sx + Math.cos(a) * rr), Math.round(sy + Math.sin(a) * rr * 0.7), p.ramp[Math.max(1, Math.round(k - t * 3))]); } }
