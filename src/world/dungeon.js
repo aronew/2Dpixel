@@ -177,7 +177,7 @@ function rasterise(S, seed, floor) {
     const p = S.placed[c.placed];
     return { x: (ox + p.ax * CS + c.area.x) * 16, y: (oy + p.ay * CS + c.area.y) * 16, r: c.area.r * 16, type: c.type, group: c.group, enemies: c.enemies };
   });
-  return furnish({ w: W, h: H, cells, seed, rooms, start, exit, zones, spawns, corridors, chasm, reach: seen, gen: 'chunks', attempts: S.attempts, chunks: S.placed.map((p) => ({ name: p.chunk.name, role: p.role, at: [p.ax, p.ay] })) });
+  return furnish({ w: W, h: H, floorN: floor, cells, seed, rooms, start, exit, zones, spawns, corridors, chasm, reach: seen, gen: 'chunks', attempts: S.attempts, chunks: S.placed.map((p) => ({ name: p.chunk.name, role: p.role, at: [p.ax, p.ay] })) });
 }
 
 export function generateFloor(seed = 1, opts = {}) {
@@ -209,7 +209,15 @@ function furnish(map) {
   let woke = null; for (let d = 0; d < start.w && !woke; d++) for (const x of [start.cx + d, start.cx - d]) if (cells[(start.y - 1) * W + x] === WALL && open(x, start.y + 1)) { woke = [x, start.y]; break; }
   map.wokeAt = woke || [start.cx, start.y];
   map.spawnAt = nearest(map.wokeAt[0] + 3, map.wokeAt[1] + 4, open);
-  map.stairAt = nearest(exit.cx, exit.cy, open);
+  // Floors join through doors, the way the reference links its areas: an exit chunk whose door leads on,
+  // and an entrance chunk with a spawn point just inside its own door. A door needs solid back wall
+  // behind it and clear floor in front; the nearest such spot to the middle of the room's back wall.
+  const backWall = (r, avoid) => { for (let d = 0; d < r.w; d++) for (const x of [r.cx + d, r.cx - d]) { if (x < r.x + 1 || x > r.x + r.w - 2) continue; let fine = !(avoid && Math.abs(avoid[0] - x) < 5); for (let i = -1; i <= 1 && fine; i++) if (cells[(r.y - 1) * W + x + i] !== WALL || cells[(r.y - 2) * W + x + i] !== WALL || !ok(x + i, r.y) || !ok(x + i, r.y + 1)) fine = false; if (fine) return [x, r.y]; } return null; };
+  map.exitDoor = backWall(exit);
+  map.stairAt = map.exitDoor ? [map.exitDoor[0], map.exitDoor[1]] : nearest(exit.cx, exit.cy, open);
+  if (map.floorN > 1) { // below the first floor the hero walks in through a door instead of waking in a vat
+    const at = backWall(start); if (at) { map.entryDoor = at; map.spawnAt = nearest(at[0], at[1] + 2, open); map.wokeAt = null; }
+  }
   Object.assign(map, { biome: 'vat', captives: [], memory: null, keepers: [], locks: [], key: null, secrets: [], spikes: [], arrows: [], plates: [], sets: [], sections: SECTIONS.map(([id, name]) => ({ id, name })) });
   // hazards guard treasure or tax a corridor; each can be read from outside and passed by timing or a dash.
   // No pressure plates: arrow lanes loose on a steady beat, spikes rise on theirs.

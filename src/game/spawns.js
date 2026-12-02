@@ -6,7 +6,7 @@
 // Groups never mix factions, as in the reference. The Choir fields a front-liner (penitent) with
 // casters (acolytes) behind it; the vermin are swarms (biters), runners (imps) and spitters. An
 // elite leads only two of the Choir's seven Big groups. `minFloor` holds a group back until deeper.
-const P = 'penitent', A = 'acolyte', B = 'biter', I = 'imp', S = 'spitter', C = 'carapax';
+const P = 'penitent', A = 'acolyte', B = 'biter', I = 'imp', S = 'spitter', C = 'elite'; // an elite is a Choirmaster: an Acolyte with five times the life (the reference's elite caster)
 export const SPAWN_COLLECTIONS = {
   Small: [
     { name: 'Novices', enemies: [P, A, A] }, { name: 'Lookouts', enemies: [A, A, A] }, { name: 'Flagellants', enemies: [P, P, A] },
@@ -23,13 +23,13 @@ export const SPAWN_COLLECTIONS = {
   Big: [
     { name: 'Choir Cell', enemies: [P, P, A, A, A] }, { name: 'Firing Line', enemies: [P, A, A, A, A] }, { name: 'Procession', enemies: [P, P, P, A, A] },
     { name: 'Vigil', enemies: [P, P, A, A, A] }, { name: 'Cloister', enemies: [P, A, A, A, A] },
-    { name: 'Shell-guard', enemies: [C, P, A, A, A], minFloor: 2 }, { name: 'Shell-choir', enemies: [C, A, A, A, A], minFloor: 2 },
+    { name: 'High Choir', enemies: [C, P, A, A, A], minFloor: 2 }, { name: 'Choirmaster', enemies: [C, A, A, A, A], minFloor: 2 },
     { name: 'Hatchery', enemies: [S, S, B, B, B] }, { name: 'Kennel', enemies: [I, I, I, B, B] }, { name: 'Warren', enemies: [I, I, S, S, B] },
     { name: 'Spit-pit', enemies: [S, S, S, B, B] }, { name: 'Tide', enemies: [B, B, B, B, B] }, { name: 'Hunt', enemies: [I, B, B, B, S] },
   ],
 };
 
-export const factionOf = (g) => (g.enemies.some((k) => k === 'penitent' || k === 'acolyte' || k === 'carapax') ? 'choir' : 'vermin');
+export const factionOf = (g) => (g.enemies.some((k) => k === 'penitent' || k === 'acolyte' || k === 'elite') ? 'choir' : 'vermin');
 // a uniform pick from the size class; pass a faction to keep a whole room to one side
 export function pickGroup(type, floor = 1, rnd = Math.random, faction = null) {
   const pool = (SPAWN_COLLECTIONS[type] || []).filter((g) => (g.minFloor || 1) <= floor && (!faction || factionOf(g) === faction));

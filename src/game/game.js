@@ -8,7 +8,7 @@ import { RGB } from '../art/palette.js';
 import { framesFor } from '../art/sheets.js';
 import { Particles } from '../render/particles.js';
 import { text, textOutlined, drawStinger, drawReading } from '../render/hud.js';
-import { stairSprite, spikeFrames, arrowSprites } from '../scenes/dungeonScene.js';
+import { stairSprite, doorSprite, spikeFrames, arrowSprites } from '../scenes/dungeonScene.js';
 import { rollItem, deriveStats, itemScore, RARITY } from './loot.js';
 import { DROPPERS, rollDrops } from './drops.js';
 import { pickGroup, difficultyOf, DIFFICULTY_ORDER } from './spawns.js';
@@ -371,7 +371,7 @@ export class Game {
   dropsFor(e) {
     const D = e.D, n = Math.round(D.xp * 0.5 + Math.random() * D.xp * 0.4);
     for (let i = 0; i < Math.min(8, Math.ceil(n / 3)); i++) { this.dropLoot(e.x, e.y, 'gold'); this.loot[this.loot.length - 1].amount = 3; }
-    const def = DROPPERS[e.kind];
+    const def = e.elite ? DROPPERS.elite : DROPPERS[e.kind];
     if (def) for (const d of rollDrops(def, { level: this.floor, loot: difficultyOf(this.settings).loot, needy: this.profile.potions < (this.stats.potionCap || 3) || this.player.hp < this.player.maxHp })) this.giveDrop(e.x, e.y, d);
   }
   giveDrop(x, y, d) {
@@ -532,7 +532,7 @@ export class Game {
     if (e.hp <= 0) this.killEnemy(e, dirX, dirY);
   }
   killEnemy(e, dx, dy) {
-    e.dead = true; this.kills++; this.dropsFor(e); this.gainXp(e.D.xp * difficultyOf(this.settings).xp / 100);
+    e.dead = true; this.kills++; this.dropsFor(e); this.gainXp((e.elite ? 45 : e.D.xp) * difficultyOf(this.settings).xp / 100);
     if (this.stats.animaKill) this.anima = Math.min(this.maxAnima, this.anima + this.stats.animaKill);
     if (this.stats.burnSpread && e.burn > 0) for (const o of this.enemies) if (!o.dead && o !== e && Math.hypot(o.x - e.x, o.y - e.y) < 60) o.burn = 3;
     if (this.stats.lifeOnKill) { const p = this.player; p.hp = Math.min(p.maxHp, p.hp + this.stats.lifeOnKill); }
@@ -897,7 +897,7 @@ export class Game {
     const map = this.map, reach = map.reach, p = this.player;
     const stand = (x, y) => !this.solidAt(x, y) && !this.solidAt(x - 5, y) && !this.solidAt(x + 5, y) && (!reach || reach[Math.floor(y / T) * map.w + Math.floor(x / T)]);
     const post = (kind, x, y, room, pack) => { this.spawnEnemy(x, y, kind, true); const e = this.enemies[this.enemies.length - 1]; e.dormant = true; e.home = [x, y]; e.pack = pack; e.room = room; e.spawnT = 0; e.wt = Math.random() * 3; return e; };
-    const scatter = (kinds, cx, cy, r, room, pack) => { for (const kind of kinds) { if (!this.chars[kind]) continue; for (let k = 0; k < 20; k++) { const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * r, x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr * 0.7; if (stand(x, y)) { const e = post(kind, x, y, room, pack); if (room) e.guard = true; break; } } } };
+    const scatter = (kinds, cx, cy, r, room, pack) => { for (const k0 of kinds) { const kind = k0 === 'elite' ? 'acolyte' : k0; if (!this.chars[kind]) continue; for (let k = 0; k < 20; k++) { const a = Math.random() * 6.283, rr = Math.sqrt(Math.random()) * r, x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr * 0.7; if (stand(x, y)) { const e = post(kind, x, y, room, pack); if (room) e.guard = true; if (k0 === 'elite') this.makeElite(e); break; } } } };
     let pack = 0;
     for (const c of map.spawns) { if (Math.hypot(c.x - p.x, c.y - p.y) < 190) continue; scatter(c.enemies, c.x, c.y, c.r, null, ++pack); }
     for (const r of map.rooms) {
@@ -909,11 +909,12 @@ export class Game {
         if (at) { const b = post('alchemist', at[0], at[1], r, tag); b.guard = true; b.maxHp = b.hp = Math.round(ALCHEMIST.hp * (1 + (this.floor - 1) * 0.35) * difficultyOf(this.settings).life / 100); r.boss = b; }
         continue;
       }
-      // a guarded room holds two groups, three if it is big; the stair's keeper is a Big group led by the Carapax
+      // a guarded room holds two groups, three if it is big, all of one faction. The way on is kept by a
+      // Choirmaster and its choir: no machines, nothing that does not belong to the Choir.
+      const side = r.isExit ? 'choir' : Math.random() < 0.5 ? 'choir' : 'vermin';
       const sizes = r.isExit ? ['Big', 'Medium'] : r.big ? ['Big', 'Medium', 'Small'] : ['Medium', 'Small'];
-      const side = r.isExit ? 'choir' : Math.random() < 0.5 ? 'choir' : 'vermin';   // one faction holds a room
-      sizes.forEach((size, i) => { const g = pickGroup(size, this.floor, Math.random, side), at = spot(4); if (g && at) scatter(g.enemies.filter((k) => k !== 'carapax'), at[0], at[1], 28, r, tag); });
-      if (this.chars.carapax && (r.isExit || (r.big && side === 'choir'))) { const at = stand((r.cx + 0.5) * T, (r.y + 3) * T) ? [(r.cx + 0.5) * T, (r.y + 3) * T] : spot(); if (at) post('carapax', at[0], at[1], r, tag).guard = true; }
+      sizes.forEach((size) => { const g = pickGroup(size, this.floor, Math.random, side), at = spot(4); if (g && at) scatter(g.enemies.filter((k) => k !== 'elite'), at[0], at[1], 28, r, tag); });
+      if (r.isExit) { const at = stand((r.cx + 0.5) * T, (r.y + 4) * T) ? [(r.cx + 0.5) * T, (r.y + 4) * T] : spot(); if (at) { const e = post('acolyte', at[0], at[1], r, tag); e.guard = true; this.makeElite(e); } }
     }
   }
   populateRooms() {
@@ -962,6 +963,12 @@ export class Game {
       }
     }
   }
+  // An elite is a tougher version of an ordinary enemy, as in the reference (its elite caster has about
+  // five times the life of the plain one): more life, a wider volley, a violet cast, and an elite's drops.
+  makeElite(e) {
+    e.elite = true; e.maxHp = e.hp = Math.round(e.hp * 4.9); e.tintE = [1.25, 0.8, 1.45];
+    e.light.r = 80; e.light.i = e.light.base = 0.9; e.light.c = [0.8, 0.5, 1.0];
+  }
   wakePack(e) {
     if (!e.dormant) return; e.dormant = false; e.alerted = true; e.alertT = 0.55; audio.play('alert', e); audio.vox(e, 'alert');
     for (const o of this.enemies) if (o.dormant && o.pack === e.pack) { o.dormant = false; o.alerted = true; o.alertT = 0.55 + Math.random() * 0.2; }
@@ -994,7 +1001,7 @@ export class Game {
       if (!guards.length) { room.cleared = true; if (room.isExit) this.tryOpenStair(true); }
       else {
         room.active = true; this.activeRoom = room; this.raiseGates(room); room.guards0 = guards.length; room.reinforced = !!room.boss;
-        this.banner = room.isExit ? { text: 'Guardians of the Stair', sub: 'The way down is sealed', t: 0, col: '#c2664a' } : { text: 'Ambush', sub: 'The gates slam shut', t: 0, col: '#c2664a' };
+        this.banner = room.isExit ? { text: this.map.gen === 'chunks' ? 'The Choirmaster' : 'Guardians of the Stair', sub: this.map.gen === 'chunks' ? 'The door on is barred while it sings' : 'The way down is sealed', t: 0, col: '#c2664a' } : { text: 'Ambush', sub: 'The gates slam shut', t: 0, col: '#c2664a' };
         for (const e of guards) { e.guard = false; this.wakePack(e); e.dormant = false; e.alerted = true; e.alertT = 0.55 + Math.random() * 0.25; }
         const b = room.boss;
         if (b && !b.dead) {
@@ -1028,7 +1035,7 @@ export class Game {
   openPortal(r) {
     // the stair stands where the generator put it: the reachable open tile nearest the room's centre
     const st = this.S.stair, x = st ? st.x : (r.cx + 0.5) * T, y = st ? st.y : (r.cy + 0.5) * T;
-    if (st) { const im = stairSprite(true); this.R.setImage(st.mesh, im.img, im.emi); }
+    if (st) { const im = st.door ? doorSprite(true) : stairSprite(true); this.R.setImage(st.mesh, im.img, im.emi); }
     const L = { x, y: y - 10, r: 160, c: [1.0, 0.8, 0.55], i: 0.9, base: 0.9 }; this.S.lights.push(L);
     this.portal = { x, y, t: 0, L }; audio.play('gate_down', { x, y });
     this.P.smoke(x, y, 14, [70, 66, 80], 50); this.P.gibs(x, y, 14, [RGB.stone[2], RGB.stone[3]], 90); this.addTrauma(0.35);
@@ -1084,7 +1091,7 @@ export class Game {
     if (!this.outing) return;
     if (this.outing === 'spire') {
       for (const q of this.locks) this.remove(q.m); this.locks = []; this.lockCells = null; this.dropWards(99); this.stage = 9; o.beat = 1;
-      this.banner = { text: this.floor === 1 ? 'The Vat Depths' : 'Spire Floor ' + this.floor, sub: 'Find the stair down. Its keeper will not let you pass.', t: -0.6, col: '#3fe0c8', hold: 3.2, goal: true };
+      this.banner = { text: this.floor === 1 ? 'The Vat Depths' : 'Spire Floor ' + this.floor, sub: 'Find the door on. Its keeper will not let you pass.', t: -0.6, col: '#3fe0c8', hold: 3.2, goal: true };
       if (this.floor >= 2) this.cardDue = 1.6;   // a card on every stair down
       return;
     }
@@ -1174,7 +1181,7 @@ export class Game {
   }
   // ---- one goal at a time. Each follows from the last, and says why (see GOALS at the top of the file).
   stageInfo(s = this.stage) {
-    if (this.outing === 'spire') { const ex = this.map.exit, boss = !!(ex && ex.boss), done = ex && ex.cleared; return { text: done ? 'Take the stair down' : boss ? 'Defeat the Alchemist' : "Defeat the stair's keeper", why: done ? 'The way is open.' : 'The stair is sealed while its keeper lives.', head: 'Spire Floor ' + this.floor, say: '' }; }
+    if (this.outing === 'spire') { const ex = this.map.exit, boss = !!(ex && ex.boss), done = ex && ex.cleared; return { text: done ? 'Go through the door' : boss ? 'Defeat the Alchemist' : 'Defeat the Choirmaster', why: done ? 'The way on is open.' : 'The door on is barred while its keeper lives.', head: 'Spire Floor ' + this.floor, say: '' }; }
     if (this.outing === 'district') return { text: 'Find a way down', why: 'Cellar doors lead under the Quarter. Each is marked.', head: 'The Fallen Quarter', say: '' };
     if (this.outing === 'vat' && s >= 9) return { text: 'Bring them to the lift', why: 'The way you came down.', head: 'Get Them Out', say: '' };
     if (this.outing === 'shrine') return this.escape ? { text: 'Run for the lift  ' + Math.max(0, Math.ceil(this.escape.t)) + 's', why: this.escape.t > 0 ? 'The Blight is rising.' : 'The Blight has you. Move!', head: 'The Blight Rises', say: '' } : { text: 'Find the Anima Shard', why: 'A memory of yours is held in this shrine.', head: 'The Orun Shrine', say: '' };
@@ -1500,7 +1507,7 @@ export class Game {
         if (Math.random() < dt * 40) P.add({ t: 'spark', x: e.x + rnd(-4, 4), y: e.y - 6, z: rnd(2, 10), vx: 0, vy: 0, vz: rnd(15, 40), g: 0, life: 0.3, ramp: RGB.ember, drag: 1 });
         if (e.st <= 0) {
           const lead = Math.min(0.7, d / 130) * 0.8, a = Math.atan2(p.y + p.vy * lead - 8 - (e.y - 12), p.x + p.vx * lead - e.x);   // they lead their shots
-          for (const o of [-0.2, 0, 0.2]) this.enemyShoot(e, a + o, 140, this.orbImg, 30); audio.play('acolyte_cast', e); audio.vox(e, 'attack');
+          for (const o of e.elite ? [-0.4, -0.2, 0, 0.2, 0.4] : [-0.2, 0, 0.2]) this.enemyShoot(e, a + o, 140, this.orbImg, 30); audio.play('acolyte_cast', e); audio.vox(e, 'attack');
           P.flash(e.x, e.y - 6, 5, 0.1, RGB.ember, 8); this.pulse(e.x, e.y - 12, 90, [1, 0.5, 0.2], 1.0, 8);
           e.state = 'move'; e.cd = rnd(4.5, 5.5); e.light.i = 0.35; e.repos = rnd(0.5, 0.8); e.flank = -e.flank;
         }
@@ -1584,6 +1591,7 @@ export class Game {
     u.flash.value = e.flash > 0 ? (e.D.boss ? 0.28 : e.D.big ? 0.5 : 0.7) : 0;
     u.tint.value.setRGB(1, tint ? 0.55 : 1, tint ? 0.5 : 1);
     if (e.D.tintRGB && !tint) u.tint.value.setRGB(e.D.tintRGB[0], e.D.tintRGB[1], e.D.tintRGB[2]);
+    if (e.tintE && !tint) u.tint.value.setRGB(e.tintE[0], e.tintE[1], e.tintE[2]);
     if (e.ward > 0 && Math.floor(this.t * 10) % 3 === 0) u.tint.value.setRGB(0.85, 0.7, 1.25);
     if (e.tintC) u.tint.value.setRGB(e.tintC[0], e.tintC[1], e.tintC[2]);
     if (e.spawnT > 0 && e.kind !== 'alchemist') u.tint.value.setRGB(0.35, 0.2, 0.6);

@@ -24,8 +24,8 @@ The sections below predate this and are partly stale. Current state of the dunge
   `?gen=rooms` (add `&open` for the district).
 - **Kept from before:** audio, the combat rework (guns, cards, stagger, siphon), walked stairs,
   spikes and timed arrow lanes (no pressure plates), the rebuilt town and interiors, the lab look.
-- **On the back burner** (`ENEMY_ROLES = false` in `game.js`): the Cantor, the Penitent's front
-  plate, and the Warden as stair keeper. Don't re-enable without asking.
+- **On the back burner** (`ENEMY_ROLES = false` in `game.js`): the Cantor and the Penitent's front
+  plate. Don't re-enable without asking.
 - **Tuned from the kit:** camps come from spawn areas (`src/game/spawns.js`: faction-pure groups of
   3/4/5, Small chances 0.3 to 1.0); drops use pools (`src/game/drops.js`, including the reference's
   empty droppers); enemy health tiers and near-flat XP follow the reference ratios; the Settings
@@ -40,8 +40,13 @@ The sections below predate this and are partly stale. Current state of the dunge
   slowdown); mob speeds capped at 0.6 of the hero's; hero damage ×1.015 per level.
 - **Still not done from the kit:** multi-cell corridor pieces, extra decorative floor variants,
   the camera and wall margin values, block/parry/counter chances, the trapping web effect.
-- **Open question for the user:** the Carapax is the stair's keeper again because the Warden is on
-  the back burner, but an earlier rule says no unexplained machines and called the Carapax out.
+- **Doors, not stairs or portals (user, 2 Dec):** the way on is a big door in the exit room's back
+  wall (`doorSprite` in `dungeonScene.js`, `map.exitDoor`); it is sealed until the keeper dies, then
+  you walk through it. Below floor 1 the hero arrives through a door too (`map.entryDoor`). The user
+  called the old stair "tiny" and "terrible".
+- **No Carapax and no Warden (user, 2 Dec):** the user disliked both. The exit's keeper is a
+  Choirmaster: an elite Acolyte (`makeElite`: 4.9× life, five-orb volley, violet cast, elite drops),
+  the kit's "elite version of an ordinary enemy". Elite groups use it too. Don't bring either back.
 - Check tools: `node tools/gen_check.mjs` (seeds) and `node tools/sim_drops.mjs` (drop rates).
 - The user rule on reference content: use the kit's parameters freely, but layouts and names stay
   Vaelora's own.

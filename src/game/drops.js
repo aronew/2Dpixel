@@ -62,6 +62,7 @@ export const DROPPERS = {
   penitent: { pools: [[{ table: 'Choir', p: 0.3, quality: [0, 3], weights: 'SlightlyImproved' }], [common(0.1), none(0.05), gear('Armor', 0.1, 'SlightlyImproved'), none(0.075)]] },
   cantor: { pools: [[{ table: 'Choir', p: 0.3, quality: [0, 3], weights: 'SlightlyImproved' }], [common(0.1), none(0.05), gear('Armor', 0.1, 'SlightlyImproved'), none(0.075)]] },
   // elites are the exception to scarcity: a piece of gear that is Rare or better, every time
+  elite: { pools: [[{ table: 'Carapax', p: 1, rolls: [2, 3] }], [{ table: 'Gear', p: 1, quality: [2, 4], weights: 'Elite' }]] },
   carapax: { pools: [[{ table: 'Carapax', p: 1, rolls: [2, 3] }], [{ table: 'Gear', p: 1, quality: [2, 4], weights: 'Elite' }]] },
   warden: { pools: [[{ table: 'Carapax', p: 1, rolls: [2, 3] }], [{ table: 'Gear', p: 1, quality: [2, 4], weights: 'Elite' }]] },
 };

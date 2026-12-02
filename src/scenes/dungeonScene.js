@@ -88,6 +88,37 @@ export function stairSprite(open) {
   return (stairSprite[key] = { img, emi });
 }
 
+// The way between floors is a door in the back wall that you walk through. Shut: banded timber under a
+// stone arch with a violet seal. Open: the leaves are gone and warm light spills from the passage beyond.
+// `plain` is a shut door with no seal: the one the hero came in by.
+export function doorSprite(open, plain = false) {
+  const key = open ? 'o' : plain ? 'p' : 's'; if (doorSprite[key]) return doorSprite[key];
+  const w = 40, h = 46, img = new Img(w, h), emi = new Img(w, h), cx = w / 2 - 0.5;
+  const ST = [[22, 20, 30], [48, 52, 68], [78, 86, 104], [118, 128, 146]], WD = [[30, 18, 14], [58, 36, 24], [84, 54, 34], [112, 76, 46]];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = Math.abs(x - cx), top = 14, arch = y < top ? Math.hypot(dx, (top - y) * 1.15) : dx;   // distance from the opening's centre line, rounded at the top
+    if (arch > 19.5) continue;
+    if (arch > 18.5 || y === h - 1) { img.set(x, y, ST[0]); continue; }
+    if (arch > 13.5) { // the stone arch: blocks with a lit upper edge and a keystone
+      const blk = y < top ? Math.floor(Math.atan2(top - y, x - cx) * 5) : Math.floor(y / 7), seam = y >= top ? y % 7 === 0 : false;
+      let c = seam ? ST[1] : arch > 17 ? ST[3] : (blk & 1) ? ST[2] : ST[1]; if (y < 6 && dx < 3) c = ST[3];
+      img.set(x, y, c); continue;
+    }
+    if (arch > 12.5) { img.set(x, y, ST[0]); continue; }
+    if (open) { // the passage: dark, with warm light rising from the threshold
+      const g = Math.max(0, (y - 18) / (h - 18)), lit = Math.max(0, 1 - dx / 11) * g;
+      const c = [14 + lit * 190, 10 + lit * 120, 20 + lit * 50]; img.set(x, y, c); if (lit > 0.25) emi.set(x, y, [c[0], c[1] * 0.9, c[2]], 220);
+    } else {
+      const plank = Math.floor((x - 2) / 5), band = y === 20 || y === 21 || y === 36 || y === 37, gap = Math.abs(x - cx) < 0.6;
+      let c = gap ? WD[0] : band ? [70, 74, 90] : (x - 2) % 5 === 0 ? WD[0] : (plank & 1) ? WD[2] : WD[1]; if (band && (x % 6 === 2)) c = [150, 156, 170];
+      if (y < 16 && !band) c = [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8];
+      img.set(x, y, c);
+      if (!plain) { const r = Math.hypot(x - cx, (y - 28) * 1.1); if (Math.abs(r - 5) < 0.9 || (Math.abs(x - cx) < 0.9 && Math.abs(y - 28) < 5) || (Math.abs(y - 28) < 0.9 && Math.abs(x - cx) < 5)) { img.set(x, y, [176, 116, 236]); emi.set(x, y, [130, 78, 190], 230); } }
+    }
+  }
+  return (doorSprite[key] = { img, emi });
+}
+
 // floor spikes: [retracted holes, tips showing with a glint, fully risen]
 export function spikeFrames() {
   if (spikeFrames.c) return spikeFrames.c;
@@ -208,6 +239,7 @@ export function setupDungeonScene(R, map, PR = null, TA = null) {
     if (r.chest) keepOut.push([r.chest[0], r.chest[1], 3, 3]);
     if (r.secret) { keepOut.push([r.secret[0], r.secret[1], 2, 2]); keepOut.push([r.secret[0] + 1, r.secret[1], 2, 2]); }   // nothing stands in front of the hollow wall
     if (r.isExit && map.stairAt) keepOut.push([map.stairAt[0], map.stairAt[1], 2, 2]);
+    if (r === map.start && map.entryDoor) keepOut.push([map.entryDoor[0], map.entryDoor[1], 2, 3]);
     const free = (x, y, hw) => {
       const tx = Math.floor(x / T), ty = Math.floor((y - 3) / T);
       if (!floorPx(x, y - 3) || !floorPx(x - hw, y - 3) || !floorPx(x + hw, y - 3) || !floorPx(x, y + 2)) return false;
@@ -315,7 +347,11 @@ export function setupDungeonScene(R, map, PR = null, TA = null) {
     } else if (K === 'chapel') {
       // the Choir's hall: a hooded Shepherd between banners and fires, pews in two files facing it
       const mid = north.length ? north.reduce((a, b) => (Math.abs(b[0] - r.cx) < Math.abs(a[0] - r.cx) ? b : a)) : null;
-      if (mid) { const x = mid[0] * T + 8, y = mid[1] * T + 9; const save = keepOut.splice(0, keepOut.length); if (put('statue', x, y)) { for (const sx of [-1, 1]) { put('bannerM', x + sx * 26, y); if (put('brazierTall', x + sx * 50, y + 2)) lit = true; } } keepOut.push(...save); }
+      if (r.isExit && map.exitDoor) { // the door on stands where the Shepherd would: banners and fires flank it instead
+        const x = map.exitDoor[0] * T + 8, y = map.exitDoor[1] * T + 9, save = keepOut.splice(0, keepOut.length);
+        for (const sx of [-1, 1]) { put('bannerM', x + sx * 32, y); if (put('brazierTall', x + sx * 56, y + 2)) lit = true; }
+        keepOut.push(...save);
+      } else if (mid) { const x = mid[0] * T + 8, y = mid[1] * T + 9; const save = keepOut.splice(0, keepOut.length); if (put('statue', x, y)) { for (const sx of [-1, 1]) { put('bannerM', x + sx * 26, y); if (put('brazierTall', x + sx * 50, y + 2)) lit = true; } } keepOut.push(...save); }
       const cols = r.isExit ? [r.x + 3.5, r.x + r.w - 3.5] : [r.cx - 3.5, r.cx + 4.5];
       for (const cxT of cols) for (let k = 0; k < 3; k++) put('pew', cxT * T, (r.y + 5 + k * 2) * T + 8);
     } else if (K === 'pens') {
@@ -439,7 +475,13 @@ export function setupDungeonScene(R, map, PR = null, TA = null) {
     return made;
   };
   let stair = null;
-  if (map.stairAt) { const x = map.stairAt[0] * T + 8, y = map.stairAt[1] * T + 8, im = stairSprite(false); const m = R.sprite(im.img, { emi: im.emi, x, y, ax: 15, ay: 11, sortY: 2 }); meshes.push(m); stair = { x, y, mesh: m }; light(x, y - 6, 70, [0.7, 0.4, 1.0], 0.5, 0.1); }
+  if (map.exitDoor) {
+    // chunk-built floors: the way on is a door in the exit room's back wall, and the hero came in by another
+    const [dx, dy] = map.exitDoor, x = dx * T + 8, y = dy * T, im = doorSprite(false);
+    const m = R.sprite(im.img, { emi: im.emi, x, y: y + 2, ax: 20, ay: 45, sortY: y + 2 }); meshes.push(m);
+    stair = { x, y: y + 8, mesh: m, door: true }; light(x, y - 8, 90, [0.7, 0.4, 1.0], 0.7, 0.1);
+    if (map.entryDoor) { const [ex, ey] = map.entryDoor, e2 = doorSprite(false, true); meshes.push(R.sprite(e2.img, { emi: e2.emi, x: ex * T + 8, y: ey * T + 2, ax: 20, ay: 45, sortY: ey * T + 2 })); }
+  } else if (map.stairAt) { const x = map.stairAt[0] * T + 8, y = map.stairAt[1] * T + 8, im = stairSprite(false); const m = R.sprite(im.img, { emi: im.emi, x, y, ax: 15, ay: 11, sortY: 2 }); meshes.push(m); stair = { x, y, mesh: m }; light(x, y - 6, 70, [0.7, 0.4, 1.0], 0.5, 0.1); }
   // chasms: baked like brine, then drowned in a dark sheet per tile so they read as a drop into nothing
   // (a cold violet-black, never the flat black of a raised wall top), with a faint mote here and there
   const chasmSet = new Set(map.chasm || []);
