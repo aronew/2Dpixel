@@ -634,4 +634,6 @@ The loop stops when the critic picks our frame as better or tied on all four pai
     - The robe is in clean bands with broad folds instead of 1px scratches, and the tears are 2px wide.
   - **HUD:** the silk orb is a deep, glowing violet liquid with a bright meniscus and sparks (no diagonal stripes).
     The shard icon is a faceted crystal.
-- **Still open:** ground-strip variety and value bands on the mid-ground masses.
+- **Mid-ground masses:** stronger lit-edge and ridge values (three clear values) and a thin haze-lit rim along
+  their top edges.
+- **Still open:** ground-strip variety.

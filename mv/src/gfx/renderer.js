@@ -269,10 +269,11 @@ void main(){
     float bump = clamp((c0 - cl) * 9.0, -1.0, 1.0); bump = floor(bump * 2.0 + 0.5) / 2.0 * nearE;
     float ridge = (nearE > 0.5 && c0 > 0.56 && clumps(q + L * 2.0) < 0.56) ? 1.0 : 0.0;   // a bright crescent on top of each clump
     float crease = (nearE > 0.5 && c0 > 0.56 && clumps(q - L * 2.0) < 0.56) ? 1.0 : 0.0;   // a dark fold under each clump
-    float lum = 1.0 + shade * (0.55 * lit + 0.18 * bump + 0.26 * ridge - 0.24 * crease - 0.2 * deep);
+    float lum = 1.0 + shade * (0.8 * lit + 0.2 * bump + 0.34 * ridge - 0.28 * crease - 0.24 * deep);   // three clear values: lit rim, body, deep core
     vec3 hi = mix(col, col * vec3(1.12, 1.18, 0.86), 0.5 * shade * max(lit, ridge));   // lit faces lean to sunlit moss
     col = hi * lum;
     col = mix(col, col * vec3(0.72, 0.86, 1.02), shade * 0.55 * max(drk, 0.6 * deep));   // shadow side leans teal
+    if (lit > 0.9) col = mix(col, haze * 1.1, 0.28 * shade);   // a thin haze-lit rim along the top edge separates the mass from the air behind
   }
   if (texAmt > 0.0) {   // mottling in 3px chunks so big silhouettes read as foliage / masonry, not flat fills
     vec2 tq = floor(p / 3.0); float m = lvn(tq * 0.22) * 0.6 + lvn(tq * 0.61 + 7.0) * 0.4;
