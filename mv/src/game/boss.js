@@ -6,7 +6,7 @@ import { sfx } from '../core/audio.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const MOVES = {
-  boss_warden: { size: [3.2, 3.2], fly: false, p: [['charge', 'leap', 'leap', 'charge'], ['charge', 'leap', 'rain', 'leap']] },
+  boss_warden: { size: [3.7, 3.75], fly: false, p: [['charge', 'leap', 'leap', 'charge'], ['charge', 'leap', 'rain', 'leap']] },
   boss_matron: { size: [3.4, 3.6], fly: false, p: [['volley', 'leap', 'geyser', 'volley'], ['volley', 'leap', 'geyser', 'summon', 'rain']] },
   boss_abbess: { size: [1.6, 3.6], fly: false, p: [['dash', 'geyser', 'dash', 'orbs'], ['dash', 'geyser', 'orbs', 'leap'], ['dash', 'dash', 'geyser', 'orbs', 'rain']] },
   boss_reliquary: { size: [2.6, 3.4], fly: true, p: [['volley', 'blink', 'slam', 'volley'], ['volley', 'blink', 'slam', 'rain', 'summon']] },
@@ -66,12 +66,12 @@ export class Boss {
       case 'leap': {
         grav();
         if (this.sub === 0) { this.face = sign(dx) || this.face; this.vx = 0; step(); this.setAnim('windup'); if (this.st > 0.4) { this.sub = 1; this.st = 0; const T = 1.0; this.vy = 30 * T; this.vx = clamp((p.x - this.x) / T, -14, 14); this.ground = false; this.y += 0.1; sfx('jump'); } return; }
-        if (this.sub === 1) { this.setAnim('leap'); step(); this.atkBox = this.box(); if (this.ground && this.st > 0.15) { this.sub = 2; this.st = 0; this.vx = 0; g.shake(0.7); sfx('stomp'); g.fx.dust(this.x * 32, this.y * 32, 24, undefined, 3); g.shockwave(this.x, this.y, this.atkDmg, 9); g.pulse(this.x * 32, this.y * 32 + 20, 220, [1, 0.8, 0.5], 1.2, 0.3); } return; }
+        if (this.sub === 1) { this.setAnim('leap'); step(); this.atkBox = this.box(); if (this.ground && this.st > 0.15) { this.sub = 2; this.st = 0; this.vx = 0; g.shake(0.7); sfx('stomp'); g.fx.dust(this.x * 32, this.y * 32, 24, undefined, 3); g.shockwave(this.x, this.y, this.atkDmg, 9); g.slamFx(this.x, this.y); g.pulse(this.x * 32, this.y * 32 + 20, 220, [1, 0.8, 0.5], 1.2, 0.3); } return; }
         this.setAnim('slam'); step(); if (this.st > 0.5) this.endMove(); return;
       }
       case 'slam': {   // floating: rise above the hero, then drop
         if (this.sub === 0) { this.setAnim('idle'); this.vx = approach(this.vx, clamp(dx * 3, -12, 12), 40 * dt); this.vy = (p.y + 6 - this.y) * 4; this.move(this.vx * dt, this.vy * dt); if (this.st > 0.9) { this.sub = 1; this.st = 0; sfx('screech', this.pan(), 0.6); } return; }
-        if (this.sub === 1) { this.setAnim('slam'); this.vx = 0; this.vy = Math.max(-28, this.vy - 90 * dt); const [, hy] = this.move(0, this.vy * dt); this.atkBox = this.box(); if (hy < 0 || this.st > 1.2) { this.sub = 2; this.st = 0; g.shake(0.7); sfx('stomp'); g.fx.dust(this.x * 32, this.y * 32, 24, undefined, 3); g.shockwave(this.x, this.y, this.atkDmg, 9); for (let i = 0; i < 8; i++) { const a = Math.PI * (0.1 + 0.8 * i / 7); this.g.shoot({ x: this.x, y: this.y + 1, vx: Math.cos(a) * 9, vy: Math.sin(a) * 9, grav: 12, r: 0.3, dmg: this.atkDmg, kind: 'shard', life: 3 }); } } return; }
+        if (this.sub === 1) { this.setAnim('slam'); this.vx = 0; this.vy = Math.max(-28, this.vy - 90 * dt); const [, hy] = this.move(0, this.vy * dt); this.atkBox = this.box(); if (hy < 0 || this.st > 1.2) { this.sub = 2; this.st = 0; g.shake(0.7); sfx('stomp'); g.fx.dust(this.x * 32, this.y * 32, 24, undefined, 3); g.shockwave(this.x, this.y, this.atkDmg, 9); g.slamFx(this.x, this.y); for (let i = 0; i < 8; i++) { const a = Math.PI * (0.1 + 0.8 * i / 7); this.g.shoot({ x: this.x, y: this.y + 1, vx: Math.cos(a) * 9, vy: Math.sin(a) * 9, grav: 12, r: 0.3, dmg: this.atkDmg, kind: 'shard', life: 3 }); } } return; }
         this.setAnim('stagger'); if (this.st > 0.7) { this.hover = clamp(p.y + 4, this.arena[1] + 3, this.arena[3] - 4); this.endMove(); } return;
       }
       case 'volley': {

@@ -113,10 +113,10 @@ void main(){
   col = rock + (rim - rock) * (0.2 + 0.17 * st1 + (sp > 0.95 ? 0.08 : 0.0)) * smoothstep(1.5, 5.0, d);
   float st2 = stoneAt(p + 400.0, 36.0);
   float root = abs(sin(p.x * 0.045 + vn(p * 0.02) * 6.0) * 30.0 - mod(p.y, 60.0) + 30.0) < 1.2 && vn(p * 0.013 + 5.0) > 0.55 ? 1.0 : 0.0;
-  vec3 inner = rock * 0.88 + (rim - rock) * (0.12 + 0.1 * st2 + 0.12 * root);
+  vec3 inner = rock * 0.98 + (rim - rock) * (0.15 + 0.12 * st2 + 0.12 * root);
   col = mix(col, inner, smoothstep(12.0, 34.0, dz));
   // far from any edge the mass falls away to near-black, with only the ghost of big stones
-  col = mix(col, deep * 0.62 + (rim - rock) * 0.035 * st2, smoothstep(40.0, 120.0, dz));
+  col = mix(col, deep * 0.72 + (rim - rock) * 0.04 * st2, smoothstep(55.0, 160.0, dz));
   // the odd buried bone or skull in the band just inside an edge
   vec2 bc = floor(p / 46.0); float fos = 0.0;
   if (h2(bc + 11.3) > 0.78 && d > 7.0 && dz < 30.0) {
@@ -133,6 +133,9 @@ void main(){
     if (h2(vec2(rc, 9.0)) > 0.35 && dz < rl && abs(p.x - rx) < max(0.5, w)) col = mix(col, rock * 0.45, 0.85);
     if (h2(vec2(rc, 9.0)) > 0.35 && dz < rl && abs(p.x - rx - max(0.5, w) - 0.5) < 0.5) col = mix(col, rim, 0.25);
   }
+  // soil under a floor catches bounce light from the room above
+  if (dz < 150.0) { float op = 0.0; for (int k = -2; k <= 2; k++) op += F(p + vec2(float(k) * 30.0, dz + 7.0)) < 0.5 ? 0.2 : 0.0;
+    float bw = op * (1.0 - dz / 150.0); col = col * (1.0 + 0.9 * bw) + (rim - rock) * 0.06 * bw; }
   // a buried course of masonry here and there
   vec2 mc = floor(p / 96.0); if (h2(mc + 21.7) > 0.8 && dz > 10.0 && dz < 70.0) {
     // a collapsed fragment of wall: a ragged blob, courses that sag, stones missing, worn toward the edge
@@ -291,7 +294,7 @@ void main(){
   float sh = 1.0 - smoothstep(0.04, 0.42, l), hl = smoothstep(0.55, 0.95, l);
   col = mix(col, col * split, sh * splitAmt); col = mix(col, col * vec3(1.07, 1.0, 0.86), hl * splitAmt * 0.6);
   // vignette + darkness
-  vec2 c = uv - 0.5; float v = 1.0 - dot(c * vec2(1.0, 1.25), c * vec2(1.0, 1.25)) * vign;
+  vec2 c = uv - 0.5; float v = 1.0 - dot(c * vec2(1.0, 0.85), c * vec2(1.0, 0.85)) * vign;
   col *= clamp(v, 0.0, 1.0);
   col = mix(col, flashCol, flashAmt);
   // HUD (unlit) on top

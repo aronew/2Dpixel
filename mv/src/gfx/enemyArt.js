@@ -74,14 +74,16 @@ function ironHead(R, ex, ey, ux, uy, hh, hw, C, moss, tag = 6) {   // beveled ma
     const du = hh - Math.abs(u), dv = hw - Math.abs(v); const cap = dv < 6;
     if (du < 0.7 || dv < 0.7 || Math.abs(u) + Math.abs(v) > hh + hw - 3.7) { I.px(X, Y, '#0b0a10', tag); continue; }
     let n = null; if (du < 2.6 && du < dv) n = [ux * Math.sign(u), uy * Math.sign(u)]; else if (dv < 2.6) n = [px * Math.sign(v), py * Math.sign(v)];
-    let c = cap ? 2 : 1;
-    if (n) { const lit = -(n[0] * L[0] + n[1] * L[1]); c = lit > 0.35 ? 0 : lit < -0.35 ? 4 : 3; }
+    const edge = Math.min(du, dv); if (edge < 3.2 && hsh(Math.floor(X / (3 * k)), Math.floor(Y / (3 * k))) > 0.84) { I.px(X, Y, edge < 1.8 ? '#0b0a10' : C[4], tag); continue; }   // chips knocked out of the rim
+    const gl = -(x * L[0] + y * L[1]) / ext + (hsh(X, Y) - 0.5) * 0.12;   // face shading falls across the block from the light
+    let c = gl > 0.18 ? 1 : gl < -0.22 ? 3 : 2; if (cap) c = Math.min(3, c + 1);
+    if (n) { const lit = -(n[0] * L[0] + n[1] * L[1]); c = lit > 0.35 ? (edge < 1.6 ? 5 : 0) : lit < -0.35 ? 4 : 3; }
     else if (cap && dv < 6 && dv > 5) c = 4;   // seam between cap and core
-    else if (!cap && (Math.abs(Math.abs(v) - 7) < 1.3)) c = 3;   // iron bands
-    else if (!cap && hsh(X, Y) > 0.88) c = 2; else if (cap && hsh(X, Y) > 0.9) c = 1;
-    I.px(X, Y, C[c], tag);
+    else if (!cap && (Math.abs(Math.abs(v) - 7) < 1.3)) c = Math.abs(Math.abs(v) - 7) < 0.5 ? 4 : 3;   // iron bands
+    else if (hsh(X, Y) > 0.93) c = Math.min(4, c + 1);
+    I.px(X, Y, C[c] || '#f4f2fa', tag);
   }
-  for (const v of [-7, 7]) for (const u of [-hh + 4, 0, hh - 4]) { const x = ex + ux * u + px * v, y = ey + uy * u + py * v; I.px(Math.round(x * k), Math.round(y * k), C[0], tag); }
+  for (const v of [-7, 7]) for (const u of [-hh + 4, 0, hh - 4]) { const x = ex + ux * u + px * v, y = ey + uy * u + py * v; const X = Math.round(x * k), Y = Math.round(y * k); I.rect(X, Y, 2, 2, C[4], tag); I.px(X, Y, C[0], tag); }   // rivets: a lit head over its shadow
   for (let i = 0; i < 7; i++) {   // moss slung over the outer face, strands hanging world-down
     const v = -hw + 7 + i * ((2 * hw - 14) / 6); const x = ex + ux * (hh - 1) + px * v, y = ey + uy * (hh - 1) + py * v;
     R.ellipse(x, y, 3, 2, moss[0], tag); R.px(x - 1, y - 1, moss[1], tag); if (i % 2 === 0) R.line(x, y, x + 0.5, y + 3 + (i % 3) * 2, moss[0], 1, tag);
@@ -90,21 +92,27 @@ function ironHead(R, ex, ey, ux, uy, hh, hw, C, moss, tag = 6) {   // beveled ma
 function legs(R, pts, col, w = 2) { for (const p of pts) R.stroke(p, w, Math.max(1, w - 1), col, 4); }
 
 // ---------- regular archetypes ----------
-function crawler(P, t, pose) {   // plated grub with a bone face mask, faces right. 52x32, anchor bottom centre
-  const f = frame(52, 32); const { R, E } = f; const b = pose === 'hurt' ? 2 : Math.round(S(t * Math.PI * 2) * 0.6);
-  const ph = t * Math.PI * 2; const base = 30;
-  for (let i = 0; i < 4; i++) { const x = 12 + i * 7, sw = S(ph + i * 1.9) * 3; legs(R, [[[x, base - 7], [x + sw - 3, base - 3], [x + sw - 1, base]]], P.shD, 3); }
-  // plated, segmented shell: each plate lit on its crown
-  R.ellipse(24, base - 11 + b, 17, 10, P.sh, 2);
-  for (let k = 0; k < 4; k++) { const x = 13 + k * 7; R.ellipse(x, base - 13 + b - (k === 1 || k === 2 ? 1 : 0), 5, 7.5, P.shL, 2); R.line(x + 4, base - 19 + b, x + 4, base - 5 + b, P.shD, 1, 2); R.rect(x - 2, base - 19 + b - (k === 1 || k === 2 ? 1 : 0), 3, 1, P.shH, 2); }
-  spots(R, E, 24, base - 11 + b, 15, 8, 4, P);
-  // bone face mask: brow ridge, two sockets with burning eyes, a pair of curved mandibles
-  const fx = 41, fy = base - 9 + b;
-  R.stroke([[fx + 3, fy + 4], [fx + 10, fy + 6], [fx + 9, fy + 9]], 2, 1, P.shD, 4); R.stroke([[fx + 2, fy + 6], [fx + 7, fy + 9], [fx + 5, fy + 11]], 2, 1, P.shD, 4);
-  R.ellipse(fx, fy, 8, 7, P.belly, 2); R.ellipse(fx + 1, fy - 5, 6, 2, P.belly, 2);
-  R.ellipse(fx + 1, fy - 1, 2.5, 2.5, '#140f0c', 6); R.ellipse(fx + 6, fy, 2, 2.5, '#140f0c', 6);
-  R.rect(fx, fy - 2, 2, 2, P.eye, 6); R.rect(fx + 5, fy - 1, 2, 2, P.eye, 6); E.rect(fx, fy - 2, 2, 2, P.eye); E.rect(fx + 5, fy - 1, 2, 2, P.eye); E.px(fx + 1, fy - 3, P.acc);
-  R.line(fx - 3, fy - 6, fx - 6, fy - 12, P.shD, 1, 4); R.line(fx + 2, fy - 7, fx + 1, fy - 13, P.shD, 1, 4);
+function crawler(P, t, pose) {   // plated grub high on jointed legs, a bone face mask with hooked pincers, faces right. 56x38, anchor bottom centre
+  const f = frame(56, 38); const { R, E } = f; const b = pose === 'hurt' ? 2 : Math.round(S(t * Math.PI * 2) * 0.6);
+  const ph = t * Math.PI * 2; const base = 36; const by = base - 15 + b;
+  const farC = toHex(mixc(hex(P.shD), [0, 0, 0], 0.35));
+  const leg = (x, i, near) => { const sw = S(ph + i * 1.9) * 3.2; const lift = Math.max(0, S(ph + i * 1.9)) * 2; const kx = x + 3 + sw * 0.5, ky = by - 7 - lift; const fx = x + 6 + sw, fy = base - lift * 0.5;
+    R.stroke([[x, by + 1], [kx, ky]], near ? 3 : 2.5, 2, near ? P.shD : farC, 4); R.stroke([[kx, ky], [fx, fy]], 2, 1, near ? P.shD : farC, 4); if (near) R.px(kx, ky - 1, P.shL, 4); };
+  for (let i = 0; i < 3; i++) leg(14 + i * 9, i + 3, false);
+  // plated, segmented shell: dark underside, lit plates, a highlight on each crown, glowing pores
+  R.ellipse(25, by + 1, 18, 9, P.shD, 2); R.ellipse(25, by - 1, 17, 9, P.sh, 2);
+  for (let k = 0; k < 4; k++) { const x = 13 + k * 7.5, lift = k === 1 || k === 2 ? 1 : 0; R.ellipse(x, by - 2 - lift, 5.2, 7.2, P.shL, 2); R.line(x + 4.5, by - 8 - lift, x + 4.5, by + 5, P.shD, 1, 2); R.rect(x - 3, by - 9 - lift, 4, 1, P.shH, 2); R.px(x - 3, by - 8 - lift, P.shH, 2); }
+  spots(R, E, 25, by - 1, 15, 7, 4, P);
+  for (let i = 0; i < 3; i++) leg(10 + i * 9, i, true);
+  // bone face mask: brow ridge, sockets with burning eyes, a pair of hooked pincers thrust forward
+  const fx = 43, fy = by + 1;
+  const pin = (dy, sp) => { R.stroke([[fx + 4, fy + dy], [fx + 10 + sp, fy + dy + 1], [fx + 13 + sp, fy + dy + 4], [fx + 10 + sp, fy + dy + 6]], 2.4, 1.2, P.belly, 6); R.px(fx + 9 + sp, fy + dy, '#fbf2dc', 6); };
+  const open = pose === 'hurt' ? 0 : Math.round(Math.max(0, S(ph * 2)) * 2);
+  pin(1 - open, 0); pin(4 + open, -2);
+  R.ellipse(fx, fy - 1, 8, 7, P.belly, 6); R.ellipse(fx + 1, fy - 6, 6.5, 2.2, '#fbf2dc', 6); R.line(fx - 6, fy + 4, fx + 5, fy + 5, toHex(mixc(hex(P.belly), [60, 40, 30], 0.35)), 1, 6);
+  R.ellipse(fx + 1, fy - 2, 2.6, 2.6, '#140f0c', 6); R.ellipse(fx + 6, fy - 1, 2, 2.6, '#140f0c', 6);
+  R.rect(fx, fy - 3, 2, 2, P.eye, 6); R.rect(fx + 5, fy - 2, 2, 2, P.eye, 6); E.rect(fx, fy - 3, 2, 2, P.eye); E.rect(fx + 5, fy - 2, 2, 2, P.eye); E.px(fx + 1, fy - 4, P.acc);
+  R.line(fx - 3, fy - 7, fx - 7, fy - 14, P.shD, 1, 4); R.line(fx + 2, fy - 8, fx + 1, fy - 15, P.shD, 1, 4); R.px(fx - 7, fy - 15, P.acc, 6); E.px(fx - 7, fy - 15, P.acc);
   return finish(f);
 }
 function wallcrawler(P, t, pose) {   // spiked crawler, square frame so it can be rotated onto walls/ceilings
@@ -128,19 +136,26 @@ function flyer(P, t, pose) {   // winged bug, 46x40, anchor centre-bottom of bod
   wing(2, false);
   return finish(f);
 }
-function hopper(P, t, pose) {   // squat leaper, 42x40
-  const f = frame(42, 40); const { R, E } = f; const base = 38;
+function hopper(P, t, pose) {   // squat leaper: a ridged shell over a bone-masked toad face, thick hind legs, clawed forelegs. 46x42
+  const f = frame(46, 42); const { R, E } = f; const base = 40;
   const cr = pose === 'crouch' ? 5 : pose === 'jump' ? -4 : pose === 'land' ? 3 : Math.round(S(t * Math.PI * 2) * 1);
-  const stretch = pose === 'jump' ? 4 : 0;
-  // hind legs
-  if (pose === 'jump') { legs(R, [[[14, base - 12], [8, base - 6], [4, base - 1]]], P.shD, 4); }
-  else { legs(R, [[[14, base - 10 + cr], [6, base - 9 + cr * 0.5], [10, base - 1], [15, base]]], P.shD, 4); }
-  legs(R, [[[28, base - 9 + cr], [31, base - 4], [31, base]]], P.shD, 3);
-  R.ellipse(20, base - 14 + cr - stretch / 2, 13, 10 + stretch / 2, P.sh, 2); R.ellipse(19, base - 17 + cr - stretch, 10, 6, P.shL, 2); spots(R, E, 20, base - 14 + cr - stretch / 2, 11, 8, 3, P);
-  R.ellipse(16, base - 21 + cr - stretch, 5, 2, P.shH, 2);
-  R.ellipse(30, base - 12 + cr - stretch / 2, 7, 6, P.belly, 2);
-  R.rect(32, base - 16 + cr - stretch, 3, 3, P.eye, 6); E.rect(32, base - 16 + cr - stretch, 3, 3, P.eye);
-  R.rect(28, base - 25 + cr - stretch, 2, 5, P.shD, 2); R.rect(22, base - 26 + cr - stretch, 2, 6, P.shD, 2);
+  const st = pose === 'jump' ? 4 : 0; const cy = base - 15 + cr - st / 2; const jawD = toHex(mixc(hex(P.belly), [60, 40, 30], 0.4));
+  // hind leg: a heavy thigh with a lit crown, the shin, a splayed clawed foot
+  if (pose === 'jump') { R.ellipse(12, cy + 4, 6, 5, P.shD, 4); R.stroke([[10, cy + 7], [5, base - 6], [2, base - 2]], 3.4, 2.2, P.shD, 4); }
+  else { R.ellipse(14, cy + 5, 7.5, 6.5, P.shD, 4); R.ellipse(12, cy + 3, 4, 2.5, P.sh, 4); R.stroke([[9, cy + 9], [11, base - 2]], 3.4, 2.6, P.shD, 4); R.rect(6, base - 2, 10, 2, P.shD, 4); for (const x of [6, 9, 14]) R.px(x, base - 1, P.belly, 6); }
+  // body dome with three ridged plates, each lit on its crown, glowing pores between
+  R.ellipse(22, cy, 14, 11 + st / 2, P.shD, 2); R.ellipse(22, cy - 1, 13, 10 + st / 2, P.sh, 2);
+  for (let k = 0; k < 3; k++) { const x = 13 + k * 7, lift = k === 1 ? 1 : 0; R.ellipse(x, cy - 4 - lift, 4.8, 6.4, P.shL, 2); R.rect(x - 3, cy - 10 - lift, 4, 1, P.shH, 2); R.px(x - 3, cy - 9 - lift, P.shH, 2); R.line(x + 4, cy - 9 - lift, x + 4, cy + 3, P.shD, 1, 2); }
+  spots(R, E, 21, cy - 1, 12, 8, 3, P);
+  // clawed foreleg
+  R.stroke([[29, cy + 5], [33, cy + 10], [32, base - 1]], 3, 2, P.shD, 4); for (const x of [31, 33, 35]) R.px(x, base - 1, P.belly, 6);
+  // bone mask: brow, deep sockets with burning eyes, a wide toothed jaw; two hooked horns
+  const fx = 34, fy = cy - 2;
+  R.ellipse(fx, fy, 7.5, 6.5, P.belly, 6); R.ellipse(fx - 1, fy - 4, 5, 1.8, '#fbf2dc', 6); R.line(fx - 5, fy + 3, fx + 7, fy + 3, jawD, 1, 6); for (const x of [fx - 3, fx, fx + 3, fx + 6]) R.px(x, fy + 4, '#fbf2dc', 6);
+  R.ellipse(fx - 1, fy - 1, 2.3, 2.3, '#140f0c', 6); R.ellipse(fx + 4, fy - 1, 2, 2.3, '#140f0c', 6);
+  R.rect(fx - 2, fy - 2, 2, 2, P.eye, 6); R.rect(fx + 3, fy - 2, 2, 2, P.eye, 6); E.rect(fx - 2, fy - 2, 2, 2, P.eye); E.rect(fx + 3, fy - 2, 2, 2, P.eye);
+  R.stroke([[fx - 3, fy - 6], [fx - 6, fy - 11], [fx - 4, fy - 15]], 2.2, 1, P.shD, 4); R.stroke([[fx + 2, fy - 6], [fx + 3, fy - 12], [fx + 6, fy - 15]], 2.2, 1, P.shD, 4);
+  R.px(fx - 4, fy - 16, P.acc, 6); R.px(fx + 6, fy - 16, P.acc, 6); E.px(fx - 4, fy - 16, P.acc); E.px(fx + 6, fy - 16, P.acc);
   return finish(f);
 }
 function spitter(P, t, pose) {   // rooted sac creature that lobs globs, 44x46
@@ -260,10 +275,13 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   for (let i = 0; i < 4; i++) { const ex = shx - 24 + i * 14, ey = shy - 30 + (i % 2) * 6; R.px(ex, ey, P.acc, 6); E.px(ex, ey, P.acc); }
   legs(R, [[[hipX + 8, hipY], [hipX + 18 + sw, hipY + 17], [hipX + 14 + sw, base - 1]]], carapL, 12);
   R.poly([[hipX + 6 + sw, base], [hipX + 26 + sw, base], [hipX + 22 + sw, base - 5], [hipX + 10 + sw, base - 6]], carapL, 4);
-  platedChest(R, hipX + 17 + sw, hipY + 16, 6, 5, ['#d8955c', '#a9592d', '#7c3b20', '#55271a', '#2b1418']);   // knee guard
+  R.ellipse(hipX + 17 + sw, hipY + 16, 6.5, 5.5, '#24332b', 2); R.ellipse(hipX + 16 + sw, hipY + 15, 4.5, 3.5, '#55745f', 2); R.px(hipX + 14 + sw, hipY + 13, '#86ab8f', 2);   // knee guard
   // rust armour: plated chest and belly segments
   const tx = hipX + 18 + lean * 0.6, ty = hipY - 22;
-  ribCage(R, tx, ty, 19, 24, ['#fbf2dc', '#d8ccad', '#8d8069', '', '', '#2c3a33', '#1d2622', '#121815']);
+  // carapace breastplate: one domed plate with a lit crown, two curved seams and a sternum keel, moss caught in the seams
+  R.ellipse(tx, ty, 19, 24, carap, 2); R.ellipse(tx - 2, ty - 3, 16, 20, carapL, 2); R.ellipse(tx - 7, ty - 13, 6, 5, '#55745f', 2); R.px(tx - 9, ty - 16, '#86ab8f', 2); R.px(tx - 8, ty - 16, '#86ab8f', 2);
+  for (const k of [-0.25, 0.32]) { const pts = []; for (let a = -0.9; a <= 0.9; a += 0.15) pts.push([tx + Math.sin(a) * 18, ty + k * 46 + (1 - Math.cos(a)) * 6]); R.stroke(pts, 1.2, 1.2, '#121815', 2); for (let i = 1; i < pts.length - 1; i += 3) R.ellipse(pts[i][0], pts[i][1] + 1.5, 2, 1.4, moss, 7); }
+  R.line(tx + 5, ty - 21, tx + 7, ty + 20, '#121815', 1, 2); R.line(tx + 4, ty - 21, tx + 6, ty + 20, '#4a6352', 1, 2);
   // head: a bone skull mask with deep sockets and burning eyes, a great swept horn, mandibles
   const hx = tx + 20 + lean * 0.5, hy = ty - 24 + cr * 0.4 + (pose === 'stagger' ? 8 : 0);
   R.poly([[hx - 9, hy - 8], [hx - 6, hy - 26], [hx + 4, hy - 40], [hx + 16, hy - 46], [hx + 10, hy - 38], [hx + 4, hy - 26], [hx + 4, hy - 9]], boneD, 6);   // rhino horn, curling forward
@@ -279,8 +297,8 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   const sx = tx + 6, sy = ty - 12; const L = 60; const ux = Cc(rad(a)), uy = S(rad(a)); const ex = sx + ux * L, ey = sy + uy * L;
   R.stroke([[sx, sy], [sx + ux * 16, sy + uy * 16]], 11, 9, carapL, 4);
   R.line(sx + ux * 12, sy + uy * 12, ex, ey, wood, 4, 4);
-  ironHead(R, ex, ey, ux, uy, 13, 21, ['#d2d0da', '#77757f', '#55535e', '#302e38', '#16151b'], [moss, mossL]);
-  platedChest(R, sx + 2, sy - 2, 11, 9, ['#d8955c', '#a9592d', '#7c3b20', '#55271a', '#2b1418']);   // pauldron
+  ironHead(R, ex, ey, ux, uy, 13, 21, ['#e6e4ee', '#9896a3', '#6a6875', '#43414c', '#1b1a21', '#ffffff'], [moss, mossL]);
+  R.ellipse(sx + 2, sy - 2, 12, 10, '#24332b', 2); R.ellipse(sx + 1, sy - 4, 10, 7, '#3e5547', 2); R.ellipse(sx - 2, sy - 7, 5, 2.5, '#6c9177', 2); R.stroke([[sx - 9, sy + 3], [sx + 2, sy + 6], [sx + 12, sy + 2]], 1.2, 1.2, '#121815', 2); for (let i = 0; i < 4; i++) R.ellipse(sx - 7 + i * 5, sy + 5 + (i % 2), 2.2, 1.6, moss, 7);   // pauldron: one domed plate with moss along its lip
   R.stroke([[sx + ux * 14, sy + uy * 14], [sx + ux * 20, sy + uy * 20]], 8, 8, carap, 4);   // gauntlet
   if (pose === 'stagger') { for (let i = 0; i < 4; i++) E.px(hx - 6 + i * 5, hy - 30 - (i % 2) * 3, P.acc); }
   return finish(f);
@@ -364,14 +382,14 @@ function archivist(P, t, pose) {   // The Frozen Archivist: a towering frost-rob
   return finish(f);
 }
 const BOSS = {
-  boss_warden: { fn: warden, biome: 'mossbound-ruins', anims: { idle: ['idle', 4, 4], walk: ['walk', 6, 8], windup: ['windup', 1, 1], charge: ['charge', 4, 14], leap: ['leap', 1, 1], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1] } },
+  boss_warden: { fn: warden, biome: 'mossbound-ruins', k: 2.15, anims: { idle: ['idle', 4, 4], walk: ['walk', 6, 8], windup: ['windup', 1, 1], charge: ['charge', 4, 14], leap: ['leap', 1, 1], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1] } },
   boss_matron: { fn: matron, biome: 'fungal-grotto', anims: { idle: ['idle', 4, 4], windup: ['windup', 1, 1], spit: ['spit', 1, 1], summon: ['summon', 2, 4], leap: ['leap', 1, 1], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1], walk: ['idle', 4, 8], charge: ['slam', 1, 1] } },
   boss_abbess: { fn: abbess, biome: 'drowned-cistern', anims: { idle: ['idle', 4, 4], windup: ['windup', 1, 1], slash: ['slash', 1, 1], dash: ['dash', 1, 1], cast: ['cast', 2, 4], stagger: ['stagger', 1, 1], walk: ['idle', 4, 8], leap: ['cast', 1, 1], slam: ['slash', 1, 1], charge: ['dash', 1, 1] } },
   boss_reliquary: { fn: reliquary, biome: 'violet-catacombs', anims: { idle: ['idle', 6, 5], cast: ['cast', 2, 4], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1], windup: ['cast', 1, 1], walk: ['idle', 6, 8], leap: ['idle', 1, 1], charge: ['slam', 1, 1] } },
   boss_archivist: { fn: archivist, biome: 'frozen-archive', anims: { idle: ['idle', 4, 4], windup: ['windup', 1, 1], cast: ['cast', 2, 4], dash: ['dash', 1, 1], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1], walk: ['idle', 4, 8], leap: ['windup', 1, 1], charge: ['dash', 1, 1] } },
 };
 export function buildBoss(ai) {
-  const B = BOSS[ai] || BOSS.boss_warden; const P = PAL[B.biome]; K = BOSS_K;
+  const B = BOSS[ai] || BOSS.boss_warden; const P = PAL[B.biome]; K = B.k || BOSS_K;
   const frames = [], glows = [], anims = {};
   for (const [name, [pose, n, fps]] of Object.entries(B.anims)) {
     anims[name] = { start: frames.length, n, fps, loop: n > 1 };

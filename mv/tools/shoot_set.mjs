@@ -40,9 +40,14 @@ await frame(() => {
     const heroOk = (x) => R.solid(Math.floor(x), fy) && !R.solid(Math.floor(x), fy + 1) && !R.solid(Math.floor(x), fy + 2);
     let best = null, bd = 1e9;
     for (let x = A.box[0] + 3; x < A.box[2] - 3; x += 0.25) for (const side of [-1, 1]) { const hx = x + side * (b.w / 2 + 1.0); if (grounded(x) && heroOk(hx) && Math.abs(x - A.x) < bd) { bd = Math.abs(x - A.x); best = [x, hx]; } }
-    if (best) { b.x = best[0]; b.y = p.y; b.vx = 0; b.vy = 0; b.ground = true; b.state = 'charge'; b.sub = 0; b.st = 0.3; p.x = best[1]; p.vx = 0; b.face = Math.sign(p.x - b.x) || 1; g.snapCamera(); __sim(1); }
+    if (best) {   // the Warden comes down from a leap slam; the hero, airborne over the shockwave, strikes its head
+      const floorY = p.y; b.x = best[0]; b.y = floorY + 1.0; b.vx = 0; b.vy = -12; b.ground = false; b.state = 'leap'; b.sub = 1; b.st = 0.2; b.face = Math.sign(best[1] - b.x) || 1;
+      p.x = best[1]; p.vx = 0; g.snapCamera();
+      for (let i = 0; i < 60 && b.sub !== 2; i++) { p.x = best[1]; p.y = floorY; p.vy = 0; __sim(1); }
+      p.x = best[1] + Math.sign(best[1] - b.x) * 0.4; p.y = floorY + 1.3; p.vy = 5; p.ground = false; p.invul = 99;
+    }
   }
-  p.hurtT = 0; p.invul = 0; p.face = Math.sign((b ? b.x : A.x) - p.x) || 1; __sim(1, [], ['attack']); __sim(2); if (b) b.flash = 0; for (const e of g.enemies) e.flash = 0;
+  p.hurtT = 0; p.face = Math.sign((b ? b.x : A.x) - p.x) || 1; __sim(1, [], ['attack']); __sim(3); if (b) b.flash = 0; for (const e of g.enemies) e.flash = 0;
 }, prefix + '_3.png');
 // 4. second biome: violet catacombs with enemies
 await frame((s) => {

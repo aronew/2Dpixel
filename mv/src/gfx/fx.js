@@ -55,7 +55,10 @@ export class FX {
     this.G.p.position.z = 160; this.M.p.position.z = 150;
     this.parts = [];
     const sl = slashSheet(); this.slashSheet = { ...sl, tex: R.tex(sl.canvas, 'slash') };
-    this.slashPool = []; for (let i = 0; i < 6; i++) { const s = R.sprite(this.slashSheet, { z: 210, lit: 2, occlude: false }); s.g = R.sprite(this.slashSheet, { glow: true, z: 210, glowMul: 0.32 }); s.show(false); s.g.show(false); s.t = 1; this.slashPool.push(s); }
+    this.slashPool = []; for (let i = 0; i < 6; i++) {
+      const s = R.sprite(this.slashSheet, { z: 210, lit: 2, occlude: false }); s.g = R.sprite(this.slashSheet, { glow: true, z: 210, glowMul: 0.32 });
+      s.tr = [0, 1].map((j) => { const q = R.sprite(this.slashSheet, { z: 209 - j, lit: 2, occlude: false }); q.u.dissolve.value = j ? 0.72 : 0.45; q.u.tint.value.set(...(j ? [0.32, 0.5, 0.9] : [0.55, 0.75, 1.0])); q.show(false); return q; });   // dithered afterimages of the previous frames
+      s.show(false); s.g.show(false); s.t = 1; this.slashPool.push(s); }
     this.ghosts = []; this.ambient = []; this.ambT = 0;
   }
   setHero(heroSheetGlow) {
@@ -77,8 +80,11 @@ export class FX {
   streaks(x, y, n, col, len = 60, life = 0.12) {   // radial light streaks for impacts
     for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2); this.add({ x, y, vx: Math.cos(a) * len / life, vy: Math.sin(a) * len / life, life, size: 2, c: col, glow: true, drag: 14, streak: true, sl: 3 }); }
   }
+  burst(x, y, ang, n = 8, col = [1, 1, 1], r0 = 10, len = 34, life = 0.13) {   // impact lines: thick rays thrown out from the contact point, long along the blow
+    for (let i = 0; i < n; i++) { const a = ang + (i / n) * Math.PI * 2 + rnd(-0.18, 0.18); const along = Math.abs(Math.cos(a - ang)); this.add({ x, y, vx: 0, vy: 0, life: life * rnd(0.8, 1.1), size: 2, c: col, glow: true, ray: [a, r0 + rnd(0, 4), len * (0.45 + 0.75 * along) * rnd(0.8, 1.15), along > 0.7 ? 3 : 2] }); }
+  }
   flash(x, y, r, col = [1, 1, 1], life = 0.09, ang) { this.add({ x, y, vx: 0, vy: 0, life, size: 2, c: col, glow: true, disc: r, rot: ang ?? rnd(0, Math.PI) }); }
-  ring(x, y, r0, r1, col, life = 0.25, w = 2) { this.add({ x, y, vx: 0, vy: 0, life, size: w, c: col, glow: true, ring: [r0, r1] }); }
+  ring(x, y, r0, r1, col, life = 0.25, w = 2, flat = 1) { this.add({ x, y, vx: 0, vy: 0, life, size: w, c: col, glow: true, ring: [r0, r1], flat }); }
   dust(x, y, n = 6, col = [0.72, 0.68, 0.6], spread = 1, up = 1) {
     for (let i = 0; i < n; i++) { const s = rnd(-1, 1); this.add({ x: x + s * 8 * spread, y: y + rnd(0, 4), vx: s * rnd(40, 120) * spread, vy: rnd(10, 60) * up, life: rnd(0.25, 0.55), size: Math.random() < 0.4 ? 3 : 2, c: col, grav: -30, drag: 4, fadeShrink: true }); }
   }
@@ -116,7 +122,7 @@ export class FX {
     }
   }
   clearAmbient() { this.ambient.length = 0; }
-  clear() { this.parts.length = 0; this.ambient.length = 0; for (const s of this.slashPool) { s.t = 1; s.show(false); s.g.show(false); } for (const g of this.ghosts) { g.t = 0; g.show(false); } }
+  clear() { this.parts.length = 0; this.ambient.length = 0; for (const s of this.slashPool) { s.t = 1; s.show(false); s.g.show(false); for (const q of s.tr) q.show(false); } for (const g of this.ghosts) { g.t = 0; g.show(false); } }
 
   update(dt) {
     const room = this.g.room; const hero = this.g.player;
@@ -133,12 +139,13 @@ export class FX {
     }
     this.parts = this.parts.filter((p) => p.t < p.max);
     for (const s of this.slashPool) {
-      if (s.t >= 0.19) { if (s.vis) { s.show(false); s.g.show(false); } continue; }
+      if (s.t >= 0.19) { if (s.vis) { s.show(false); s.g.show(false); for (const q of s.tr) q.show(false); } continue; }
       s.t += dt; const k = s.t < 0.03 ? 0 : s.t < 0.1 ? 1 : s.t < 0.15 ? 2 : 3; const base = s.dir === 'up' ? 8 : s.dir === 'down' ? 12 : s.combo ? 4 : 0;   // the full crescent holds longest
       const hx = this.g.player.x * 32, hy = this.g.player.y * 32;
       const px = s.dir === 'side' ? hx + s.face * 4 : hx, py = s.dir === 'up' ? hy + 34 : s.dir === 'down' ? hy + 18 : hy + 32;
       for (const q of [s, s.g]) { q.setFrame(base + k); q.place(Math.round(px), Math.round(py), s.face < 0); }
       s.g.u.alpha.value = k < 2 ? 1 : 0.5;
+      s.tr.forEach((q, j) => { const kk = k - 1 - j; if (kk < 0) { q.show(false); return; } q.show(true); q.setFrame(base + kk); q.place(Math.round(px - s.face * (3 + j * 3)), Math.round(py - (s.dir === 'up' ? 3 + j * 3 : s.dir === 'down' ? -3 - j * 3 : 0)), s.face < 0); });
     }
     for (const g of this.ghosts) { if (g.t <= 0) { if (g.vis) g.show(false); continue; } g.t -= dt; g.u.alpha.value = g.a * Math.max(0, g.t / g.life); if (g.t <= 0) g.show(false); }
   }
@@ -158,7 +165,9 @@ export class FX {
           for (let k = 0; k < 4; k++) { const an = p.rot + k * Math.PI / 2; const L = r * (k % 2 ? 0.8 : 1.8) * (0.6 + 0.4 * life); const cx = Math.cos(an), cy = Math.sin(an);
             for (let d = rc; d < L; d += 1) { const f = 1 - d / L; put(Math.round(p.x + cx * d), Math.round(p.y + cy * d), p.c, f > 0.6 ? 2 : 1, a * 0.9); } }
           continue; }
-        if (p.ring) { const r = p.ring[0] + (p.ring[1] - p.ring[0]) * (1 - life * life); const nn = Math.max(8, Math.floor(r * 0.9)); for (let i = 0; i < nn; i++) { const an = (i / nn) * Math.PI * 2; put(p.x + Math.cos(an) * r, p.y + Math.sin(an) * r, p.c, p.size, a); } continue; }
+        if (p.ray) { const [an, r0, L, w] = p.ray; const u = 1 - life; const cx = Math.cos(an), cy = Math.sin(an); const d0 = r0 + L * 0.55 * u * u, d1 = r0 + L * Math.min(1, 0.35 + u * 2.2);
+          for (let d = d0; d < d1; d += 1) { const f = (d - d0) / Math.max(1, d1 - d0); put(Math.round(p.x + cx * d), Math.round(p.y + cy * d), p.c, f < 0.45 ? w : f < 0.8 ? Math.max(1, w - 1) : 1, a); } continue; }
+        if (p.ring) { const r = p.ring[0] + (p.ring[1] - p.ring[0]) * (1 - life * life); const nn = Math.max(8, Math.floor(r * 0.9)); for (let i = 0; i < nn; i++) { const an = (i / nn) * Math.PI * 2; put(p.x + Math.cos(an) * r, p.y + Math.sin(an) * r * (p.flat || 1), p.c, p.size, a); } continue; }
         if (p.streak || p.trail) { const L = p.sl || 2; const sp = Math.hypot(p.vx, p.vy) || 1; const steps = Math.min(8, Math.ceil(sp * 0.012 * L)); for (let i = 0; i <= steps; i++) put(p.x - p.vx / sp * i * 2, p.y - p.vy / sp * i * 2, p.c, Math.max(1, s - (i > steps / 2 ? 1 : 0)), a * (1 - i / (steps + 1))); continue; }
         put(p.x, p.y, p.c, s, a);
       }

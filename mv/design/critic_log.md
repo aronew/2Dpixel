@@ -18,6 +18,7 @@ The loop stops when the critic picks our frame as better or tied on all four pai
 | 4 | **won 2/4** (exploration clearly, boss clearly); combat lost slightly, catacombs clearly | 6.1 / 7.1 / 7.5 / 4.9 | 4.9 / 7.4 / 5.9 / 7.5 |
 | 5 | **won 1/4** (exploration slightly); combat and catacombs lost clearly, boss slightly | 6.3 / 6.1 / 6.4 / 5.6 | 5.9 / 7.8 / 7.3 / 7.5 |
 | 6 | **won 1/4** (exploration slightly); combat lost clearly, boss and catacombs only slightly | 5.8 / 6.0 / 6.6 / 6.1 | 5.9 / 7.6 / 6.9 / 6.6 |
+| 7 | **won 1/4** (exploration clearly); combat lost only slightly ("wow: yes, narrowly"), boss and catacombs clearly | 6.4 / 6.75 / 5.9 / 5.6 | 4.8 / 7.0 / 6.5 / 6.75 |
 
 ## Round 1
 - **Verdict:** every reference won.
@@ -130,3 +131,40 @@ The loop stops when the critic picks our frame as better or tied on all four pai
   3. Enemies 1.5–2× with contrasting hues; a hero with a cape or pauldron and a longer scarf.
   4. Rebuild the boss in one style (plates or ribs, outlined, shaded hammer and horn), grounded, with a contact shadow.
   5. Layer hit VFX: contact star, enemy flash, hero smear, debris chips, wall light pulse; vary the slash per combo hit.
+
+## Round 7 (same references)
+- **Verdict:**
+  - Exploration won clearly (6.4 vs 4.8): layered fog, rim-lit moss edges, real depth.
+  - Combat came within a quarter point. The critic would be "wowed, narrowly" by the cathedral mood,
+    but the crawlers are "featureless purple lumps" and the ground band is a near-black slab.
+  - The boss "looks like a regular encounter": one crescent, no boss attack effects, a mash-up of moss shell,
+    bone ribs and orange rings, a flat grey hammer, all in one olive value range.
+  - The catacombs frame has a dead lower third and a smeary fog background with no structure.
+- **Top fixes:**
+  1. Kill the dead lower third: walk line near 78% of the frame, a lit ground face with content, a lighter base value,
+     a foreground silhouette layer.
+  2. Spectacle on hits: sparks, impact lines, a fading slash trail; bosses need slam dust, shockwaves and projectiles.
+  3. Enemies with legs, head and a weapon or claws, three value steps, a warm accent; the boss in one concept,
+     3–4× the hero, with a bevelled hammer and eyes that cast light.
+  4. Warm/cool value split: lighter, less saturated backgrounds, darker play layer, lanterns and candles throwing
+     orange pools on the floor and characters.
+  5. Catacombs background built from real shapes in parallax layers instead of noise fog.
+- **Done:**
+  - **Framing:** the camera sits higher, so the walk line is about 72% down the frame.
+  - **Ground band:**
+    - Soil under floors catches bounce light, which is smoothed sideways so walls cast no hard column.
+    - The deep interior falls off later.
+    - The vignette is gentler at the bottom.
+  - **Hits:** thick impact rays thrown out along the blow, an accent ring, and two dithered afterimages trailing every slash.
+  - **Boss slam:** rock chunks, flat light rays skimming the floor, dust walls, a flattened shock ring, and sparks kicked up
+    along each rolling shockwave.
+  - **The Warden in one concept:** a dark beetle knight with domed carapace plates (no orange rings, no rib stripes), a bone
+    mask and horn, a moss back, and an iron maul.
+    - It is drawn larger (2.15×, hitbox to match).
+    - The maul is shaded across its face, with a specular rim, chipped edges and lit rivets.
+    - Its eyes cast warm light.
+  - **Enemies:**
+    - The crawler stands high on jointed legs, with a lit plate crown and hooked bone pincers.
+    - The hopper has a ridged shell, a toothed bone mask, horns, a heavy thigh and clawed feet.
+  - **Warm/cool split:** lantern posts burn hotter and wider, and candle and feature lights are warm.
+  - **Catacombs:** the ossuary nave (columns, pointed arches, masonry) now stands in front of the cave's near blobs.

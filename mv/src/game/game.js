@@ -387,6 +387,7 @@ export class Game {
     if (!e.spec.doNotGiveSilk) this.gainSilk(11);
     sfx(res === 'kill' ? 'kill' : 'hit', clamp((e.x - this.player.x) / 15, -1, 1), res === 'kill');
     this.fx.flash(x, y, res === 'kill' ? 26 : 16, [1, 1, 1], 0.07, ang); this.fx.spark(x, y, ang, res === 'kill' ? 22 : 12, [1, 0.96, 0.85], 380); this.fx.streaks(x, y, res === 'kill' ? 10 : 5, [1, 1, 1], 50, 0.09);
+    this.fx.burst(x, y, ang, res === 'kill' ? 11 : 8, [1, 0.98, 0.9], 12, res === 'kill' ? 48 : 36); this.fx.ring(x, y, 6, res === 'kill' ? 40 : 28, acc.map((v) => Math.min(1, v * 1.3)), 0.16, 1);
     this.fx.blood(x, y, ang, res === 'kill' ? 26 : 10, ichor.map((v) => v * 1.2)); this.fx.chunks(x + Math.cos(ang) * 6, y, res === 'kill' ? 10 : 4, [colf(P.shL), colf(P.shH), colf(P.sh)], 200, 160, 0.9, [2, 3]);
     this.pulse(x, y, 140, [1, 0.95, 0.85], 1.4, 0.12);
     if (res === 'kill') {
@@ -398,7 +399,7 @@ export class Game {
   }
   onBossHit(b, res, dirx, diry) {
     const x = this.player.x * T + Math.sign(b.x - this.player.x || 1) * 46, y = this.player.y * T + 34; const acc = colf(PAL[this.room.biome].acc);
-    this.gainSilk(11); sfx('hit', 0, true); this.fx.flash(x, y, 18, [1, 1, 1], 0.07, Math.atan2(diry, dirx || 1)); this.fx.spark(x, y, Math.atan2(diry, dirx || 1), 14, [1, 0.96, 0.85], 380); this.fx.blood(x, y, Math.atan2(diry, dirx || 1), 12, acc);
+    this.gainSilk(11); sfx('hit', 0, true); this.fx.flash(x, y, 18, [1, 1, 1], 0.07, Math.atan2(diry, dirx || 1)); this.fx.burst(x, y, Math.atan2(diry, dirx || 1), 9, [1, 0.98, 0.9], 12, 42); this.fx.spark(x, y, Math.atan2(diry, dirx || 1), 14, [1, 0.96, 0.85], 380); this.fx.blood(x, y, Math.atan2(diry, dirx || 1), 12, acc);
     this.hitstopT = 0.05; this.shake(0.16); this.pulse(x, y, 150, [1, 0.95, 0.85], 1.2, 0.12);
     if (res === 'kill') this.bossKilled(b);
   }
@@ -477,6 +478,12 @@ export class Game {
   }
   // enemy projectiles and attack objects
   shoot(o) { o.t = 0; o.delay = o.delay || 0; this.shots.push(o); return o; }
+  slamFx(x, y) {   // a boss landing: rock thrown up, flat light rays skimming the floor, a dust wall, a light pulse
+    const X = x * T, Y = y * T; const rk = hex(this.room.meta.rim).map((v) => v / 255);
+    this.fx.chunks(X, Y + 8, 18, [rk, rk.map((v) => v * 0.6), rk.map((v) => Math.min(1, v * 1.35))], 380, 460, 1.4, [2, 5]);
+    for (const a of [0, Math.PI, 0.3, Math.PI - 0.3, 0.75, Math.PI - 0.75, 1.25, Math.PI - 1.25]) { const flat = Math.abs(Math.sin(a)) < 0.1; this.fx.add({ x: X + Math.cos(a) * 26, y: Y + 6, vx: 0, vy: 0, life: flat ? 0.24 : 0.17, size: 2, c: [1, 0.93, 0.76], glow: true, ray: [a, 8, flat ? 150 : 70 - Math.abs(Math.sin(a)) * 20, flat ? 3 : 2] }); }
+    this.fx.dust(X - 60, Y, 14, undefined, 3, 1.6); this.fx.dust(X + 60, Y, 14, undefined, 3, 1.6); this.fx.ring(X, Y + 2, 10, 110, [1, 0.85, 0.6], 0.24, 2, 0.16);
+  }
   shockwave(x, y, dmg, len) { for (const d of [-1, 1]) this.shoot({ x: x + d * 1.4, y: y + 0.5, vx: d * 11, vy: 0, r: 0.5, dmg, kind: 'wave', life: len / 11 }); }
   geyser(x, fy, dmg, ai) { this.shoot({ x, y: fy, vx: 0, vy: 0, r: 0.6, dmg, kind: 'geyser', life: 1.25, warnT: 0.65, ai }); }
   lance(x, y, dir, dmg) { this.shoot({ x, y, vx: 0, vy: 0, r: 0.3, dmg, kind: 'lance', life: 1.6, warnT: 0.6, dir }); }
@@ -489,7 +496,7 @@ export class Game {
       if (s.kind === 'lance') { const live = s.t > s.warnT; if (!live) { if (Math.random() < 0.5) this.fx.add({ x: s.x * T, y: s.y * T + rnd(-6, 6), vx: s.dir * 60, vy: 0, life: 0.2, size: 2, c: [0.75, 0.9, 1], glow: true }); continue; } if (!s.go) { s.go = true; s.vx = s.dir * 26; sfx('dash'); } s.x += s.vx * dt; if (pb[0] < s.x + 1.2 && pb[2] > s.x - 1.2 && pb[1] < s.y + 0.3 && pb[3] > s.y - 0.3) p.hurt(s, s.dmg, s.dir); if (r.solid(Math.floor(s.x + s.dir * 1.2), Math.floor(s.y)) && s.t > s.warnT + 0.1) { s.dead = true; this.fx.spark(s.x * T, s.y * T, s.dir > 0 ? Math.PI : 0, 10, [0.8, 0.95, 1], 260); this.shake(0.15); } continue; }
       if (s.home) { const dx = p.x - s.x, dy = p.y + 1 - s.y, d = Math.hypot(dx, dy) || 1; if (s.t < 1.4) { s.vx = approach(s.vx, dx / d * s.home, 9 * dt); s.vy = approach(s.vy, dy / d * s.home, 9 * dt); } }
       if (s.grav) s.vy -= s.grav * dt; s.x += s.vx * dt; s.y += s.vy * dt;
-      if (s.kind === 'wave') { const fy = Math.floor(s.y - 0.6); if (!r.solid(Math.floor(s.x), fy) || r.solid(Math.floor(s.x), Math.floor(s.y))) { s.dead = true; continue; } if (Math.random() < 0.8) this.fx.add({ x: s.x * T + rnd(-8, 8), y: (fy + 1) * T, vx: rnd(-20, 20), vy: rnd(60, 160), life: 0.3, size: 2, c: [0.85, 0.75, 0.6], grav: 300 }); }
+      if (s.kind === 'wave') { const fy = Math.floor(s.y - 0.6); if (!r.solid(Math.floor(s.x), fy) || r.solid(Math.floor(s.x), Math.floor(s.y))) { s.dead = true; continue; } if (Math.random() < 0.8) this.fx.add({ x: s.x * T + rnd(-8, 8), y: (fy + 1) * T, vx: rnd(-20, 20), vy: rnd(60, 160), life: 0.3, size: 2, c: [0.85, 0.75, 0.6], grav: 300 }); for (let i = 0; i < 2; i++) this.fx.add({ x: s.x * T + rnd(-10, 10), y: (fy + 1) * T + 1, vx: -sign(s.vx) * rnd(10, 40), vy: rnd(140, 300), life: rnd(0.1, 0.2), size: 2, c: [1, 0.88, 0.6], glow: true, streak: true, sl: 2, drag: 7 }); }   // the crest: sparks and grit kicked up as it rolls
       else if (r.solid(Math.floor(s.x), Math.floor(s.y))) { s.dead = true; this.splash(s); continue; }
       const rr = s.kind === 'wave' ? 0.6 : s.r; const hy = s.kind === 'wave' ? 1.1 : rr;
       if (pb[0] < s.x + rr && pb[2] > s.x - rr && pb[1] < s.y + hy && pb[3] > s.y - (s.kind === 'wave' ? 0.6 : rr)) { if (p.hurt(s, s.dmg, sign(s.vx) || sign(p.x - s.x) || 1) && s.kind !== 'wave') { s.dead = true; this.splash(s); } }
@@ -585,7 +592,7 @@ export class Game {
   camTarget() {
     const p = this.player; const r = this.room; const hw = 15, hh = 540 / 64;
     this.lookAhead = approach(this.lookAhead || 0, p.face * (Math.abs(p.vx) > 1 ? 2.2 : 1.2), 0.06);
-    let tx = p.x + this.lookAhead, ty = p.y + 2.2;
+    let tx = p.x + this.lookAhead, ty = p.y + 3.7;   // the walk line sits ~72% down the frame
     if (p.ground && this.input.held('down') && Math.abs(p.vx) < 0.5) { this.lookDownT = (this.lookDownT || 0) + 1 / 60; if (this.lookDownT > 0.45 && !(this.cam.box && this.cam.box.nd)) ty -= 5; } else this.lookDownT = 0;
     if (!p.ground && p.vy < -14) ty -= 2.5;
     let box = null, ba = 1e9; for (const c of r.cams) { const b = c.b; if (p.x >= b[0] && p.x <= b[2] + 1 && p.y + 0.5 >= b[1] && p.y + 0.5 <= b[3] + 1) { const a = (b[2] - b[0]) * (b[3] - b[1]); if (a < ba) { ba = a; box = c; } } }
@@ -634,6 +641,7 @@ export class Game {
     for (const s of this.shots) if (s.delay <= 0 && (s.kind === 'orb' || s.kind === 'glob' || s.kind === 'bolt' || s.kind === 'shard')) lights.push({ x: s.x * T, y: s.y * T, r: 70, c: this.shotCol(s), i: 0.7, core: 0.5 });
     for (const a of this.arrows) if (a.kind === 'tide') lights.push({ x: a.x * T, y: a.y * T, r: 200, c: [0.5, 0.9, 1], i: 1.6, core: 0.6 });
     if (b && !b.dead) lights.push({ x: b.x * T, y: b.cy * T + 20, r: 160, c: colf(PAL[room.biome].acc), i: 0.4, core: 0.3, self: b });
+    if (b && !b.dead && b.ai === 'boss_warden' && b.state !== 'stagger') lights.push({ x: b.x * T + b.face * 62, y: b.y * T + 172, r: 110, c: [1, 0.74, 0.36], i: 0.42, core: 0.5, self: b });   // the Warden's burning eyes light its horn and the air around its head
     // sort by distance to the hero so the nearest lights survive the cap
     lights.sort((A1, B1) => Math.hypot(A1.x - p.x * T, A1.y - p.y * T) - A1.r * 0.5 - (Math.hypot(B1.x - p.x * T, B1.y - p.y * T) - B1.r * 0.5)); lights.unshift(lights.splice(lights.findIndex((L) => L.core === 0.4), 1)[0]);
     // rim light: each character's silhouette edge facing its strongest lights takes their colour; a cool

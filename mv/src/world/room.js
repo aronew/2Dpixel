@@ -144,8 +144,9 @@ export class Room {
     mk(kit.mid, meta.layers.mid ?? 0.35, 2, 0.12);
     if (kit.detail) {   // procedural silhouettes between the kit's mid and near layers
       const cool = (this.style.cool ? hex(this.style.cool) : [120, 140, 170]).map((v) => v / 255);
-      const L = R.layer(kit.detail, { order: 2.5, haze: sky[1], hazeAmt: 0.1, scale: 1, occlude: false, litK: 0.22, rimAmt: 0.35, cool, coolAmt: 0.12, dim: 0.9, texAmt: 0.1, masonry: ['ruin', 'crystal', 'pipe', 'icicle'].includes(this.style.feature) ? 1 : 0 });
-      L.f = 0.5; L.ox = Math.floor(R0() * 1500); this.layers.push(L); this.disposers.push(L.dispose);
+      const front = this.style.feature === 'crystal';   // the ossuary nave stands in front of the cave's near blobs, so the backdrop reads as architecture
+      const L = R.layer(kit.detail, { order: front ? 3.5 : 2.5, haze: sky[1], hazeAmt: 0.1, scale: 1, occlude: false, litK: 0.22, rimAmt: 0.35, cool, coolAmt: 0.12, dim: 0.9, texAmt: 0.1, masonry: ['ruin', 'crystal', 'pipe', 'icicle'].includes(this.style.feature) ? 1 : 0 });
+      L.f = front ? 0.72 : 0.5; L.ox = Math.floor(R0() * 1500); this.layers.push(L); this.disposers.push(L.dispose);
     }
     mk(kit.near, meta.layers.near ?? 0.65, 3, 0.0);
     this.Hp = Hp; this.Wp = Wp;
@@ -175,8 +176,9 @@ export class Room {
         if (R0() < 0.3 * dens) { const it = pick('tuft'); q(back, it, x * T + R0() * (T - it.r.w), y * T - 3, R0() < 0.5); }
         if (R0() < 0.08 * dens) { const it = pick('stone'); q(back, it, x * T + R0() * 20, y * T - 2); }
         let room = 0; for (let k = 0; k < 4; k++) if (isAir(x, y + k)) room++;
-        if (room >= 3 && !gateNear(x, y) && R0() < 0.07 * dens) { const it = pick('feature'); q(back, it, x * T + 16 - it.r.w / 2, y * T - 2, R0() < 0.5); if (it.e) q(glow, it, x * T + 16 - it.r.w / 2, y * T - 2); if (it.e && R0() < 0.5) this.lights.push({ x: x * T + 16, y: y * T + it.r.h * 0.6, r: 70 + it.r.h * 2, c: hex(this.style.glow).map((v) => v / 255), i: 0.5, flick: R0() * 6 }); }
+        if (room >= 3 && !gateNear(x, y) && R0() < 0.07 * dens) { const it = pick('feature'); q(back, it, x * T + 16 - it.r.w / 2, y * T - 2, R0() < 0.5); if (it.e) q(glow, it, x * T + 16 - it.r.w / 2, y * T - 2); if (it.e && R0() < 0.5) this.lights.push({ x: x * T + 16, y: y * T + it.r.h * 0.6, r: 100 + it.r.h * 2, c: hex(this.style.glow).map((v, i) => v / 255 * 0.45 + [1, 0.62, 0.3][i] * 0.55), i: 0.85, flick: R0() * 6 }); }
         if (R0() < 0.025) { const sm = byKind.fgUp.filter((q2) => q2.r.h < 100); const it = sm[Math.floor(R0() * sm.length)]; fg.push({ it, x: x * T + 16 - it.r.w / 2, y: y * T - it.r.h * 0.35 }); }
+        if (false && byKind.fgMound && [2, 3, 4, 5].every((k) => this.solid(x, y - k) && this.solid(x - 3, y - k) && this.solid(x + 3, y - k)) && R0() < 0.06 && !fg.some((f) => f.mound && Math.abs(f.cx - x) < 15)) { const it = byKind.fgMound[Math.floor(R0() * byKind.fgMound.length)]; fg.push({ it, mound: true, cx: x, x: x * T + 16 - it.r.w / 2, y: y * T - 4.6 * T }); }
       }
       if (ceil) {
         if (R0() < 0.35 * dens) { const it = pick('hang'); q(R0() < 0.25 ? front : back, it, x * T + R0() * (T - it.r.w), (y + 1) * T + 3 - it.r.h); if (it.e) q(glow, it, x * T, (y + 1) * T + 3 - it.r.h); }
@@ -240,7 +242,7 @@ export class Room {
       if (!(isAir(lx, ly) && isAir(lx, ly + 1) && this.solid(lx, ly - 1))) continue;
       const it = byKind.lamp[(hashStr(this.id + gt.id) >>> 0) % byKind.lamp.length]; const px = inward > 0 ? lx * T + 16 - 8 : lx * T + 16 - (it.r.w - 8);
       q(back, it, px, ly * T - 1, inward < 0); q(glow, it, px, ly * T - 1, inward < 0);
-      this.lights.push({ x: lx * T + 16 + inward * 15, y: ly * T + it.r.h - 27, r: 250, c: [1.0, 0.66, 0.34], i: 1.7, flick: R0() * 6, core: 1.8 });
+      this.lights.push({ x: lx * T + 16 + inward * 15, y: ly * T + it.r.h - 27, r: 290, c: [1.0, 0.58, 0.26], i: 2.0, flick: R0() * 6, core: 1.8 });
     }
     // chandeliers on chains in tall open spaces, each a light
     for (let y = 8; y < H - 1; y++) for (let x = 3; x < W - 3; x++) {

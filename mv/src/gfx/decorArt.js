@@ -100,6 +100,18 @@ export function buildDecor(biome, meta, seed = 1) {
     r.ellipse(w / 2, up ? h : 0, w / 2, h * 0.18, fgc, 1);
     push(up ? 'fgUp' : 'fgDown', r);
   }
+  // --- ground-front mounds: rubble, roots and grass in the near foreground, seen over the ground band ---
+  for (let v = 0; v < 4; v++) {
+    const w = 150 + Math.floor(R0() * 110), h = 170; const r = new Raster(w, h); const rimC = mixc(fgc, sky, 0.22), lf = mixc(fgc, leaf, 0.2);
+    const top = []; const a = 34 + R0() * 34, ph = R0() * 6;
+    for (let x = 0; x < w; x++) { const t = x / (w - 1); const hill = Math.pow(Math.sin(Math.PI * t), 0.7) * a + Math.sin(x * 0.11 + ph) * 4 + Math.sin(x * 0.31 + ph * 2) * 2; top.push(Math.round(h - 96 - hill)); }
+    for (let x = 0; x < w; x++) r.rect(x, top[x], 1, h - top[x], fgc, 1);
+    for (let i = 0; i < 4; i++) { const cx = w * (0.15 + R0() * 0.7), cy = top[Math.floor(cx)] + 4; const rr = 5 + R0() * 9; r.ellipse(cx, cy, rr, rr * 0.75, fgc, 1); r.line(cx - rr * 0.6, cy - rr * 0.65, cx + rr * 0.2, cy - rr * 0.75, rimC, 1, 2); }
+    const blades = 18 + Math.floor(R0() * 16);
+    for (let i = 0; i < blades; i++) { const bx = R0() * w; const t0 = top[Math.floor(bx)]; const bh = 8 + R0() * 26, bw = 1 + R0() * 2.2, lean = (R0() - 0.5) * 14; r.poly([[bx - bw, t0 + 3], [bx + lean, t0 - bh], [bx + bw, t0 + 3]], R0() < 0.25 ? lf : fgc, 1); }
+    for (let x = 1; x < w - 1; x++) { let y = 0; while (y < h && !r.a(x, y)) y++; if (y < h - 2 && r.a(x, y + 1) && x % 3 !== 0) r.px(x, y, rimC, 2); }
+    push('fgMound', r);
+  }
   // --- framing silhouettes: broken pillars rising from below, vine curtains and chains hanging from above.
   //     Near-black with a faint edge, drawn in front of the play layer at parallax 1.15 ---
   const fgE = mixc(fgc, sky, 0.12), leafC = mixc(fgc, hex(S.leaf), 0.18);
