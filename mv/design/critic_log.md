@@ -737,3 +737,31 @@ The loop stops when the critic picks our frame as better or tied on all four pai
     frosted lip, foundry plates with rivets, and a bare root mat in the fungal grotto. Every 176px run may have a
     broken stretch where the kerb is missing and the stones beside it have sunk, and runs step by a few pixels.
   - **Stills:** the shot set catches the hit flash later in its fade, so struck bodies keep their shading.
+
+## Round 24 (key BBAB)
+
+- **Scores, ours vs reference:**
+  | Frame | Ours | Ref |
+  |---|---|---|
+  | Explore | 5.5 | 8.0 |
+  | Combat | 6.0 | 7.5 |
+  | Boss | 6.25 | 8.0 |
+  | Catacombs | 5.75 | 7.6 |
+- **Verdict:** NOT YET.
+- **Top fixes:**
+  1. The hero has no presence: a dark navy smudge with a scarf like a rigid rod.
+  2. The boss is the same value as the arches behind it.
+  3. Backgrounds are flat fills.
+  4. A ruler-straight floor line and no foreground.
+  5. Hits read as soft bloom blobs.
+- **Done:**
+  - **A real bug:** the frame loop never clamped a negative dt, so a frame stamped before the previous one ran the
+    game backwards. After a long first load that reversed fades and lights: the exploration shot (always the first
+    frame after page load) was being captured half-faded, which explains the "crushed black left half" and the
+    "unlit lantern" from several rounds. dt is now clamped at 0.
+  - **Hero:** the cloak is a step lighter, the rim is stronger (floor 0.78), and at speed the scarf droops and
+    ripples as it trails instead of standing out like a rod.
+  - **Warden:** the shell plates are a step darker, so the lit silhouette separates from the olive arcade.
+  - **Floor:** low turf mounds rise along every floor, so the walk line is not a ruler.
+  - **Foreground:** the grass and fern silhouettes at the bottom of the frame now sit higher and taller.
+  - **Hits:** the slash arc's bloom is lower, so the crescent keeps a hard shape.

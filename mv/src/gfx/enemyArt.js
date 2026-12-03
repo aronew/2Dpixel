@@ -354,7 +354,7 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   legs(R, [[[hipX - 6, hipY], [hipX - 16 - sw, hipY + 18], [hipX - 12 - sw, base - 1]]], carap, 12);
   R.poly([[hipX - 22 - sw, base], [hipX - 4 - sw, base], [hipX - 8 - sw, base - 5], [hipX - 18 - sw, base - 6]], carap, 4);
   const shx = hipX - 10 + lean * 0.3, shy = hipY - 30;
-  R.ellipse(shx, shy, 36, 33, carap, 2); segShell(R, shx - 1, shy - 1, 34, 31, ['#9db8be', '#6a8a96', '#46606f', '#2b3350', '#141026'], 5, 2);   // a carapace of overlapping plates, hard-edged, not a smooth dome
+  R.ellipse(shx, shy, 36, 33, carap, 2); segShell(R, shx - 1, shy - 1, 34, 31, ['#7d98a2', '#4f6b7a', '#344a5c', '#222842', '#100c1e'], 5, 2);   // a carapace of overlapping plates, hard-edged, not a smooth dome
   for (let k = 0; k < 4; k++) {   // cracks and chips: a jagged dark split with a lit lip, and bites out of the plate edges
     let x = shx - 22 + k * 13 + hsh(k, 31) * 6, y = shy - 18 + hsh(k, 33) * 10; const pts = [[x, y]]; for (let j = 0; j < 5; j++) { x += (hsh(k * 9 + j, 35) - 0.5) * 6; y += 2.2 + hsh(k * 9 + j, 37) * 2; pts.push([x, y]); }
     R.stroke(pts, 1.3, 1, '#100c1e', 2); R.stroke(pts.map(([a, b]) => [a - 1, b]), 1, 1, '#7f9fa8', 2);

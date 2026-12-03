@@ -106,6 +106,7 @@ void main(){
   float bh = hash(floor(p.x) + floor(p.y / 32.0) * 91.0); float clump = 0.25 + 1.5 * smoothstep(0.38, 0.78, vn(vec2(p.x * 0.045, floor(p.y / 32.0) * 3.1)));
   float bl = bh > 0.6 ? (bh - 0.6) * blades * clump : 0.0;   // grass grows in clumps with bare stretches between
   s += up * bl;
+  s += up * max(0.0, vn(vec2(p.x * 0.028, floor(p.y / 32.0) * 1.7 + 3.0)) - 0.5) * 0.34;   // low mounds of turf along a floor, so the walk line is never a ruler
   if (s < 0.5) discard;
   float d = (s - 0.5) / max(gl, 0.004);               // px inside the edge
   float dz = min(d, max(DF(p), 0.0) + 10.0);          // the same, but smooth deep inside masses

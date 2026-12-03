@@ -65,7 +65,7 @@ const boot = document.getElementById('boot');
   // ---- loop ----
   let last = performance.now(); const fixedT = Q.has('t') ? Number(Q.get('t')) : null;
   const frame = (now) => {
-    let dt = Math.min(1 / 30, (now - last) / 1000); last = now;
+    let dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = Math.max(last, now);   // a frame stamped before the last one must never run time backwards
     if (fixedT != null && game.time < fixedT) dt = 1 / 60;
     input.poll();
     if (input.anyKey) unlockAudio();

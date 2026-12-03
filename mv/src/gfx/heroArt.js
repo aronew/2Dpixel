@@ -7,7 +7,7 @@ export const HERO_K = 1.8;   // the art's detail scale, and so its size on scree
 
 const FW = 72, FH = 80, AX = 36, AY = 76;   // frame size, anchor at the feet
 const P = {
-  ol: '#0a0910', cloakD: '#222a44', cloak: '#3d4a78', cloakL: '#6476b0', cloakH: '#acc4f2',
+  ol: '#0a0910', cloakD: '#2a3560', cloak: '#4a5c9c', cloakL: '#7890d4', cloakH: '#c4d8ff',
   mask: '#ebe4d2', maskS: '#b9ae97', eye: '#ffd27a', scarf: '#ea4f2c', scarfL: '#ff9a4a', scarfD: '#9a2c1a',
   leg: '#26222e', legL: '#3b3646', boot: '#191620', blade: '#d9e3ea', bladeD: '#8a98a6', hilt: '#c79a4a',
   lantern: '#c79a4a', lanternG: '#ffcf6b', inner: '#0f1c22',
@@ -25,7 +25,7 @@ function drawHero(p) {
   const sw = p.scarf || 0; const sl = (p.scarfLen ?? 18) + 7; const wind = p.wind ?? 0.15; const ls = p.scarfLift || 0;
   const tail = [[shX - 1, shY + 1]]; let tx0 = shX - 1, ty0 = shY + 1;
   for (let k = 1; k <= 4; k++) {
-    const hang = rad(18 + k * 12), stream = rad(84 + k * 3); const wave = rad(((k & 1) ? 1 : -1) * (12 + 8 * wind) * (0.55 + 0.45 * Math.sin(sw + k * 1.25)) + Math.sin(sw + k) * 6);   // alternating bends make an S
+    const hang = rad(18 + k * 12), stream = rad(90 - k * 9); const wave = rad(((k & 1) ? 1 : -1) * (16 + 12 * wind) * (0.55 + 0.45 * Math.sin(sw + k * 1.25)) + Math.sin(sw + k) * 7);   // alternating bends make an S; at speed the ribbon droops as it trails, never a rigid rod
     const th = hang + (stream - hang) * wind + wave; const seg = sl / 4;
     tx0 -= Math.sin(th) * seg; ty0 += Math.cos(th) * seg - ls * k * 1.6; tail.push([tx0, ty0]);
   }
