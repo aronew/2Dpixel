@@ -292,7 +292,7 @@ export class Room {
       const L = 1 + Math.floor(R0() * Math.min(5, drop - 6)); const cx = x * T + 16; const chain = pick('chain');
       for (let k = 0; k < L * 4; k++) q(back, chain, cx - 1, (y + 1) * T - (k + 1) * 8);
       const it = pick('chand'); const top = (y + 1) * T - L * 32; q(back, it, cx - Math.floor(it.r.w / 2), top - it.r.h); if (it.e) q(glow, it, cx - Math.floor(it.r.w / 2), top - it.r.h);
-      this.lights.push({ x: cx, y: top - it.r.h * 0.5, r: 240 + it.r.w * 2, c: [1.0, 0.7, 0.38], i: 1.6, flick: R0() * 6, core: 1.5 });
+      this.lights.push({ x: cx, y: top - it.r.h * 0.5, r: 240 + it.r.w * 2, c: [1.0, 0.7, 0.38], i: 1.6, flick: R0() * 6, core: 1.5, air: 0.26 });
     }
     // floating islands hang from the ceiling on pairs of heavy chains, so nothing floats without a reason
     const floatCell = new Set(); for (const is of this.floaters || []) for (const [a, b] of is.cells) floatCell.add(a + ',' + b);

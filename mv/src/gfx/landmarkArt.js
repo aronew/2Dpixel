@@ -57,7 +57,7 @@ export function buildWindow(stoneHex, leafHex, leafLHex, glassHex, seed = 1) {
   // glass. Thick 2px leads. The centre lancet holds a haloed, robed figure (its robe colour and what it holds vary by window); the side
   // lancets each carry a climbing vine; behind them all, diamond quarries in warm amber and gold framed by a cool jewel border.
   const desat = (c, a = 0.2) => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return c.map((v) => v + (l - v) * a); };
-  const GL = glass.map((c) => desat(c, 0.38));   // old glass: muted, not candy
+  const GL = glass.map((c) => desat(c, 0.48));   // old glass: muted, not candy
   const LEAD = [24, 20, 19], FACE = [236, 222, 190], HALO = desat(hex('#ffcf5a'), 0.1), BLADE = [214, 226, 236], VINE = desat(hex('#7fae4e'), 0.25), VINEL = desat(hex('#b4d36a'), 0.25);
   const robe = GL[[4, 5, 2][seed % 3] % GL.length], robeD = sc(robe, 0.72), held = seed % 3;   // 0 a sword, 1 a lantern, 2 an open book
   const figTop = spring + 12;

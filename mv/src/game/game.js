@@ -46,7 +46,8 @@ export class Game {
     this.fade = 1; this.trans = null; this.dead = false; this.cam = { x: 0, y: 0, box: null }; this.mode = 'play'; this.dialog = null; this.shop = null; this.toast = null; this.card = null; this.cinematic = null;
     this.enemySheets = new Map(); this.bossSheets = new Map(); this.propSheets = new Map(); this.specialTex = new Map();
     { const ss = shadowSheet(40, 12, 2.6); this.heroShadow = R.sprite({ ...ss, tex: R.tex(ss.canvas, 'hshadow') }, { z: 119, occlude: false }); }   // contact shadow under the hero's feet
-    const h = A.hero; this.heroSpr = R.sprite(h.sheet, { z: 120 }); this.heroGlow = R.sprite(h.glow, { glow: true, z: 121 }); this.fx.setHero(h.sheet);
+    const h = A.hero; this.heroSpr = R.sprite(h.sheet, { z: 120 }); this.heroGlow = R.sprite(h.glow, { glow: true, z: 121 }); this.fx.setHero(h.sheet); this.heroBloom = R.sprite(h.sheet, { glow: true, z: 119, glowMul: 0.09 }); this.heroBloom.u.tint.value.set(1, 0.9, 0.82);   // the hero's silhouette fed faintly into the bloom pass: a soft halo with no edge
+    if (h.fx) { this.heroFxA = R.sprite(h.fx, { z: 122, lit: 2, occlude: false }); this.heroFxG = R.sprite(h.fx, { glow: true, z: 212, glowMul: 0.32 }); this.heroFxA.show(false); this.heroFxG.show(false); }   // the hero pack's own slash arcs: a crisp core in the albedo pass, the soft painted glow added on top
     this.fx.onGlow = (put) => this.drawShots(put, true); this.fx.onMatter = (put) => this.drawShots(put, false);
     this.slowmo = 1; this.slowT = 0;
   }
@@ -224,7 +225,8 @@ export class Game {
     // hazard ambience
     this.updateHazardFx(dt);
     this.fx.update(dt);
-    const st = BIOME_STYLE[this.room.biome]; this.fx.ambientUpdate(dt, st.particle, colf(st.glow), this.R.camX, this.R.camY, this.room);
+    const st = BIOME_STYLE[this.room.biome]; const ao = (this.ambOpt ||= {})[this.room.biome] ||= { leaves: { 'mossbound-ruins': 12, 'fungal-grotto': 0, 'amber-foundry': 0 }[this.room.biome] || 0, leafC: colf(st.leaf), leafLC: colf(st.leafL) };
+    this.fx.ambientUpdate(dt, st.particle, colf(st.glow), this.R.camX, this.R.camY, this.room, ao); this.heroParticles(dt);
     this.updateCamera(dt);
     if (this.shade) this.updateShade(dt);
   }
@@ -353,7 +355,7 @@ export class Game {
     const x = p.x, y = p.y, f = atk.face;
     if (atk.dir === 'up') return [x - 1.25, y + 1.2, x + 1.25, y + 4.1];
     if (atk.dir === 'down') return [x - 1.1, y - 1.9, x + 1.1, y + 0.7];
-    return f > 0 ? [x - 0.2, y + 0.1, x + 2.25, y + 2.3] : [x - 2.25, y + 0.1, x + 0.2, y + 2.3];
+    const rch = this.A.hero.pack ? 2.9 : 2.25; return f > 0 ? [x - 0.2, y + 0.1, x + rch, y + 2.3] : [x - rch, y + 0.1, x + 0.2, y + 2.3];   // the hero pack's arc reaches ~3 tiles: the blow lands wherever it is drawn
   }
   resolveSlash(p, atk) {
     const b = this.slashBox(p, atk); const lvl = this.save.needle || 0; let hitAny = false, pogo = false;
@@ -568,7 +570,14 @@ export class Game {
   onLand(p, v) { const k = clamp(v / 30, 0, 1); sfx('land', 0, k); if (k > 0.3) { this.fx.dust(p.x * T, p.y * T, Math.round(4 + k * 10), undefined, 0.6 + k); if (k > 0.75) this.shake(0.12); } }
   onDash(p) { sfx('dash'); this.fx.dust(p.x * T - p.dashDir * 8, p.y * T + 4, 6, undefined, 0.8); this.fx.ring(p.x * T, p.y * T + 30, 4, 24, [0.7, 0.9, 1], 0.15, 1); }
   onClamber() { sfx('step'); }
-  onSlash(p, atk) { sfx('slash', 0); this.fx.slash(p.x * T, p.y * T, atk.dir, atk.face, atk.combo); if (this.heroSpr) this.fx.ghost(this.heroSpr.frame, Math.round(p.x * T - atk.face * 7), Math.round(p.y * T), p.face < 0, [0.55, 0.75, 1], 0.4, 0.1); }
+  heroParticles(dt) {   // the hero's own particles: footfall dust, dash embers, wall-slide grit, a faint ember now and then off the cloak
+    const p = this.player; if (this.dead || !p) return; const X = p.x * T, Y = p.y * T; const red = [1, 0.32, 0.26];
+    if (p.ground && Math.abs(p.vx) > 4 && !(p.dashT > 0)) { this.stepT = (this.stepT ?? 0) - dt; if (this.stepT <= 0) { this.stepT = 0.25; this.fx.dust(X - p.face * 4, Y + 1, 2, undefined, 0.35, 0.35); } } else this.stepT = 0.05;
+    if (p.dashT > 0) for (let i = 0; i < 2; i++) this.fx.add({ x: X - p.dashDir * rnd(4, 14), y: Y + rnd(14, 46), vx: -p.dashDir * rnd(40, 120), vy: rnd(-10, 30), life: rnd(0.25, 0.5), size: Math.random() < 0.3 ? 2 : 1, c: red, glow: true, drag: 3 });
+    if (p.wall && p.vy < -2) { this.wallT = (this.wallT ?? 0) - dt; if (this.wallT <= 0) { this.wallT = 0.07; this.fx.add({ x: X + p.wall * 9, y: Y + rnd(30, 44), vx: -p.wall * rnd(10, 40), vy: rnd(10, 40), life: rnd(0.3, 0.5), size: 1, c: [0.75, 0.7, 0.62], grav: 200, drag: 2 }); } }
+    this.cloakT = (this.cloakT ?? 0.4) - dt; if (this.cloakT <= 0) { this.cloakT = rnd(0.35, 0.8); this.fx.add({ x: X + rnd(-8, 8), y: Y + rnd(10, 50), vx: rnd(-6, 6) - p.vx * 3, vy: rnd(12, 26), life: rnd(0.8, 1.5), size: 1, c: red, glow: true, drag: 0.5 }); }
+  }
+  onSlash(p, atk) { sfx('slash', 0); const pk = this.A.hero.pack; if (!pk) this.fx.slash(p.x * T, p.y * T, atk.dir, atk.face, atk.combo); if (this.heroSpr) this.fx.ghost(this.heroSpr.frame, Math.round(p.x * T - atk.face * 7), Math.round(p.y * T), p.face < 0, pk ? [1, 0.45, 0.4] : [0.55, 0.75, 1], 0.4, 0.1); }   // the hero pack draws its own arcs
   onGrapple(p, a) { sfx('grapple'); setTimeout(() => sfx('grappleGo'), 70); }
   onGrappleMiss(p) { sfx('ui'); }
   onGrappleEnd(p) { this.fx.ring(p.x * T, p.y * T + 30, 4, 30, [0.85, 0.65, 1], 0.2, 1); }
@@ -606,7 +615,7 @@ export class Game {
   camTarget() {
     const p = this.player; const r = this.room; const hw = 15, hh = 540 / 64;
     this.lookAhead = approach(this.lookAhead || 0, p.face * (Math.abs(p.vx) > 1 ? 2.2 : 1.2), 0.06);
-    let tx = p.x + this.lookAhead, ty = p.y + 6.0;   // the walk line sits ~86% down the frame: little dead floor in view
+    let tx = p.x + this.lookAhead, ty = p.y + 2.2;   // Silksong-style framing: the hero sits just below the middle of the frame, so ceilings and the space above read as clearly as the floor
     if (p.ground && this.input.held('down') && Math.abs(p.vx) < 0.5) { this.lookDownT = (this.lookDownT || 0) + 1 / 60; if (this.lookDownT > 0.45 && !(this.cam.box && this.cam.box.nd)) ty -= 5; } else this.lookDownT = 0;
     if (!p.ground && p.vy < -14) ty -= 2.5;
     let box = null, ba = 1e9; for (const c of r.cams) { const b = c.b; if (p.x >= b[0] && p.x <= b[2] + 1 && p.y + 0.5 >= b[1] && p.y + 0.5 <= b[3] + 1) { const a = (b[2] - b[0]) * (b[3] - b[1]); if (a < ba) { ba = a; box = c; } } }
@@ -630,8 +639,9 @@ export class Game {
     { const bd = this.boss && !this.boss.dead ? 1 : 0; this.bossDim = (this.bossDim || 0) + (bd - (this.bossDim || 0)) * Math.min(1, dt * 1.5);   // during a boss fight the backdrop sinks a step, so the boss owns the frame
       for (const L of room.layers) { if (L.baseDim == null) L.baseDim = L.u.dim.value; L.u.dim.value = L.baseDim * (1 - 0.3 * this.bossDim); } }
     // hero
-    const fr = p.frame(A.hero.anims); this.heroSpr.setFrame(fr); this.heroGlow.setFrame(fr);
-    const hx = Math.round(p.x * T), hy = Math.round(p.y * T); this.heroSpr.place(hx, hy, p.face < 0); this.heroGlow.place(hx, hy, p.face < 0);
+    const fr = p.frame(A.hero.anims); this.heroSpr.setFrame(fr); this.heroGlow.setFrame(fr); this.heroBloom.setFrame(fr); this.heroBloom.show(this.heroSpr.vis);
+    const hx = Math.round(p.x * T), hy = Math.round(p.y * T); this.heroSpr.place(hx, hy, p.face < 0); this.heroGlow.place(hx, hy, p.face < 0); this.heroBloom.place(hx, hy, p.face < 0);
+    if (this.heroFxA) { const fm = this.dead ? null : A.hero.fx.map[fr]; for (const q of [this.heroFxA, this.heroFxG]) { if (fm == null) { if (q.vis) q.show(false); continue; } q.setFrame(fm); q.place(hx, hy, p.face < 0); q.show(true); } }
     { let fy = Math.floor(p.y + 0.01); for (let k = 0; k < 5 && fy > 0 && !room.solid(Math.floor(p.x), fy - 1); k++) fy--; const hgt = p.y - fy;   // shadow on the floor below, shrinking with height
       if (hgt < 4 && !this.dead && room.solid(Math.floor(p.x), fy - 1)) { this.heroShadow.setFrame(hgt < 0.3 ? 0 : hgt < 2 ? 1 : 2); this.heroShadow.place(hx, fy * T + 1, false); this.heroShadow.show(true); } else this.heroShadow.show(false); }
     const blink = p.invul > 0 && !this.dead && Math.floor(this.time * 20) % 2 === 0; this.heroSpr.u.dissolve.value = blink ? 0.6 : 0; this.heroSpr.u.flash.value = p.hurtT > 0.45 ? 1 : 0; this.heroSpr.u.flashCol.value.set(1, 1, 1);
@@ -652,6 +662,7 @@ export class Game {
     // lights
     const lights = []; const t = this.time;
     const wk = room.rd.dark ? 0.75 : 0.55; const hc = this.look.heroCol.map((v, i) => v * (1 - wk) + [1, 0.7, 0.4][i] * wk); const hk = 0.35 + this.look.heroA * 0.9; lights.push({ x: p.x * T - p.face * 6, y: p.y * T + 26, r: room.rd.dark ? 300 : 240, c: hc, i: hk * (room.rd.dark ? 1.3 : 0.95), core: 0.4 });
+    if (!this.dead) lights.push({ x: p.x * T, y: p.y * T + 36, r: 105, c: [1, 0.88, 0.8], i: 0.13, core: 0, air: 1.4 });   // a soft haze of light in the air around the hero (t^3 falloff: no visible rim)
     for (const L of room.lights) lights.push({ x: L.x, y: L.y, r: L.r, c: L.c, i: L.i * (1 + Math.sin(t * 7 + (L.flick || 0)) * 0.04 + Math.sin(t * 13.3 + (L.flick || 0) * 2) * 0.03), core: 0.7, air: L.air || 0 });
     for (const pl of this.pulses) { pl.t += dt; const k = 1 - pl.t / pl.life; if (k > 0) lights.push({ x: pl.x, y: pl.y, r: pl.r, c: pl.c, i: pl.i * k * k, core: 1 }); }
     this.pulses = this.pulses.filter((q) => q.t < q.life);

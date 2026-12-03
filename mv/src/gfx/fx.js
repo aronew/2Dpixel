@@ -57,7 +57,7 @@ export class FX {
     this.parts = [];
     const sl = slashSheet(); this.slashSheet = { ...sl, tex: R.tex(sl.canvas, 'slash') };
     this.slashPool = []; for (let i = 0; i < 6; i++) {
-      const s = R.sprite(this.slashSheet, { z: 118, lit: 2, occlude: false }); s.g = R.sprite(this.slashSheet, { glow: true, z: 210, glowMul: 0.2 });   // the arc sits between the enemies and the hero: the blade leads its own smear
+      const s = R.sprite(this.slashSheet, { z: 118, lit: 2, occlude: false }); s.g = R.sprite(this.slashSheet, { glow: true, z: 210, glowMul: 0.13 });   // the arc sits between the enemies and the hero: the blade leads its own smear
       s.tr = [0, 1].map((j) => { const q = R.sprite(this.slashSheet, { z: 117 - j, lit: 2, occlude: false }); q.u.dissolve.value = j ? 0.72 : 0.45; q.u.tint.value.set(...(j ? [0.32, 0.5, 0.9] : [0.55, 0.75, 1.0])); q.show(false); return q; });   // dithered afterimages of the previous frames
       s.show(false); s.g.show(false); s.t = 1; this.slashPool.push(s); }
     this.ghosts = []; this.ambient = []; this.ambT = 0;
@@ -102,15 +102,31 @@ export class FX {
     const x = p.x * 32, y = p.y * 32 + 30; if (Math.random() < 0.7) { const a = rnd(0, Math.PI * 2), r = rnd(26, 44); this.add({ x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, vx: -Math.cos(a) * r * 3, vy: -Math.sin(a) * r * 3, life: 0.3, size: 2, c: [1, 0.95, 0.75], glow: true }); }
   }
   // ---------- ambient motes per biome, spawned around the camera ----------
-  ambientUpdate(dt, kind, col, cx, cy, room) {
+  ambientUpdate(dt, kind, col, cx, cy, room, st) {
     this.ambT += dt; const want = kind === 'snow' ? 70 : kind === 'drip' ? 26 : 46;
+    const jump = this.lastCX == null || Math.abs(cx - this.lastCX) > 200 || Math.abs(cy - this.lastCY) > 200; const cdx = jump ? 0 : cx - this.lastCX, cdy = jump ? 0 : cy - this.lastCY; this.lastCX = cx; this.lastCY = cy;
+    { // depth motes: big soft out-of-focus motes drifting in front of the play plane (parallax 1.25-1.5) and a few behind it
+      let nb = 0; for (const p of this.ambient) if (p.bokeh) nb++;
+      while (nb < 10) { const par = Math.random() < 0.6 ? rnd(1.25, 1.5) : rnd(0.72, 0.86); const p = { x: cx + rnd(-60, 1020), y: cy + rnd(-40, 580), vx: rnd(-9, 9), vy: rnd(-5, 7), life: rnd(6, 12), size: par > 1 ? 3 : 2, c: col, glow: true, wander: 4, bokeh: par, blink: rnd(0, 6) }; p.t = 0; p.max = p.life; p.amb = true; p.grav = 0; p.drag = 0; this.ambient.push(p); nb++; }
+      for (const p of this.ambient) if (p.bokeh) { p.x -= cdx * (p.bokeh - 1); p.y -= cdy * (p.bokeh - 1); }
+    }
+    if (st && st.leaves) { // falling leaves, lit by the room: they tumble (flat, edge-on, flat) and sway as they drop
+      let nl = 0; for (const p of this.ambient) if (p.leaf) nl++;
+      while (nl < st.leaves) { const lc = Math.random() < 0.5 ? st.leafC : st.leafLC; const p = { x: cx + rnd(-40, 1000), y: cy + rnd(200, 640), vx: rnd(-10, 6), vy: -rnd(14, 26), life: rnd(7, 12), size: 2, c: lc, c2: lc.map((v) => v * 0.6), glow: false, leaf: true, ph: rnd(0, 6), spin: rnd(2.5, 5), lit: true }; p.t = 0; p.max = p.life; p.amb = true; p.grav = 0; p.drag = 0; this.ambient.push(p); nl++; }
+      for (const p of this.ambient) if (p.leaf) p.vx = Math.sin(p.t * 1.3 + p.ph) * 22 - 4;
+    }
+    if (room && room.lights) for (const L of room.lights) {   // embers lifting off every candle and lantern flame in view
+      if (!L.flick || L.c[0] < L.c[2] * 1.5 || L.x < cx - 40 || L.x > cx + 1000 || L.y < cy - 40 || L.y > cy + 580) continue;
+      if (Math.random() < dt * 0.9) { const p = { x: L.x + rnd(-5, 5), y: L.y + rnd(-2, 8), vx: rnd(-8, 8), vy: rnd(18, 42), life: rnd(1.2, 2.6), size: Math.random() < 0.25 ? 2 : 1, c: [1, 0.62, 0.3], glow: true, wander: 16, blink: rnd(0, 6) }; p.t = 0; p.max = p.life; p.amb = true; p.grav = 0; p.drag = 0; this.ambient.push(p); }
+    }
     this.ambient = this.ambient.filter((p) => p.t < p.max);
     let nd = 0; for (const p of this.ambient) if (p.dust) nd++;
     while (nd < 44) {   // fine dust in the air everywhere: 1px, pale, lit by the room's lights, settling slowly
       const p = { x: cx + rnd(-40, 1000), y: cy + rnd(-40, 580), vx: rnd(-6, 4), vy: -rnd(3, 11), life: rnd(5, 10), size: Math.random() < 0.15 ? 2 : 1, c: [0.92, 0.9, 0.8], glow: false, wander: 6, dust: true };
       p.t = 0; p.max = p.life; p.amb = true; p.grav = 0; p.drag = 0; this.ambient.push(p); nd++;
     }
-    while (this.ambient.length - nd < want) {
+    let nk = 0; for (const p of this.ambient) if (p.bio) nk++;
+    while (nk++ < want) {
       const x = cx + rnd(-40, 1000), y = cy + rnd(-40, 580); let p;
       if (kind === 'firefly') p = { x, y, vx: rnd(-10, 10), vy: rnd(-8, 8), life: rnd(3, 7), size: 2, c: col, glow: true, wander: 30, blink: rnd(0, 6) };
       else if (kind === 'spore') p = { x, y, vx: rnd(-6, 6), vy: rnd(6, 18), life: rnd(4, 8), size: Math.random() < 0.3 ? 2 : 1, c: col, glow: true, wander: 10, blink: rnd(0, 6) };
@@ -118,7 +134,7 @@ export class FX {
       else if (kind === 'drip') { p = { x, y: cy + rnd(200, 560), vx: 0, vy: -rnd(120, 200), life: rnd(1, 3), size: 1, c: col, glow: true, grav: 300, splash: true }; }
       else if (kind === 'ember') p = { x, y: cy + rnd(-40, 300), vx: rnd(-12, 12), vy: rnd(18, 50), life: rnd(2, 5), size: Math.random() < 0.3 ? 2 : 1, c: col, glow: true, wander: 25, blink: rnd(0, 6) };
       else p = { x, y, vx: rnd(-5, 5), vy: rnd(-4, 10), life: rnd(4, 8), size: Math.random() < 0.3 ? 2 : 1, c: col, glow: true, wander: 8, blink: rnd(0, 6) };
-      p.t = 0; p.max = p.life; p.amb = true; p.grav ??= 0; p.drag ??= 0; this.ambient.push(p);
+      p.t = 0; p.max = p.life; p.amb = true; p.bio = true; p.grav ??= 0; p.drag ??= 0; this.ambient.push(p);
     }
     for (const p of this.ambient) {
       p.t += dt; if (p.wander) { p.vx += rnd(-1, 1) * p.wander * dt * 4; p.vy += rnd(-1, 1) * p.wander * dt * 4; }
@@ -175,6 +191,8 @@ export class FX {
           for (let d = d0; d < d1; d += 1) { const f = (d - d0) / Math.max(1, d1 - d0); put(Math.round(p.x + cx * d), Math.round(p.y + cy * d), p.c, f < 0.45 ? w : f < 0.8 ? Math.max(1, w - 1) : 1, a); } continue; }
         if (p.ring) { const r = p.ring[0] + (p.ring[1] - p.ring[0]) * (1 - life * life); const nn = Math.max(8, Math.floor(r * 0.9)); for (let i = 0; i < nn; i++) { const an = (i / nn) * Math.PI * 2; put(p.x + Math.cos(an) * r, p.y + Math.sin(an) * r * (p.flat || 1), p.c, p.size, a); } continue; }
         if (p.streak || p.trail) { const L = p.sl || 2; const sp = Math.hypot(p.vx, p.vy) || 1; const steps = Math.min(8, Math.ceil(sp * 0.012 * L)); for (let i = 0; i <= steps; i++) put(p.x - p.vx / sp * i * 2, p.y - p.vy / sp * i * 2, p.c, Math.max(1, s - (i > steps / 2 ? 1 : 0)), a * (1 - i / (steps + 1))); continue; }
+        if (p.bokeh) { const k = p.bokeh > 1 ? 1 : 0.6; put(p.x, p.y, p.c, s, a * 0.5 * k); for (const [ox, oy] of [[-s, 0], [s, 0], [0, -s], [0, s]]) put(p.x + ox, p.y + oy, p.c, s, a * 0.2 * k); continue; }   // a soft out-of-focus disc
+        if (p.leaf) { const ph = Math.sin(p.t * p.spin + p.ph); if (Math.abs(ph) < 0.35) { put(p.x, p.y, p.c2, 1, 1); put(p.x, p.y + 1, p.c, 1, 1); } else { const dx = ph > 0 ? 1 : -1; put(p.x, p.y, p.c, 2, 1); put(p.x + dx * 2, p.y + (ph > 0 ? -1 : 1), p.c2, 1, 1); } continue; }
         put(p.x, p.y, p.c, s, a);
       }
       if (glow && this.onGlow) this.onGlow(put); if (!glow && this.onMatter) this.onMatter(put);

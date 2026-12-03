@@ -149,7 +149,8 @@ export function buildDecor(biome, meta, seed = 1) {
     let e = null;
     if (v === 0) { r.rect(4, h - 34, 22, 30, fgc, 1); for (let x = 6; x < 26; x += 4) r.rect(x, h - 30, 2, 22, [0, 0, 0, 0], 1); r.rect(2, h - 6, 26, 6, fgc, 1); r.poly([[6, h - 34], [15, h - 42], [24, h - 34]], fgc, 1);
       e = new Raster(w, h); r.rect(11, h - 22, 8, 14, [...FL.mid, 255], 3); r.rect(13, h - 19, 4, 8, [...FL.core, 255], 3); for (let x = 6; x < 26; x += 4) r.rect(x + 2, h - 30, 2, 22, fgc, 1);   // a caged lantern burning inside: bars in front of the flame
-      e.rect(11, h - 22, 8, 14, FL.glow); e.rect(13, h - 19, 4, 8, FL.glow2); for (let x = 6; x < 26; x += 4) e.rect(x + 2, h - 30, 2, 22, [0, 0, 0]); }
+      for (let y = h - 44; y < h + 2; y++) for (let x = 0; x < w; x++) { const d = Math.hypot((x - 15) / 1.1, y - (h - 16)); if (d < 17 && d > 9 && ((x + y) & 1) && !r.a(x, y)) e.px(x, y, FL.dim); }   // a dithered halo round the cage
+      e.rect(11, h - 22, 8, 14, FL.glow); e.rect(13, h - 19, 4, 8, FL.glow2); e.rect(14, h - 17, 2, 4, FL.core); for (let x = 6; x < 26; x += 4) e.rect(x + 2, h - 30, 2, 22, [0, 0, 0]); }
     else { r.stroke([[cx, h - 34], [cx, h - 14], [cx + 8, h - 6], [cx + 12, h - 14]], 4, 3, fgc, 1); }
     push('fgDown', r, e, e ? { lit: true } : {});
   }
@@ -203,7 +204,7 @@ export function buildDecor(biome, meta, seed = 1) {
   for (let v = 0; v < 3; v++) {
     const w = 24 + v * 10, h = 22 + v * 8; const r = new Raster(w, h); const e = new Raster(w, h); const c = mixc(rk, rim, 0.25), cl = mixc(rk, rim, 0.55); const cx = w / 2;
     r.rect(Math.floor(cx) - 1, 0, 2, 5, c, 1);
-    const tiers = 2 + v; for (let t = 0; t < tiers; t++) { const ty = 5 + t * Math.floor((h - 10) / tiers); const tw = (w / 2 - 2) * (1 - t * 0.18); r.ellipse(cx, ty + 3, tw, 2.5, c, 1); r.rect(Math.round(cx - tw), ty + 2, Math.round(tw * 2), 1, cl, 2); for (let k = -tw + 2; k <= tw - 2; k += 4) { const fx = Math.round(cx + k); r.rect(fx, ty - 1, 1, 3, [214, 200, 170, 255], 2); r.px(fx, ty - 2, [255, 236, 170, 255], 2); r.px(fx, ty - 3, [255, 170, 70, 255], 2); e.px(fx, ty - 2, [255, 240, 190]); e.px(fx, ty - 3, [255, 160, 60]); e.px(fx, ty - 4, [120, 50, 10]); } }
+    const tiers = 2 + v; for (let t = 0; t < tiers; t++) { const ty = 5 + t * Math.floor((h - 10) / tiers); const tw = (w / 2 - 2) * (1 - t * 0.18); r.ellipse(cx, ty + 3, tw, 2.5, c, 1); r.rect(Math.round(cx - tw), ty + 2, Math.round(tw * 2), 1, cl, 2); for (let k = -tw + 2; k <= tw - 2; k += 4) { const fx = Math.round(cx + k); r.rect(fx, ty - 1, 1, 3, [214, 200, 170, 255], 2); r.px(fx, ty - 2, [255, 248, 220, 255], 2); r.px(fx, ty - 3, [255, 214, 120, 255], 2); r.px(fx, ty - 4, [255, 150, 60, 255], 2); e.px(fx, ty - 2, [255, 250, 220]); e.px(fx, ty - 3, [255, 200, 110]); e.px(fx, ty - 4, [255, 130, 40]); e.px(fx - 1, ty - 3, [110, 50, 12]); e.px(fx + 1, ty - 3, [110, 50, 12]); } }   // three-px flames with a faint halo
     r.poly([[cx - 3, h - 6], [cx, h], [cx + 3, h - 6]], c, 1);
     push('chand', r, e);
   }

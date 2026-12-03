@@ -3,7 +3,7 @@
 // Every frame is posed from a handful of parameters, then outlined and shaded as pixel art.
 import { Raster, SRaster, sheetOf } from './raster.js';
 const toHexC = (a, b) => { const h = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); const x = h(a), y = h(b); return '#' + x.map((v, i) => Math.round((v + y[i]) / 2).toString(16).padStart(2, '0')).join(''); };
-export const HERO_K = 1.8;   // the art's detail scale, and so its size on screen
+export const HERO_K = 1.3;   // the art's detail scale, and so its size on screen: ~2.2 tiles tall, the kit's 2.08-tile hero plus the hood
 
 const FW = 72, FH = 80, AX = 36, AY = 76;   // frame size, anchor at the feet
 const P = {

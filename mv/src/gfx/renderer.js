@@ -417,8 +417,9 @@ void main(){
   float sh = 1.0 - smoothstep(0.04, 0.42, l), hl = smoothstep(0.55, 0.95, l);
   col = mix(col, col * split, sh * splitAmt); col = mix(col, col * vec3(1.07, 1.0, 0.86), hl * splitAmt * 0.6);
   // vignette + darkness
-  vec2 c = uv - 0.5; float v = 1.0 - dot(c * vec2(1.0, 0.85), c * vec2(1.0, 0.85)) * vign;
-  col *= clamp(v, 0.0, 1.0);
+  vec2 c = (uv - 0.5) * vec2(1.0, 0.8); float vd = length(c) * 1.45;   // 0 at the centre, ~0.93 in the corners
+  float v = 1.0 - smoothstep(0.34, 1.02, vd + (bayer4(np) - 0.5) * 0.03) * clamp(vign * 0.7, 0.0, 0.92);   // the middle stays clean, the frame closes in toward the corners
+  col *= v; col = mix(col, col * split, (1.0 - v) * 0.5);   // and the darkened edge leans to the biome's shadow hue
   col = mix(col, flashCol, flashAmt);
   // HUD (unlit) on top
   if (hudOn > 0.5) { vec4 h = texture2D(tHud, uv); col = mix(col, h.rgb, h.a); }

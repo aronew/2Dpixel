@@ -791,3 +791,26 @@ The loop stops when the critic picks our frame as better or tied on all four pai
   - **Catacombs:** the flames are warm amber again (violet's complement) instead of the green witchfire.
   - **Candles:** the flames are teardrops three pixels wide, so a lit candle reads as lit.
   - **Staging:** the shot set places the hero at the slash's reach instead of inside the enemy.
+
+## Round 26
+
+- **Key:** ABAA. **Scores (ours / reference):** explore 6.8 / 7.75, combat 6.7 / 7.5, boss 6.9 / 7.9,
+  catacombs 6.4 / 8.0. The reference still wins all four pairs.
+- **Top fixes asked for:**
+  1. Mixed pixel density between the hero, the enemies and the tiles.
+  2. Flat backgrounds and flat sky fills.
+  3. Weak value separation between the play plane and the backdrop.
+  4. Weak enemy art.
+  5. The slash looks like a brush stroke, and the chandelier, cage lantern and candles look unlit.
+- **Done:**
+  - **Lights:** the chandelier and the cage lantern carry a dithered halo and light the air around them. The
+    slash glow is toned down (glow 0.13), and the stained glass is less saturated.
+  - **Hero:** the procedural placeholder is replaced by the player's own Seeker (Bone-Painted) sheets at 3x
+    source scale, which also fixes the mixed pixel density (`mv/tools/build_hero.py`; the art is gitignored
+    because its license forbids redistribution).
+  - **Room-kit v2 follow-up:** islands and shaft ledges leave at least 3 tiles of air above a floor, so the
+    2-tile pinches drop from 326 to 6. The camera frames the hero just below the middle of the screen, as
+    Silksong does.
+  - **Atmosphere:** depth motes in front of and behind the play plane, falling leaves in the mossbound
+    zone, embers rising off flames, and the hero's own particles (footfall dust, dash embers, wall-slide
+    grit). The hero gets a soft bloom halo, and the vignette closes in toward the corners.

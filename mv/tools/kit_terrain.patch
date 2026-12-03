@@ -1,0 +1,19 @@
+--- a/scripts/terrain.js
++++ b/scripts/terrain.js
+@@ -265,7 +265,7 @@
+     while (yTop - y > maxStep && n++ < 60) {
+       // steps of 4+ keep head room under the ledge above; the middle ledge is one tile thick for the same reason
+       y = Math.min(y + sampleHist(GEO.platformStep, 4, Math.max(4, maxStep)), yTop - 2, maxY === undefined ? 1e9 : maxY);
+-      const last = yTop - y <= maxStep, central = last && endCentral, x0 = central ? cx : (side ? sx + sw - 2 : sx), th = central || R() < 0.6 ? 1 : 2;
++      const last = yTop - y <= maxStep, central = last && endCentral, x0 = central ? cx : (side ? sx + sw - 2 : sx); let th = central || R() < 0.6 ? 1 : 2; if (th === 2 && y - 2 - y0 < 3) th = 1;   // Vesper Reach patch: the first ledge leaves 3 tiles of air above the shaft floor
+       g.fill(x0, y - th + 1, x0 + 1, y, SOLID); out.push([x0, y, 2, th]); side ^= 1;
+     }
+     return out;
+@@ -363,6 +363,7 @@
+     if (x0 + iw + 3 > sg.X1 || inResv(sg.j, x0 - 2, x0 + iw + 2)) continue;
+     let fmax = 0, cmin = 1e9; for (let x = x0 - 1; x <= x0 + iw; x++) { fmax = Math.max(fmax, f[x]); cmin = Math.min(cmin, c[x]); }
+     const y = fmax + sampleHist(GEO.platformStep, 3, J), th = R() < 0.55 ? 2 : 1; if (y + 4 > cmin) continue;
++    if (y - th - fmax < 3) continue;   // Vesper Reach patch: an island floats at least 3 tiles over the floor, so the hero (2.08 tiles) walks under it instead of meeting a head-height block
+     let clear = true; for (let x = x0 - 2; x <= x0 + iw + 1 && clear; x++) for (let yy = y - th - 1; yy <= y + 3; yy++) if (g.get(x, yy) !== AIR) { clear = false; break; }
+     if (!clear) continue; g.fill(x0, y - th + 1, x0 + iw - 1, y, SOLID); ledges.push([x0, y, iw, th, 'island']); islands++;
+   }

@@ -122,7 +122,7 @@ export class Player {
       if (this.ground || this.coyote > 0) { this.doJump(MV.JUMP, MV.JUMP_HOLD); g.onJump(this, 'ground'); }
       else if (this.wall || (this.wallStick > 0 && has.walljump && this.wallAt(this.wallSide) === 'slide')) {
         const d = this.wall || this.wallSide; this.doJump(MV.JUMP, MV.JUMP_HOLD); this.vx = -d * MV.WJ_KICK; this.wjLock = MV.WJ_LOCK; this.face = -d; this.wall = 0; this.wallStick = 0; g.onJump(this, 'wall', d);
-      } else if (has.doublejump && this.canDJ) { this.canDJ = false; this.buffer = 0; this.vy = MV.DJ; this.djHold = MV.DJ_HOLD; this.hold = 0; g.onJump(this, 'double'); }
+      } else if (has.doublejump && this.canDJ) { this.canDJ = false; this.buffer = 0; this.vy = MV.DJ; this.djHold = MV.DJ_HOLD; this.hold = 0; this.djT = 0.34; g.onJump(this, 'double'); }
     }
     if (!inp.held('jump')) { if (this.hold > 0 || this.djHold > 0) { if (this.vy > 0) this.vy *= 0.5; this.hold = 0; this.djHold = 0; } }
     // ---- attacks / skills ----
@@ -161,13 +161,14 @@ export class Player {
     if (this.invul < 0.6 && this.overlapsCell(SPIKE)) g.onHazard(this);
     if (this.ground && !this.overlapsCell(SPIKE)) { const safe = !r.solid(Math.floor(this.x), Math.floor(this.y)) && r.solid(Math.floor(this.x - 0.3), Math.floor(this.y - 0.5)) && r.solid(Math.floor(this.x + 0.3), Math.floor(this.y - 0.5)); if (safe) this.lastSafe = { x: this.x, y: this.y }; }
     // anim
-    if (this.hurtT > 0.5) this.setAnim('hurt');
+    const A = this.g.A && this.g.A.hero && this.g.A.hero.anims; this.djT = (this.djT || 0) - dt;
+    if (this.hurtT > (A && A.hurt && A.hurt.ends ? 0.32 : 0.5)) this.setAnim('hurt');
     else if (this.castT > 0) { this.castT -= dt; this.setAnim('cast'); }
     else if (this.bowT > 0) { this.bowT -= dt; this.setAnim('bow'); }
-    else if (this.atk) this.setAnim(this.atk.dir === 'up' ? 'slashUp' : this.atk.dir === 'down' ? 'slashDown' : this.atk.combo ? 'slash2' : 'slash');
+    else if (this.atk) this.setAnim(this.atk.dir === 'up' ? 'slashUp' : this.atk.dir === 'down' ? 'slashDown' : !this.ground && A && A.jslash ? 'jslash' : this.atk.combo ? 'slash2' : 'slash');
     else if (this.dashT > 0) this.setAnim('dash');
     else if (this.wall) this.setAnim('wall');
-    else if (!this.ground) this.setAnim(this.vy > 6 ? 'rise' : this.vy > -4 ? 'apex' : 'fall');
+    else if (!this.ground) this.setAnim(this.djT > 0 && A && A.djump ? 'djump' : this.vy > 6 ? 'rise' : this.vy > -4 ? 'apex' : 'fall');
     else if (this.landT > 0) this.setAnim('land');
     else if (Math.abs(this.vx) > 0.5) this.setAnim('run');
     else this.setAnim('idle');
@@ -220,7 +221,8 @@ export class Player {
     return true;
   }
   frame(heroAnims) {
-    const a = heroAnims[this.anim] || heroAnims.idle; let i = Math.floor(this.animT * a.fps);
-    i = a.loop ? i % a.n : Math.min(i, a.n - 1); return a.start + i;
+    const a = heroAnims[this.anim] || heroAnims.idle;
+    if (a.ends) { const T = a.ends[a.n - 1]; let t = a.loop ? this.animT % T : Math.min(this.animT, T - 1e-4); let i = 0; while (i < a.n - 1 && t >= a.ends[i]) i++; return a.start + i; }   // per-frame durations (hero pack)
+    let i = Math.floor(this.animT * a.fps); i = a.loop ? i % a.n : Math.min(i, a.n - 1); return a.start + i;
   }
 }

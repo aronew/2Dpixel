@@ -4,3 +4,8 @@ shots/tmp
 shots/tmp_*
 dist-single
 refs
+
+# purchased hero art (Primitive Pixels Seeker, no-redistribution license): built locally by mv/tools/build_hero.py
+mv/public/hero/
+# the metroidvania room kit (local copy; its terrain.js gets mv/tools/kit_terrain.patch)
+mv/kit/

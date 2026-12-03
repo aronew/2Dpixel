@@ -50,10 +50,33 @@ export async function loadAssets(R, onProgress) {
     A.decor[b] = { ...d, tex: R.tex(d.canvas, b + 'decor'), gtex: R.tex(d.glow, b + 'decorg') };
     onProgress && onProgress(++done / total);
   }));
-  const hero = buildHero();
-  A.hero = { sheet: { ...hero.sheet, tex: R.tex(hero.sheet.canvas, 'hero') }, glow: { ...hero.glow, tex: R.tex(hero.glow.canvas, 'herog') }, anims: hero.anims };
+  A.hero = await loadHeroPack(R).catch(() => null);   // the player's own hero sheets (mv/public/hero, built by tools/build_hero.py)
+  if (!A.hero) { const hero = buildHero(); A.hero = { sheet: { ...hero.sheet, tex: R.tex(hero.sheet.canvas, 'hero') }, glow: { ...hero.glow, tex: R.tex(hero.glow.canvas, 'herog') }, anims: hero.anims }; }   // fallback: the procedural placeholder
   const cache = new Map();
   A.platSheet = (b, i) => { const k = 'plat' + b + i; if (!cache.has(k)) { const img = A.kit[b].platImgs[i]; const p = A.kit[b].meta.plats[i]; cache.set(k, { tex: R.tex(img, k), fw: img.width, fh: img.height, cols: 1, ax: Math.round((p.left + p.right) / 2), ay: p.top }); } return cache.get(k); };
   A.propSheet = (b, i) => { const k = 'prop' + b + i; if (!cache.has(k)) { const img = A.kit[b].props[i]; const p = A.kit[b].meta.props[i]; cache.set(k, { tex: R.tex(img, k), fw: img.width, fh: img.height, cols: 1, ax: Math.floor(img.width / 2), ay: p.kind === 'hang' ? 0 : img.height }); } return cache.get(k); };
   return A;
+}
+
+// Hero pack: body.png (hard-edged frames), fx.png (soft slash / grapple effects, drawn additively) and
+// hero.json (cells, anchors, animations with per-frame durations). The eyes' glow is lifted from the body.
+async function loadHeroPack(R) {
+  const H = await json('hero/hero.json'); if (!H || !H.anims) return null;
+  const [body, fx] = await Promise.all([loadImg_('hero/body.png'), loadImg_('hero/fx.png')]);
+  const cv = document.createElement('canvas'); cv.width = body.width; cv.height = body.height; const cx = cv.getContext('2d'); cx.drawImage(body, 0, 0);
+  const id = cx.getImageData(0, 0, cv.width, cv.height), d = id.data; const g = new ImageData(cv.width, cv.height), q = g.data;
+  for (let i = 0; i < d.length; i += 4) {   // the hood's red eyes and ember accents: saturated warm reds become emissive
+    const r = d[i], gg = d[i + 1], b = d[i + 2]; if (d[i + 3] < 128) continue;
+    if (r > 150 && r - gg > 85 && r - b > 70) { const k = Math.min(1, (r - 150) / 90); q[i] = 255; q[i + 1] = Math.round(34 + 40 * k); q[i + 2] = Math.round(30 + 26 * k); q[i + 3] = Math.round(140 + 115 * k); }
+  }
+  const gc = document.createElement('canvas'); gc.width = cv.width; gc.height = cv.height; gc.getContext('2d').putImageData(g, 0, 0);
+  const B = H.body, F = H.fx; const anims = {};
+  for (const [k, a] of Object.entries(H.anims)) { let t = 0; const ends = a.durs.map((v) => (t += v)); anims[k] = { start: a.start, n: a.n, fps: a.n / t, loop: a.loop, ends }; }
+  return {
+    pack: true,
+    sheet: { tex: R.tex(body, 'hero'), fw: B.fw, fh: B.fh, cols: B.cols, n: B.n, ax: B.ax, ay: B.ay, canvas: cv },
+    glow: { tex: R.tex(gc, 'herog'), fw: B.fw, fh: B.fh, cols: B.cols, n: B.n, ax: B.ax, ay: B.ay },
+    fx: { tex: R.tex(fx, 'herofx'), fw: F.fw, fh: F.fh, cols: F.cols, n: F.n, ax: F.ax, ay: F.ay, map: F.map },
+    anims,
+  };
 }
