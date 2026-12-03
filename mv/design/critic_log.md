@@ -16,6 +16,7 @@ The loop stops when the critic picks our frame as better or tied on all four pai
 | 2 | lost 4/4 (clearly or overwhelmingly) | ~4–5 | 8–9 |
 | 3 | **won 1/4** (exploration, slightly); lost combat and boss clearly, catacombs overwhelmingly | 5.6 / 5.6 / 5.0 / 4.0 | 4.9 / 7.0 / 6.8 / 7.9 |
 | 4 | **won 2/4** (exploration clearly, boss clearly); combat lost slightly, catacombs clearly | 6.1 / 7.1 / 7.5 / 4.9 | 4.9 / 7.4 / 5.9 / 7.5 |
+| 5 | **won 1/4** (exploration slightly); combat and catacombs lost clearly, boss slightly | 6.3 / 6.1 / 6.4 / 5.6 | 5.9 / 7.8 / 7.3 / 7.5 |
 
 ## Round 1
 - **Verdict:** every reference won.
@@ -80,3 +81,32 @@ The loop stops when the critic picks our frame as better or tied on all four pai
   - The detail layer sits at mid value with brick-course masonry, so architecture reads as stone.
   - Ceiling vine curtains hang in front of the play layer; the free-standing foreground pillars were removed.
   - Chandeliers throw more light; the catacombs shot now shows a strike.
+
+## Round 5 (same references)
+- **Verdict:** exploration still won (atmosphere and lighting). A new critic was harsher on the rest:
+  - The slash was "a smooth white crescent with a soft gradient, vector art pasted onto pixel art" and covered the hero.
+  - Actors were small and dark-on-dark.
+  - The gameplay sat in a thin strip at the bottom of the frame.
+  - Every frame was "one hue of olive / violet".
+  - The Warden's belly was a "banded pumpkin" and its maul head a flat rectangle with a glyph; it hovered over a gap.
+  - The catacombs had a flat Voronoi floor slab, a pasted brick panel and one repeated vine squiggle.
+- **Top fixes:**
+  1. Characters pop: a 1px rim light, saturated accents, bigger on screen.
+  2. A real pixel-art slash: 3–4 snapped frames, stepped ramp, tapered, in front of the hero.
+  3. Terrain must not eat the frame: dark interiors, lit lips, detail only near edges, action in the middle 60%.
+  4. Break single-hue grading with warm light pools at the action point.
+  5. Repaint the boss with stepped ramps and a riveted iron maul, ground it, and vary arches and vines.
+- **Done:**
+  - **Slash:** a hand-stepped pixel crescent (white, pale cyan, sky, deep blue), tapered at both tips, held in front of
+    the hero and drawn unlit with a faint bloom. The full crescent frame holds longest; combo swings sweep upward.
+  - **Rim light:** every character's silhouette edge facing its strongest lights takes their colour (selective
+    outline), with a cool backlight from above. The hero carries a warm lantern light.
+  - **Camera:** keeps the hero's feet at least ~20% up the frame, even inside locked beats, and may show ground below
+    the room.
+  - **Terrain:** a smooth distance field lets interiors fall to near-black far from edges. Buried bones and skulls sit
+    just inside edges.
+  - **Warden:** lamellar chest plates and a beveled, riveted iron maul with moss, all stepped by hand. A dithered
+    contact shadow sits under the boss.
+  - **Impact star:** smaller and crisper. Boss hits land at the slash front, not on the hero.
+  - **Set dressing:** vine curtains vary in spacing, length, leaves and root tangles. Masonry shows only in organic
+    patches. The mossbound background gains a broken tower and a great tree.
