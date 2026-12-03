@@ -135,7 +135,7 @@ export class Room {
     this.layers = [];
     const mk = (tex, f, order, hazeAmt, scale = 1) => {
       const cool = (this.style.cool ? hex(this.style.cool) : [120, 140, 170]).map((v) => v / 255);
-      const L = R.layer(tex, { order, haze: sky[1], hazeAmt: order === 1 ? 0.42 : order === 2 ? 0.2 : hazeAmt, scale, occlude: order >= 3, litK: [0, 0.08, 0.16, 0.3][order], rimAmt: [0, 0.16, 0.22, 0.28][order], cool, coolAmt: [0, 0.55, 0.3, 0][order], dim: [1, 1.0, 0.86, 0.64][order], texAmt: [0, 0.1, 0.22, 0.34][order] });
+      const L = R.layer(tex, { order, haze: sky[1], hazeAmt: order === 1 ? 0.5 : order === 2 ? 0.25 : hazeAmt, scale, occlude: order >= 3, litK: [0, 0.08, 0.16, 0.3][order], rimAmt: [0, 0.16, 0.22, 0.28][order], cool, coolAmt: [0, 0.8, 0.42, 0][order], warm: [0, 0, 0, 1][order], dim: [1, 1.0, 0.86, 0.64][order], texAmt: [0, 0.1, 0.22, 0.34][order] });
       L.f = f; L.ox = Math.floor(R0() * 941); this.layers.push(L); this.disposers.push(L.dispose);
     };
     mk(kit.base, 0.02, 0, 0, 0.25 * 4 / 4 * 4);    // base gradient (stored at 1/4 size, drawn x4)
@@ -145,7 +145,7 @@ export class Room {
     if (kit.detail) {   // procedural silhouettes between the kit's mid and near layers
       const cool = (this.style.cool ? hex(this.style.cool) : [120, 140, 170]).map((v) => v / 255);
       const front = this.style.feature === 'crystal';   // the ossuary nave stands in front of the cave's near blobs, so the backdrop reads as architecture
-      const L = R.layer(kit.detail, { order: front ? 3.5 : 2.5, haze: sky[1], hazeAmt: 0.1, scale: 1, occlude: false, litK: 0.22, rimAmt: 0.35, cool, coolAmt: 0.12, dim: 0.9, texAmt: 0.1, masonry: ['ruin', 'crystal', 'pipe', 'icicle'].includes(this.style.feature) ? 1 : 0 });
+      const L = R.layer(kit.detail, { order: front ? 3.5 : 2.5, haze: sky[1], hazeAmt: 0.1, scale: 1, occlude: false, litK: 0.22, rimAmt: 0.35, cool, coolAmt: 0.12, dim: 0.9, texAmt: 0.1, warm: 0.45, masonry: ['ruin', 'crystal', 'pipe', 'icicle'].includes(this.style.feature) ? 1 : 0 });
       L.f = front ? 0.72 : 0.5; L.ox = Math.floor(R0() * 1500); this.layers.push(L); this.disposers.push(L.dispose);
     }
     mk(kit.near, meta.layers.near ?? 0.65, 3, 0.0);
@@ -217,7 +217,8 @@ export class Room {
       if (!(isAir(x, y) && art(x, y - 1) && isAir(x, y + 1))) continue;
       for (const d of [1, -1]) {
         if (!(isAir(x + d, y) && isAir(x + d, y - 1))) continue; if (gateNear(x, y) || R0() > 0.4) continue;
-        const it = pick('railing'); const cells = Math.ceil(it.r.w / T); let ok = true; for (let k = 0; k < cells; k++) if (!(art(x - d * k, y - 1) && isAir(x - d * k, y) && isAir(x - d * k, y + 1))) ok = false;
+        const it = pick('railing'); const cells = Math.ceil(it.r.w / T); let ok = true; for (let k = 0; k <= cells; k++) if (!(art(x - d * k, y - 1) && art(x - d * k, y - 2) && art(x - d * k, y - 3) && art(x - d * k, y - 4))) ok = false;   // only on ledges of thick ground, never on thin floating chunks
+        for (let k = 0; k < cells; k++) if (!(isAir(x - d * k, y) && isAir(x - d * k, y + 1))) ok = false;
         if (!ok) continue; const px = d > 0 ? (x + 1) * T - it.r.w - 9 : x * T + 9; q(back, it, px, y * T - 1);
       }
     }

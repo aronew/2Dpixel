@@ -105,7 +105,12 @@ export class FX {
   ambientUpdate(dt, kind, col, cx, cy, room) {
     this.ambT += dt; const want = kind === 'snow' ? 70 : kind === 'drip' ? 26 : 46;
     this.ambient = this.ambient.filter((p) => p.t < p.max);
-    while (this.ambient.length < want) {
+    let nd = 0; for (const p of this.ambient) if (p.dust) nd++;
+    while (nd < 44) {   // fine dust in the air everywhere: 1px, pale, lit by the room's lights, settling slowly
+      const p = { x: cx + rnd(-40, 1000), y: cy + rnd(-40, 580), vx: rnd(-6, 4), vy: -rnd(3, 11), life: rnd(5, 10), size: Math.random() < 0.15 ? 2 : 1, c: [0.92, 0.9, 0.8], glow: false, wander: 6, dust: true };
+      p.t = 0; p.max = p.life; p.amb = true; p.grav = 0; p.drag = 0; this.ambient.push(p); nd++;
+    }
+    while (this.ambient.length - nd < want) {
       const x = cx + rnd(-40, 1000), y = cy + rnd(-40, 580); let p;
       if (kind === 'firefly') p = { x, y, vx: rnd(-10, 10), vy: rnd(-8, 8), life: rnd(3, 7), size: 2, c: col, glow: true, wander: 30, blink: rnd(0, 6) };
       else if (kind === 'spore') p = { x, y, vx: rnd(-6, 6), vy: rnd(6, 18), life: rnd(4, 8), size: Math.random() < 0.3 ? 2 : 1, c: col, glow: true, wander: 10, blink: rnd(0, 6) };
@@ -119,7 +124,7 @@ export class FX {
       p.t += dt; if (p.wander) { p.vx += rnd(-1, 1) * p.wander * dt * 4; p.vy += rnd(-1, 1) * p.wander * dt * 4; }
       p.vy -= p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt;
       if (p.splash && room && room.solid(Math.floor(p.x / 32), Math.floor(p.y / 32))) { p.t = p.max; for (let i = 0; i < 3; i++) this.add({ x: p.x, y: Math.ceil(p.y / 32) * 32, vx: rnd(-40, 40), vy: rnd(30, 70), life: 0.3, size: 1, c: p.c, glow: true, grav: 400 }); }
-      if (room && p.lit && room.solid(Math.floor(p.x / 32), Math.floor(p.y / 32))) p.t = p.max;
+      if (room && (p.lit || p.dust) && room.solid(Math.floor(p.x / 32), Math.floor(p.y / 32))) p.t = p.max;
     }
   }
   clearAmbient() { this.ambient.length = 0; }

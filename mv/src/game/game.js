@@ -382,14 +382,18 @@ export class Game {
     else if (hitAny && atk.dir === 'side') { p.vx -= atk.face * (p.ground ? 5 : 3); }
   }
   onEnemyHit(e, res, dirx, diry, dmg) {
-    const x = e.x * T, y = e.cy * T; const P = PAL[this.room.biome]; const ichor = colf(P.sh); const acc = colf(P.acc);
-    const ang = Math.atan2(diry, dirx || 1);
+    const P = PAL[this.room.biome]; const ichor = colf(P.sh); const acc = colf(P.acc);
+    const ang = Math.atan2(diry, dirx || 1); const kill = res === 'kill';
+    // the impact sits on the struck edge, not over the body, so the enemy stays readable under the blow
+    const hw = Math.min(16, (e.w || 1) * T * 0.38), hh = Math.min(16, (e.h || 1) * T * 0.38);
+    const x = e.x * T - Math.cos(ang) * hw, y = e.cy * T - Math.sin(ang) * hh;
     if (!e.spec.doNotGiveSilk) this.gainSilk(11);
     sfx(res === 'kill' ? 'kill' : 'hit', clamp((e.x - this.player.x) / 15, -1, 1), res === 'kill');
-    this.fx.flash(x, y, res === 'kill' ? 26 : 16, [1, 1, 1], 0.07, ang); this.fx.spark(x, y, ang, res === 'kill' ? 22 : 12, [1, 0.96, 0.85], 380); this.fx.streaks(x, y, res === 'kill' ? 10 : 5, [1, 1, 1], 50, 0.09);
-    this.fx.burst(x, y, ang, res === 'kill' ? 11 : 8, [1, 0.98, 0.9], 12, res === 'kill' ? 48 : 36); this.fx.ring(x, y, 6, res === 'kill' ? 40 : 28, acc.map((v) => Math.min(1, v * 1.3)), 0.16, 1);
-    this.fx.blood(x, y, ang, res === 'kill' ? 26 : 10, ichor.map((v) => v * 1.2)); this.fx.chunks(x + Math.cos(ang) * 6, y, res === 'kill' ? 10 : 4, [colf(P.shL), colf(P.shH), colf(P.sh)], 200, 160, 0.9, [2, 3]);
-    this.pulse(x, y, 140, [1, 0.95, 0.85], 1.4, 0.12);
+    // a tight white core, gold rays that open away from the body, directional sparks and shell chips (two tones, no white blob)
+    this.fx.flash(x, y, kill ? 13 : 8, [1, 1, 1], 0.05, ang); this.fx.spark(x, y, ang, kill ? 18 : 10, [1, 0.9, 0.6], 380);
+    this.fx.burst(x, y, ang, kill ? 9 : 6, [1, 0.86, 0.52], 15, kill ? 42 : 30); this.fx.ring(x, y, 6, kill ? 34 : 22, acc.map((v) => Math.min(1, v * 1.2)), 0.14, 1);
+    this.fx.blood(x, y, ang, kill ? 26 : 10, ichor.map((v) => v * 1.2)); this.fx.chunks(x + Math.cos(ang) * 6, y, kill ? 10 : 5, [colf(P.shL), colf(P.shH), colf(P.sh)], 220, 170, 0.9, [2, 3]);
+    this.pulse(x, y, 120, [1, 0.86, 0.6], 0.75, 0.1);
     if (res === 'kill') {
       this.hitstopT = 0.085; this.shake(0.32); this.fx.ring(x, y, 8, 54, acc, 0.3, 2);
       this.shatter(e, e.spr, e.sh.sheet, e.spr.frame, e.face, dirx, diry);
@@ -399,8 +403,8 @@ export class Game {
   }
   onBossHit(b, res, dirx, diry) {
     const x = this.player.x * T + Math.sign(b.x - this.player.x || 1) * 46, y = this.player.y * T + 34; const acc = colf(PAL[this.room.biome].acc);
-    this.gainSilk(11); sfx('hit', 0, true); this.fx.flash(x, y, 18, [1, 1, 1], 0.07, Math.atan2(diry, dirx || 1)); this.fx.burst(x, y, Math.atan2(diry, dirx || 1), 9, [1, 0.98, 0.9], 12, 42); this.fx.spark(x, y, Math.atan2(diry, dirx || 1), 14, [1, 0.96, 0.85], 380); this.fx.blood(x, y, Math.atan2(diry, dirx || 1), 12, acc);
-    this.hitstopT = 0.05; this.shake(0.16); this.pulse(x, y, 150, [1, 0.95, 0.85], 1.2, 0.12);
+    this.gainSilk(11); sfx('hit', 0, true); this.fx.flash(x, y, 11, [1, 1, 1], 0.05, Math.atan2(diry, dirx || 1)); this.fx.burst(x, y, Math.atan2(diry, dirx || 1), 8, [1, 0.86, 0.52], 15, 40); this.fx.spark(x, y, Math.atan2(diry, dirx || 1), 14, [1, 0.9, 0.6], 380); this.fx.blood(x, y, Math.atan2(diry, dirx || 1), 12, acc);
+    this.hitstopT = 0.05; this.shake(0.16); this.pulse(x, y, 130, [1, 0.86, 0.6], 0.8, 0.1);
     if (res === 'kill') this.bossKilled(b);
   }
   hitBreakable(gr, dirx, diry) {
@@ -592,15 +596,15 @@ export class Game {
   camTarget() {
     const p = this.player; const r = this.room; const hw = 15, hh = 540 / 64;
     this.lookAhead = approach(this.lookAhead || 0, p.face * (Math.abs(p.vx) > 1 ? 2.2 : 1.2), 0.06);
-    let tx = p.x + this.lookAhead, ty = p.y + 4.5;   // the walk line sits ~77% down the frame
+    let tx = p.x + this.lookAhead, ty = p.y + 5.4;   // the walk line sits ~83% down the frame: little dead floor in view
     if (p.ground && this.input.held('down') && Math.abs(p.vx) < 0.5) { this.lookDownT = (this.lookDownT || 0) + 1 / 60; if (this.lookDownT > 0.45 && !(this.cam.box && this.cam.box.nd)) ty -= 5; } else this.lookDownT = 0;
     if (!p.ground && p.vy < -14) ty -= 2.5;
     let box = null, ba = 1e9; for (const c of r.cams) { const b = c.b; if (p.x >= b[0] && p.x <= b[2] + 1 && p.y + 0.5 >= b[1] && p.y + 0.5 <= b[3] + 1) { const a = (b[2] - b[0]) * (b[3] - b[1]); if (a < ba) { ba = a; box = c; } } }
     if (box) this.cam.box = box; const cb = this.cam.box;
     if (this.arena && this.arena.box) { const b = this.arena.box; const cx = (b[0] + b[2] + 1) / 2, cy = (b[1] + b[3] + 1) / 2; if (b[2] - b[0] + 1 <= 31) tx = cx; if (b[3] - b[1] + 1 <= 17.5) ty = cy; }
-    const padB = 3.2;   // tiles of ground the camera may show below the room's bottom row, so the action sits mid-frame
+    const padB = 2.6;   // tiles of ground the camera may show below the room's bottom row, so the action sits mid-frame
     if (cb) { const c = cb.cam; if (c[0] != null) tx = Math.max(tx, c[0]); if (c[2] != null) tx = Math.min(tx, c[2]); if (c[1] != null) ty = Math.max(ty, c[1] <= hh + 0.6 ? c[1] - padB : c[1]); if (c[3] != null) ty = Math.min(ty, c[3]); }
-    ty = Math.min(ty, p.y + hh - 3.4);   // keep the hero's feet at least ~20% up the frame even inside a locked beat
+    ty = Math.min(ty, p.y + hh - 2.7);   // keep the hero's feet at least ~16% up the frame even inside a locked beat
     tx = r.W <= 30 ? r.W / 2 : clamp(tx, hw, r.W - hw); ty = r.H <= 16.875 ? clamp(ty, r.H / 2 - padB, r.H / 2) : clamp(ty, hh - padB, r.H - hh);
     return [tx, ty];
   }
@@ -652,7 +656,7 @@ export class Game {
       for (const L of lights) { if (L.self === self || (self === p && L.core === 0.4)) continue; const ddx = L.x - x, ddy = L.y - y; const d = Math.hypot(ddx, ddy); const R1 = L.r * 1.15; if (d > R1 || d < 2) continue;
         const w = L.i * (1 - d / R1) ** 2 * 2.4; dx += ddx / d * w; dy += ddy / d * w; cr += L.c[0] * w; cg += L.c[1] * w; cb += L.c[2] * w; ws += w; }
       const n = Math.hypot(dx, dy) || 1; spr.u.rimDir.value.set(dx / n, dy / n); const m = Math.max(cr, cg, cb) || 1;
-      spr.u.rimCol.value.set(cr / m * 0.75 + 0.25, cg / m * 0.75 + 0.25, cb / m * 0.75 + 0.25); spr.u.rimAmt.value = clamp(0.38 + ws * 0.3, 0.38, 0.72) * amt;
+      spr.u.rimCol.value.set(cr / m * 0.75 + 0.25, cg / m * 0.75 + 0.25, cb / m * 0.75 + 0.25); spr.u.rimAmt.value = clamp((self === p ? 0.52 : 0.38) + ws * 0.3, self === p ? 0.52 : 0.38, 0.78) * amt;   // the hero always keeps a readable rim
     };
     rimOf(this.heroSpr, p.x * T, p.y * T + 30, p);
     for (const e of this.enemies) if (e.spr && !e.dead) rimOf(e.spr, e.x * T, e.cy * T, e, e.ai === 'wallcrawler' ? 0 : 1);

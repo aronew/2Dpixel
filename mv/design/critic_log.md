@@ -228,3 +228,38 @@ The loop stops when the critic picks our frame as better or tied on all four pai
   - Hanging chandeliers cast a warm (#ff9933-ish) pool and scatter a soft, dithered glow into the air around them (a new
     per-light `air` term in the composite). Candle clusters do the same, more faintly. The catacombs' cool violet now has a
     warm focal point.
+
+## Round 10 (harder references: the strongest frames in the pool, plus a per-image wow verdict)
+- **References:** a snowy carved-face cliff (exploration), a skeletal lightning boss (combat), a winged ice wraith under a
+  gothic arch (boss) and a sunset ruined church (second biome).
+- **Verdict: lost all four.**
+
+  | Pair | Ours | Reference |
+  |---|---|---|
+  | Exploration | 5.6 | 7.8 |
+  | Combat | 5.9 | 6.9 |
+  | Boss | 6.3 | 8.0 |
+  | Catacombs | 6.1 | 7.6 |
+
+  Every reference got WOW; every one of ours got NOT YET.
+- **Top fixes:**
+  1. The hit flash is a white bloom blob that hides the enemy.
+  2. The rock masses are one flat value with a uniform Voronoi crack net.
+  3. The depth planes share one muddy hue, there is no landmark, and the fog columns are hard-edged.
+  4. The hero dissolves into the background, and the enemies carry no threat.
+  5. The floor eats 20–30% of the frame, there are no ambient particles, and the small railed floating chunks look like
+     debug geometry.
+- **Done:**
+  - The impact now sits on the struck edge, not over the body: a small white core (8–13px), gold rays (#ffdb85) opening
+    away from the body, directional sparks and shell chips, with a weaker light pulse. The crescent slash now reads as a
+    shape, and the enemy stays visible.
+  - Rock is now fitted stones of mixed sizes (30px blocks, a third split into 12px stones). Each stone has a 1px lit top
+    edge and a stepped ramp lit from the upper left. Interiors fall into a mottled dark that deepens toward the centre,
+    with faint 70px blocks for volume and no crack net.
+  - Depth planes: far layers are lighter and cooler (haze 0.5, cool 0.8), mid layers in between, and near layers warmer and
+    darker (a new `warm` tint).
+  - The camera puts the walk line about 83% down the frame, so the floor takes roughly 15%.
+  - Railings now appear only on ledges of thick ground, never on thin floating chunks.
+  - 44 fine pale dust motes drift in every room, lit by the room lights, on top of each biome's own particles.
+  - Hero: a brighter cloak and scarf, and a rim light that never drops below 0.52.
+  - The exploration shot is now framed on the layered ruins of mossbound_10.

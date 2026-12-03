@@ -69,6 +69,18 @@ vec2 vor(vec2 p, float sc){ vec2 g = floor(p / sc), f = fract(p / sc); float d1 
 // stone shade: per-stone value, a lit top edge, a dark seam (y is up)
 float stoneAt(vec2 p, float sc){ vec2 v = vor(p, sc); if (v.x < 1.2) return -0.9; float up1 = vor(p + vec2(0.0, 2.0), sc).y; float dn1 = vor(p - vec2(0.0, 2.0), sc).y;
   return (v.y - 0.5) * 0.8 + (abs(up1 - v.y) > 0.001 ? 0.9 : 0.0) - (abs(dn1 - v.y) > 0.001 ? 0.5 : 0.0); }
+// fitted stones with form: x = seam distance (px), y = id, zw = offset from the pixel to the stone's centre (cell units, y up)
+vec4 vorS(vec2 p, float sc){ vec2 g = floor(p / sc), f = fract(p / sc); float d1 = 8.0, d2 = 8.0, id = 0.0; vec2 best = vec2(0.0);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)); vec2 r = o + vec2(h2(g + o), h2(g + o + 19.7)) * 0.8 + 0.1 - f; vec2 rs = r; rs.y *= 1.7; float dd = dot(rs, rs);
+    if (dd < d1) { d2 = d1; d1 = dd; id = h2(g + o + 3.1); best = r; } else if (dd < d2) d2 = dd; }
+  return vec4((sqrt(d2) - sqrt(d1)) * sc, id, best); }
+// one stone's shade in [-1, 1]: dark seam, a 1px lit top edge, then a stepped ramp lit from the upper left
+float stoneV(vec2 p, float sc){ vec4 v = vorS(p, sc); if (v.x < 1.1) return -1.0;
+  if (abs(vorS(p + vec2(0.0, 1.5), sc).y - v.y) > 0.001) return 1.0;
+  float r = clamp((-v.w + 0.45 * v.z) * 1.9, -1.0, 1.0); r = floor(r * 1.5 + 0.5) / 1.5;
+  return clamp((v.y - 0.5) * 0.55 + r * 0.55, -0.85, 0.85); }
+// mixed sizes: big blocks, a third of them split into small stones
+float stoneMix(vec2 p){ vec4 b = vorS(p, 30.0); if (b.x < 1.1) return -1.0; if (b.y < 0.34) return stoneV(p + 77.0, 12.0); return stoneV(p, 30.0); }
 // stalactite cluster profile along x (0..1 of the max length)
 float drips(float x){
   float c = floor(x / 11.0); float cx = c * 11.0 + 3.0 + hash(c) * 5.0; float w = 2.0 + hash(c + 7.1) * 4.0;
@@ -110,14 +122,16 @@ void main(){
   vec3 col = rock;
   // near the edge: irregular fitted stones; deeper in: big dim stones and the odd root, never a flat void
   float sp = h2(floor(p / 2.0));
-  float st1 = stoneAt(p, 21.0);
-  col = rock + (rim - rock) * (0.2 + 0.17 * st1 + (sp > 0.95 ? 0.08 : 0.0)) * smoothstep(1.5, 5.0, d);
-  float st2 = stoneAt(p + 400.0, 36.0);
+  float st1 = dz < 60.0 ? stoneMix(p) : 0.0;
+  col = rock + (rim - rock) * (0.24 + 0.22 * st1 + (sp > 0.95 ? 0.06 : 0.0)) * smoothstep(1.5, 5.0, d);
+  float st2 = 0.0;
   float root = abs(sin(p.x * 0.045 + vn(p * 0.02) * 6.0) * 30.0 - mod(p.y, 60.0) + 30.0) < 1.2 && vn(p * 0.013 + 5.0) > 0.55 ? 1.0 : 0.0;
-  vec3 inner = rock * 0.98 + (rim - rock) * (0.15 + 0.12 * st2 + 0.12 * root);
-  col = mix(col, inner, smoothstep(12.0, 34.0, dz));
-  // far from any edge the mass falls away to near-black, with only the ghost of big stones
-  col = mix(col, deep * 0.72 + (rim - rock) * 0.04 * st2, smoothstep(55.0, 160.0, dz));
+  vec3 inner = rock * 0.97 + (rim - rock) * (0.1 + 0.1 * st1 * (1.0 - smoothstep(24.0, 56.0, dz)) + 0.12 * root);
+  col = mix(col, inner, smoothstep(14.0, 38.0, dz));
+  // far from any edge the mass falls away into a mottled dark that keeps deepening toward its centre (no crack net)
+  float mott = 1.0 + (floor(vn(p * vec2(0.008, 0.012) + 9.0) * 5.0) / 5.0 - 0.45) * 0.3;
+  float bigS = dz > 30.0 ? max(stoneV(p + 913.0, 70.0), -0.25) : 0.0;   // huge blocks with volume, seams barely there
+  col = mix(col, deep * (1.02 - 0.4 * smoothstep(120.0, 320.0, dz)) * mott + (rim - rock) * 0.075 * bigS * (1.0 - 0.6 * smoothstep(120.0, 320.0, dz)), smoothstep(34.0, 120.0, dz));
   // the odd buried bone or skull in the band just inside an edge
   vec2 bc = floor(p / 46.0); float fos = 0.0;
   if (h2(bc + 11.3) > 0.78 && d > 7.0 && dz < 30.0) {
@@ -178,7 +192,7 @@ void main(){
 const layerVS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const layerFS = `
 uniform sampler2D map; uniform vec2 lsize; uniform vec2 off; uniform vec3 haze; uniform float hazeAmt; uniform float scale; uniform float mode; uniform float litK;
-uniform vec2 nres; uniform float rimAmt; uniform vec3 cool; uniform float coolAmt; uniform float dim; uniform float texAmt; uniform float masonry; varying vec2 vUv;
+uniform vec2 nres; uniform float rimAmt; uniform vec3 cool; uniform float coolAmt; uniform float dim; uniform float texAmt; uniform float masonry; uniform float warm; varying vec2 vUv;
 float lh(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 float lvn(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(lh(i), lh(i + vec2(1.0, 0.0)), f.x), mix(lh(i + vec2(0.0, 1.0)), lh(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main(){
@@ -210,7 +224,7 @@ void main(){
     float mk = smoothstep(0.38, 0.62, lvn(p * 0.011 + 3.7)) * masonry;   // brick only shows in organic patches, never a pasted panel
     float sv = lh(vec2(floor(sx / 15.0), row)); col *= 1.0 - joint * 0.22 * mk + (sv - 0.5) * 0.12 * mk + (mod(p.y, 7.0) > 5.0 ? 0.05 : 0.0) * mk;
   }
-  col *= dim;
+  col *= dim * mix(vec3(1.0), vec3(1.09, 0.97, 0.8), warm);   // near planes warmer and darker, far planes cooler and lighter
   vec3 hz = mix(haze, cool, coolAmt);
   gl_FragColor = vec4(mix(col, hz, hazeAmt), litK);
 }`;
@@ -465,7 +479,7 @@ export class Renderer {
   }
   // ---------- parallax layer ----------
   layer(tex, opt) {
-    const u = { map: { value: tex }, lsize: { value: new THREE.Vector2(tex.image.width, tex.image.height) }, off: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector3(...(opt.haze || [0, 0, 0])) }, hazeAmt: { value: opt.hazeAmt || 0 }, scale: { value: opt.scale || 1 }, nres: { value: new THREE.Vector2(NW, NH) }, mode: { value: 0 }, litK: { value: opt.litK ?? 1 }, rimAmt: { value: opt.rimAmt || 0 }, dim: { value: opt.dim ?? 1 }, texAmt: { value: opt.texAmt || 0 }, masonry: { value: opt.masonry || 0 }, cool: { value: new THREE.Vector3(...(opt.cool || [0, 0, 0])) }, coolAmt: { value: opt.coolAmt || 0 } };
+    const u = { map: { value: tex }, lsize: { value: new THREE.Vector2(tex.image.width, tex.image.height) }, off: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector3(...(opt.haze || [0, 0, 0])) }, hazeAmt: { value: opt.hazeAmt || 0 }, scale: { value: opt.scale || 1 }, nres: { value: new THREE.Vector2(NW, NH) }, mode: { value: 0 }, litK: { value: opt.litK ?? 1 }, rimAmt: { value: opt.rimAmt || 0 }, dim: { value: opt.dim ?? 1 }, texAmt: { value: opt.texAmt || 0 }, masonry: { value: opt.masonry || 0 }, warm: { value: opt.warm || 0 }, cool: { value: new THREE.Vector3(...(opt.cool || [0, 0, 0])) }, coolAmt: { value: opt.coolAmt || 0 } };
     const mat = new THREE.ShaderMaterial({ vertexShader: layerVS, fragmentShader: layerFS, uniforms: u, depthTest: false, depthWrite: false });
     const m = new THREE.Mesh(this.quad, mat); m.frustumCulled = false; m.renderOrder = opt.order || 0;
     this.bgA.add(m);

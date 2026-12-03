@@ -6,8 +6,8 @@ export const HERO_K = 1.5;
 
 const FW = 72, FH = 80, AX = 36, AY = 76;   // frame size, anchor at the feet
 const P = {
-  ol: '#0a0910', cloakD: '#161b29', cloak: '#29324c', cloakL: '#465476', cloakH: '#8aa3cf',
-  mask: '#ebe4d2', maskS: '#b9ae97', eye: '#ffd27a', scarf: '#d8462a', scarfL: '#ff8040', scarfD: '#8e2a1a',
+  ol: '#0a0910', cloakD: '#171d2e', cloak: '#2c3758', cloakL: '#4d5d8e', cloakH: '#9cb6e8',
+  mask: '#ebe4d2', maskS: '#b9ae97', eye: '#ffd27a', scarf: '#ea4f2c', scarfL: '#ff9a4a', scarfD: '#9a2c1a',
   leg: '#26222e', legL: '#3b3646', boot: '#191620', blade: '#d9e3ea', bladeD: '#8a98a6', hilt: '#c79a4a',
   lantern: '#c79a4a', lanternG: '#ffcf6b', inner: '#0f1c22',
 };

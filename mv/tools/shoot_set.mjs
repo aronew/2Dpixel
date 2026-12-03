@@ -20,7 +20,7 @@ const S = JSON.parse(process.env.SCENES || '{}');
 // 1. exploration: hero running and jumping through a mossbound room
 await frame((s) => {
   const g = __game; g.loadRoom(s.room || 'mossbound_10', {}); __sim(5);
-  const p = g.player; p.x = s.x || 40; p.y = s.y || 8; __sim(40); g.snapCamera(); __sim(10, ['right']); __sim(7, ['right', 'jump'], ['jump']); __sim(4, ['right'], ['dash']);
+  const p = g.player; p.x = s.x || 94; p.y = s.y || 20; __sim(40); g.snapCamera(); __sim(10, ['right']); __sim(7, ['right', 'jump'], ['jump']); __sim(4, ['right'], ['dash']);
 }, prefix + '_1.png', S.explore || {});
 // 2. combat: hero mid-swing into an enemy, with hit sparks
 await frame((s) => {
