@@ -293,3 +293,29 @@ The loop stops when the critic picks our frame as better or tied on all four pai
   - **Framing:** bottom-edge foreground grass and ferns are 70% more frequent.
   - **Enemies:** the cartoon brow and round eyes are gone. Crawler and hopper have slanted dark sockets with narrow burning
     slits, and the crawler has a row of teeth.
+
+## Round 12 (same hard references)
+- **Verdict:** lost all four pairs. Every one of ours landed on side A, which made the set easy to tell apart.
+
+  | Pair | Ours | Reference | Change since round 11 |
+  |---|---|---|---|
+  | Exploration | 5.4 | 7.5 | flat |
+  | Combat | 6.25 | 7.25 | down from 6.6 |
+  | Boss | 6.4 | 7.25 | down from 7.1 |
+  | Catacombs | 6.0 | 7.4 | down from 6.4 |
+
+  - Run-to-run variance is about ±0.7, so the drops on combat, boss and catacombs are within noise.
+  - Enemies remain the most consistently named weakness: "toys", "cute", "plush".
+- **Top fixes:**
+  1. Give the enemies sharp, threatening silhouettes.
+  2. Render the background masonry: varied stones, gaps, moss in the joints.
+  3. Less fog; it flattens the mid-ground.
+  4. Separate the boss's head from its shell.
+  5. More dramatic boss attack VFX.
+- **Done:**
+  - **Enemies:** a new `spines()` helper draws back-swept thorns with one lit edge along each shell.
+    - Crawler: five thorns and a hooked horn over a shaded bone mask.
+    - Hopper: four thorns, horns swept back, fangs over the jaw.
+    - Knight: shaded skull with angular sockets, burning slit eyes and a long fanged jaw.
+    - Crawler and hopper are drawn about 15% larger (1.55 and 1.5).
+  - **Fog:** banks are 22% thinner in every biome.

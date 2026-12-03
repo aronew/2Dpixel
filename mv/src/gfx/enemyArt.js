@@ -71,6 +71,13 @@ function segShell(R, cx, cy, rx, ry, C, n, tag = 6) {   // overlapping armour se
     const ty = cy - ry * Math.sqrt(Math.max(0, 1 - nx * nx)); R.line(x - 1, ty + 0.5, x - 2, ty - 2.5, C[4], 1, 4);
   }
 }
+function spines(R, cx, cy, rx, ry, n, len, C, a0 = 200, a1 = 320) {   // sharp back-swept thorns along the top of a shell: dark body, one lit edge
+  for (let i = 0; i < n; i++) {
+    const a = rad(a0 + (i + 0.5) * ((a1 - a0) / n)); const bx = cx + Cc(a) * rx * 0.92, by = cy + S(a) * ry * 0.92;
+    const L = len * (0.75 + 0.5 * S(((i + 0.5) / n) * Math.PI)); const tx = bx - L * 0.55, ty = by - L;
+    R.poly([[bx - 2.2, by + 1], [bx + 2.2, by + 1], [tx, ty]], C[1], 4); R.line(bx - 1.6, by, tx, ty, C[0], 1, 6);
+  }
+}
 function boneMask(R, cx, cy, rx, ry, P, tag = 6) {   // a bone face plate lit from the upper left: highlight crown, bone, two shade steps toward the jaw and the far cheek
   const k = R.k || 1, I = R.inner || R; const C = ['#fbf2dc', P.belly, toHex(mixc(hex(P.belly), [96, 72, 60], 0.32)), toHex(mixc(hex(P.belly), [44, 30, 30], 0.55))];
   for (let Y = Math.floor((cy - ry) * k); Y <= Math.ceil((cy + ry) * k); Y++) for (let X = Math.floor((cx - rx) * k); X <= Math.ceil((cx + rx) * k); X++) {
@@ -128,6 +135,7 @@ function crawler(P, t, pose) {   // plated grub high on jointed legs, a bone fac
   for (let i = 0; i < 3; i++) leg(14 + i * 9, i + 3, false);
   // plated, segmented shell: dark underside, lit plates, a highlight on each crown, glowing pores
   R.ellipse(25, by + 1, 18, 9, P.shD, 2);
+  spines(R, 25, by - 1, 17, 9.5, 5, 7, [P.shL, P.shD], 205, 300);
   segShell(R, 25, by - 1, 17, 9.5, [P.shH, toHex(mixc(hex(P.shL), hex(P.shH), 0.4)), P.shL, P.sh, P.shD], 5);
   spots(R, E, 25, by - 1, 15, 7, 4, P);
   for (let i = 0; i < 3; i++) leg(10 + i * 9, i, true);
@@ -140,7 +148,7 @@ function crawler(P, t, pose) {   // plated grub high on jointed legs, a bone fac
   R.poly([[fx - 3, fy - 5], [fx + 3, fy - 2], [fx + 3, fy], [fx - 2, fy - 2]], '#140f0c', 6); R.poly([[fx + 5, fy - 2], [fx + 9, fy - 4], [fx + 8, fy - 1], [fx + 5, fy]], '#140f0c', 6);
   R.rect(fx - 1, fy - 3, 3, 1, P.eye, 6); R.rect(fx + 5, fy - 2, 3, 1, P.eye, 6); E.rect(fx - 1, fy - 3, 3, 1, P.eye); E.rect(fx + 5, fy - 2, 3, 1, P.eye);
   for (const x of [fx - 4, fx - 1, fx + 2, fx + 5]) R.px(x, fy + 5, '#fbf2dc', 6);   // a row of teeth under the mask
-  R.line(fx - 3, fy - 7, fx - 7, fy - 14, P.shD, 1, 4); R.line(fx + 2, fy - 8, fx + 1, fy - 15, P.shD, 1, 4); R.px(fx - 7, fy - 15, P.acc, 6); E.px(fx - 7, fy - 15, P.acc);
+  R.stroke([[fx - 2, fy - 6], [fx - 1, fy - 11], [fx + 3, fy - 14], [fx + 7, fy - 13]], 2.6, 0.8, P.shD, 4); R.line(fx - 1, fy - 10, fx + 3, fy - 13, P.shL, 1, 6);   // a hooked horn over the mask
   return finish(f);
 }
 function wallcrawler(P, t, pose) {   // spiked crawler, square frame so it can be rotated onto walls/ceilings
@@ -173,6 +181,7 @@ function hopper(P, t, pose) {   // squat leaper: a ridged shell over a bone-mask
   else { R.ellipse(14, cy + 5, 7.5, 6.5, P.shD, 4); R.ellipse(12, cy + 3, 4, 2.5, P.sh, 4); R.stroke([[9, cy + 9], [11, base - 2]], 3.4, 2.6, P.shD, 4); R.rect(6, base - 2, 10, 2, P.shD, 4); for (const x of [6, 9, 14]) R.px(x, base - 1, P.belly, 6); }
   // body dome with three ridged plates, each lit on its crown, glowing pores between
   R.ellipse(22, cy, 14, 11 + st / 2, P.shD, 2);
+  spines(R, 22, cy - 1, 13, 10 + st / 2, 4, 6, [P.shL, P.shD], 200, 290);
   segShell(R, 22, cy - 1, 13, 10 + st / 2, [P.shH, toHex(mixc(hex(P.shL), hex(P.shH), 0.4)), P.shL, P.sh, P.shD], 4);
   spots(R, E, 21, cy - 1, 12, 8, 3, P);
   // clawed foreleg
@@ -182,8 +191,9 @@ function hopper(P, t, pose) {   // squat leaper: a ridged shell over a bone-mask
   boneMask(R, fx, fy, 7.5, 6.5, P); R.line(fx - 5, fy + 3, fx + 7, fy + 3, jawD, 1, 6); for (const x of [fx - 3, fx, fx + 3, fx + 6]) R.px(x, fy + 4, '#fbf2dc', 6);
   R.poly([[fx - 4, fy - 3], [fx + 1, fy - 1], [fx + 1, fy + 1], [fx - 3, fy]], '#140f0c', 6); R.poly([[fx + 3, fy - 1], [fx + 7, fy - 3], [fx + 6, fy], [fx + 3, fy + 1]], '#140f0c', 6);   // slanted sockets
   R.rect(fx - 2, fy - 1, 3, 1, P.eye, 6); R.rect(fx + 3, fy - 1, 3, 1, P.eye, 6); E.rect(fx - 2, fy - 1, 3, 1, P.eye); E.rect(fx + 3, fy - 1, 3, 1, P.eye);   // narrow burning slits
-  R.stroke([[fx - 3, fy - 6], [fx - 6, fy - 11], [fx - 4, fy - 15]], 2.2, 1, P.shD, 4); R.stroke([[fx + 2, fy - 6], [fx + 3, fy - 12], [fx + 6, fy - 15]], 2.2, 1, P.shD, 4);
-  R.px(fx - 4, fy - 16, P.acc, 6); R.px(fx + 6, fy - 16, P.acc, 6); E.px(fx - 4, fy - 16, P.acc); E.px(fx + 6, fy - 16, P.acc);
+  R.stroke([[fx - 3, fy - 5], [fx - 8, fy - 9], [fx - 13, fy - 9], [fx - 16, fy - 6]], 3, 0.8, P.shD, 4); R.line(fx - 4, fy - 6, fx - 12, fy - 10, P.shL, 1, 6);   // horns swept back
+  R.stroke([[fx + 2, fy - 6], [fx + 1, fy - 12], [fx - 3, fy - 16]], 2.6, 0.8, P.shD, 4);
+  for (const x of [fx - 4, fx - 1, fx + 2, fx + 5]) R.line(x, fy + 4, x + 0.5, fy + 6, '#fbf2dc', 1, 6);   // fangs over the jaw
   return finish(f);
 }
 function spitter(P, t, pose) {   // rooted sac creature that lobs globs, 44x46
@@ -222,10 +232,10 @@ function knight(P, t, pose) {   // shielded bug knight with a long blade, 64x64,
   const horn = toHex(mixc(hex(P.belly), [40, 26, 30], 0.62)), hornL = toHex(mixc(hex(P.belly), [40, 26, 30], 0.25)), boneD = toHex(mixc(hex(P.belly), [70, 50, 40], 0.35));
   R.stroke([[hx - 4, hy - 4], [hx - 9, hy - 9], [hx - 14, hy - 10], [hx - 17, hy - 7]], 3.2, 1, horn, 6); R.stroke([[hx - 5, hy - 5], [hx - 10, hy - 10], [hx - 14, hy - 11]], 1, 1, hornL, 6);
   R.stroke([[hx + 3, hy - 5], [hx + 6, hy - 11], [hx + 4, hy - 16], [hx + 1, hy - 18]], 3, 1, horn, 6); R.px(hx + 6, hy - 12, hornL, 6);
-  R.ellipse(hx, hy, 7, 7, boneD, 6); R.ellipse(hx - 0.5, hy - 0.8, 6.2, 6, P.belly, 6); R.rect(hx - 4, hy - 6, 7, 1, '#fbf2dc', 6); R.px(hx - 5, hy - 5, '#fbf2dc', 6);
-  R.rect(hx - 1, hy + 4, 7, 3, boneD, 6); for (const x of [hx, hx + 2, hx + 4]) R.px(x, hy + 5, '#140f0c', 6);   // jaw and teeth
-  R.ellipse(hx + 1, hy, 2.2, 2.4, '#140f0c', 6); R.ellipse(hx + 5, hy, 1.6, 2.2, '#140f0c', 6);
-  R.rect(hx, hy - 1, 2, 2, P.eye, 6); R.px(hx + 5, hy - 1, P.eye, 6); E.rect(hx, hy - 1, 2, 2, P.eye); E.px(hx + 5, hy - 1, P.eye); E.px(hx, hy - 2, '#ffffff');
+  R.ellipse(hx, hy, 7, 7, boneD, 6); boneMask(R, hx - 0.5, hy - 0.8, 6.2, 6, P);
+  R.poly([[hx - 1, hy + 3], [hx + 7, hy + 3], [hx + 6, hy + 8], [hx, hy + 7]], boneD, 6); for (const x of [hx, hx + 2, hx + 4]) R.line(x, hy + 4, x + 0.5, hy + 6, '#fbf2dc', 1, 6); R.line(hx, hy + 7, hx + 6, hy + 7, '#140f0c', 1, 6);   // a long fanged jaw
+  R.poly([[hx - 2, hy - 3], [hx + 3, hy - 1], [hx + 3, hy + 2], [hx - 1, hy + 1]], '#140f0c', 6); R.poly([[hx + 4, hy - 1], [hx + 7, hy - 3], [hx + 7, hy + 1], [hx + 4, hy + 2]], '#140f0c', 6);   // angular sockets
+  R.rect(hx - 1, hy, 3, 1, P.eye, 6); R.rect(hx + 4, hy, 2, 1, P.eye, 6); E.rect(hx - 1, hy, 3, 1, P.eye); E.rect(hx + 4, hy, 2, 1, P.eye); E.px(hx, hy, '#ffffff');
   // blade arm
   let a = pose === 'windup' ? -150 : pose === 'slash' ? 15 : pose === 'leap' ? -110 : -40; if (walk) a += S(ph) * 6;
   const sx = hipX + 5, sy = hipY - 18; const ex = sx + Cc(rad(a)) * 22, ey = sy + S(rad(a)) * 22;
@@ -271,7 +281,7 @@ const ARCH = {
 };
 
 export const ENEMY_K = 1.5, BOSS_K = 1.8;
-export const ESCALE = { crawler: 1.35, hopper: 1.3, charger: 1.25, spitter: 1.25, knight: 1.15, thrower: 1.15, caster: 1.15, flyer: 1.2, wallcrawler: 1 };
+export const ESCALE = { crawler: 1.55, hopper: 1.5, charger: 1.25, spitter: 1.25, knight: 1.15, thrower: 1.15, caster: 1.15, flyer: 1.2, wallcrawler: 1 };
 export function buildEnemy(ai, biome) {
   const A = ARCH[ai] || ARCH.crawler; const P = PAL[biome] || PAL['mossbound-ruins']; K = ENEMY_K * (ESCALE[ai] || 1);
   const frames = [], glows = [], anims = {};

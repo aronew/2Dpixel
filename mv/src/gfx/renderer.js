@@ -525,7 +525,7 @@ export class Renderer {
     }
     U.nl.value = n; U.cam.value.set(cx, cy); U.time.value = this.time;
     U.scale.value = 1; U.offs.value.set(0, 0);
-    U.ambient.value.set(...look.ambient); U.fogCol.value.set(...look.fogCol); U.fogAmt.value = look.fog; U.sat.value = look.sat; U.split.value.set(...(look.split || [1, 1, 1])); U.splitAmt.value = look.splitAmt || 0;
+    U.ambient.value.set(...look.ambient); U.fogCol.value.set(...look.fogCol); U.fogAmt.value = look.fog * 0.78; U.sat.value = look.sat; U.split.value.set(...(look.split || [1, 1, 1])); U.splitAmt.value = look.splitAmt || 0;
     U.gr.value.set(...look.gr); U.gg.value.set(...look.gg); U.gb.value.set(...look.gb); U.vign.value = look.vign ?? 0.9;
     U.rays.value = look.rays || 0; U.rayCol.value.set(...(look.rayCol || [1, 1, 1])); U.bloomAmt.value = look.bloom ?? 1;
     U.flashAmt.value = look.flash || 0; U.flashCol.value.set(...(look.flashCol || [1, 1, 1])); U.chroma.value = look.chroma || 0; U.bgLight.value.set(...(look.bgLight || [1, 1, 1]));
