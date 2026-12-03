@@ -174,6 +174,28 @@ void main(){
       }
     }
   }
+  // a course of fitted kerb stones under every floor: the ground reads as a thick lit band, not a line
+  float dep = -1.0;   // true depth under a floor: probe straight up for the air (the smoothed edge distance d saturates a few px in)
+  if (d > 1.5 && F(p + vec2(0.0, 34.0)) < 0.5 && F(p + vec2(-8.0, 34.0)) < 0.5 && F(p + vec2(8.0, 34.0)) < 0.5) {
+    float k0 = 36.0; for (int k = 1; k <= 9; k++) { if (F(p + vec2(0.0, float(k) * 4.0)) < 0.5) { k0 = float(k) * 4.0; break; } }
+    dep = k0 - 4.0; for (int j = 1; j <= 3; j++) { if (F(p + vec2(0.0, k0 - float(j))) >= 0.5) { dep = k0 - float(j); break; } }
+    dep = max(dep, 1.0);
+  }
+  if (dep > 0.0 && dep < 34.0) {
+    float cw = 10.0 + floor(h2(vec2(floor(p.x / 40.0), 1.0)) * 4.0); float cc = floor((p.x + 3.0) / cw); float lx = p.x + 3.0 - cc * cw;
+    float mcx = floor(p.x / 2.0); float Lm = (4.0 + 8.0 * pow(vn(vec2(mcx * 0.09, 7.0 + floor(p.y / 32.0))), 2.0));   // the moss fringe above, so the stones start below it
+    float hgt = 12.0 + floor(h2(vec2(cc, 4.0)) * 5.0); float yy = dep - floor(Lm * 0.8) - 1.0 - floor(h2(vec2(cc, 6.0)) * 2.0);
+    if (yy >= 0.0 && yy < hgt && h2(vec2(cc, 8.0)) > 0.16) {
+      float ex = min(lx, cw - 1.0 - lx), ey = min(yy, hgt - 1.0 - yy);
+      if (ex < 1.0 || ey < 0.6 || (ex < 2.0 && ey < 2.0 && ex + ey < 2.5)) col = rock * 0.5;   // mortar joint, rounded corners
+      else {
+        float v = yy < 2.0 ? 0.74 : yy > hgt - 3.0 ? 0.14 : 0.5 + h2(vec2(cc, 2.0)) * 0.12 - yy * 0.024 + (h2(floor(p / 2.0) + 7.7) - 0.5) * 0.07;   // lit top, worn face falling to a shadowed foot, grain
+        if (lx < 2.6 && yy > 1.0) v += 0.08; if (lx > cw - 2.6) v -= 0.08;   // lit left face, shaded right
+        if (h2(floor(p / 2.0) + cc) > 0.92) v -= 0.07; if (abs(lx - cw * 0.5 - sin(yy * 0.7 + cc) * 1.5) < 0.6 && h2(vec2(cc, 12.0)) > 0.7) v = 0.06;   // speckle, the odd crack
+        col = mix(rim, mossL, 0.15) * (0.3 + v * 1.75);
+      }
+    }
+  }
   col *= 0.8;   // gameplay rock sits darker than every backdrop plane; only its lit rim and moss lip carry light
   // inner bands: a lit rim, then a soft lighter band
   float lightDir = 0.55 + 0.45 * n.y;
@@ -246,10 +268,26 @@ void main(){
     vec2 tq = floor(p / 3.0); float m = lvn(tq * 0.22) * 0.6 + lvn(tq * 0.61 + 7.0) * 0.4;
     col *= 1.0 + (floor(m * 4.0) / 4.0 - 0.45) * texAmt;
   }
-  if (masonry > 0.0) {   // brick courses: 7px rows, 15px stones, staggered, each stone a slightly different value
-    float row = floor(p.y / 7.0); float sx = p.x + mod(row, 2.0) * 7.0; float joint = (mod(p.y, 7.0) < 1.0 || mod(sx, 15.0) < 1.0) ? 1.0 : 0.0;
-    float mk = smoothstep(0.38, 0.62, lvn(p * 0.011 + 3.7)) * masonry;   // brick only shows in organic patches, never a pasted panel
-    float sv = lh(vec2(floor(sx / 15.0), row)); col *= 1.0 - joint * 0.22 * mk + (sv - 0.5) * 0.12 * mk + (mod(p.y, 7.0) > 5.0 ? 0.05 : 0.0) * mk;
+  if (masonry > 0.0) {   // worn masonry: courses of uneven stones, fallen stones, cracks, water stains, moss on the tops, piers with volume
+    float row = floor(p.y / 7.0); float bw = 12.0 + floor(lh(vec2(row, 3.1)) * 3.0) * 3.0;   // 12, 15 or 18px stones per course
+    float sx = p.x + lh(vec2(row, 9.7)) * bw; float my = mod(p.y, 7.0), mx = mod(sx, bw);
+    float joint = (my < 1.0 || mx < 1.0) ? 1.0 : 0.0;
+    float mk = smoothstep(0.3, 0.55, lvn(p * 0.011 + 3.7)) * masonry;   // brick only shows in organic patches, never a pasted panel
+    vec2 sid = vec2(floor(sx / bw), row); float sv = lh(sid);
+    float br = 1.0 - joint * 0.24 * mk + (sv - 0.5) * 0.14 * mk + (my > 5.0 ? 0.06 : 0.0) * mk - (mx > bw - 2.0 ? 0.05 : 0.0) * mk;
+    if (lh(sid + 17.3) > 0.94 && mk > 0.3) br = my > 5.0 ? 0.48 : my < 2.0 ? 0.96 : 0.6;   // a fallen stone: a dark recess, shadowed lip, lit sill
+    col *= br;
+    float cc = floor(p.x / 70.0), cyy = floor(p.y / 56.0);   // hairline cracks wandering down through a few courses
+    if (lh(vec2(cc, cyy) + 4.2) > 0.55) { float ext = fract(p.y / 56.0); float cx = cc * 70.0 + 12.0 + lh(vec2(cc, cyy)) * 46.0 + floor((lvn(vec2(p.y * 0.14, cc)) - 0.5) * 10.0);
+      if (abs(p.x - cx) < 0.75 && ext > 0.15 && ext < 0.85) col *= 0.6; else if (abs(p.x - cx - 1.0) < 0.75 && ext > 0.15 && ext < 0.85) col *= 1.08; }
+    float stn = lvn(vec2(floor(p.x / 2.0) * 0.31, p.y * 0.012));   // water stains streaking down the face
+    col *= 1.0 - step(0.7, stn) * 0.09 - step(0.82, stn) * 0.08;
+    float topE = aAt(p + vec2(0.0, 2.0)) < 0.5 ? 1.0 : aAt(p + vec2(0.0, 4.0)) < 0.5 ? 0.6 : 0.0;   // moss cushions on every top face, a few strands hanging
+    float mz = lvn(vec2(p.x * 0.18, 2.0)); float hang = (aAt(p + vec2(0.0, 3.0 + floor(mz * 9.0))) < 0.5 && lh(vec2(floor(p.x / 2.0), 5.0)) > 0.8) ? 0.7 : 0.0;
+    if (lvn(p * 0.2) > 0.38) col = mix(col, col * vec3(0.84, 1.24, 0.72), 0.6 * max(topE, hang));
+    float lft = aAt(p - vec2(3.0, 0.0)) < 0.5 ? 1.0 : aAt(p - vec2(7.0, 0.0)) < 0.5 ? 0.5 : 0.0;   // piers turn: a lit left face, a shadowed right face
+    float rgt = aAt(p + vec2(3.0, 0.0)) < 0.5 ? 1.0 : aAt(p + vec2(8.0, 0.0)) < 0.5 ? 0.55 : 0.0;
+    col *= (1.0 + 0.12 * lft - 0.18 * rgt) * mix(0.74, 1.04, smoothstep(0.0, 0.75, v));   // and darken toward their footings
   }
   col *= dim * mix(vec3(1.0), vec3(1.09, 0.97, 0.8), warm);   // near planes warmer and darker, far planes cooler and lighter
   if (shade > 0.0) col *= mix(0.72, 1.0, smoothstep(0.0, 0.42, sp.y / nres.y));   // walls and masses darken toward the ground they stand on
@@ -336,7 +374,8 @@ void main(){
   float f2 = fbm(wp * 0.013 - vec2(time * 0.025, -time * 0.008));
   float bank = smoothstep(0.42, 0.85, f * 0.72 + f2 * 0.42) * fogAmt * pow(1.0 - min(litK, 1.0), 1.6);
   col = mix(col, fogCol * (0.5 + ambient * 0.5) + acc * fogCol * 1.4, clamp(bank, 0.0, 0.7));
-  col += floor(airA * 10.0 + 0.3 + bayer4(np + 3.0) * 0.18) / 10.0 * (1.0 - 0.55 * min(litK, 1.0));   // the glow in the air steps in clean bands, barely dithered
+  float aL = max(max(airA.r, airA.g), airA.b) + 1e-4;   // the glow in the air steps in clean bands, barely dithered; banding the
+  col += airA * (floor(aL * 10.0 + 0.3 + bayer4(np + 3.0) * 0.18) / 10.0 / aL) * (1.0 - 0.55 * min(litK, 1.0));   // brightness, not each channel, keeps the hue
   // emissive + bloom
   vec3 bl = texture2D(tB1, vUv).rgb * 0.9 + texture2D(tB2, vUv).rgb * 0.8;
   bl = bl / (1.0 + bl * 0.6);

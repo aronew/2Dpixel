@@ -298,7 +298,7 @@ const ARCH = {
 };
 
 export const ENEMY_K = 1.5, BOSS_K = 1.8;
-export const ESCALE = { crawler: 1.55, hopper: 1.5, charger: 1.25, spitter: 1.25, knight: 1.15, thrower: 1.15, caster: 1.15, flyer: 1.2, wallcrawler: 1 };
+export const ESCALE = { crawler: 1.75, hopper: 1.7, charger: 1.4, spitter: 1.4, knight: 1.3, thrower: 1.3, caster: 1.3, flyer: 1.35, wallcrawler: 1.1 };
 export function buildEnemy(ai, biome) {
   const A = ARCH[ai] || ARCH.crawler; const P = PAL[biome] || PAL['mossbound-ruins']; K = ENEMY_K * (ESCALE[ai] || 1);
   const frames = [], glows = [], anims = {};

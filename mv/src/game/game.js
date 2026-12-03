@@ -29,9 +29,9 @@ export const ABIL = {
 const HAZ_DMG = { SPIKES: 1, COAL_SPIKES: 1, ZAP: 1, STEAM: 2, ACID: 1, LAVA: 2 };
 
 // contact shadow: three widths of a flat dithered ellipse, laid on the floor top under big bodies
-function shadowSheet() {
-  const W = 150, H = 10; const frames = [];
-  for (const k of [1, 0.72, 0.46]) { const R = new Raster(W, H); const rx = 68 * k, ry = 4.2;
+function shadowSheet(W = 150, rx0 = 68, ry = 4.2) {
+  const H = 10; const frames = [];
+  for (const k of [1, 0.72, 0.46]) { const R = new Raster(W, H); const rx = rx0 * k;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const dx = (x + 0.5 - W / 2) / rx, dy = (y + 0.5 - H / 2) / ry; const d = dx * dx + dy * dy; if (d > 1) continue; if (d > 0.55 && ((x + y) & 1)) continue; R.px(x, y, d < 0.3 ? [6, 5, 8, 255] : [14, 12, 16, 255], 1); }
     frames.push(R); }
   const s = sheetOf(frames, 1); return { ...s, ax: W / 2, ay: H / 2 };
@@ -45,6 +45,7 @@ export class Game {
     this.roomSprites = []; this.pulses = []; this.time = 0; this.hitstopT = 0; this.trauma = 0; this.whiteFlash = 0; this.flashCol = [1, 1, 1];
     this.fade = 1; this.trans = null; this.dead = false; this.cam = { x: 0, y: 0, box: null }; this.mode = 'play'; this.dialog = null; this.shop = null; this.toast = null; this.card = null; this.cinematic = null;
     this.enemySheets = new Map(); this.bossSheets = new Map(); this.propSheets = new Map(); this.specialTex = new Map();
+    { const ss = shadowSheet(40, 12, 2.6); this.heroShadow = R.sprite({ ...ss, tex: R.tex(ss.canvas, 'hshadow') }, { z: 119, occlude: false }); }   // contact shadow under the hero's feet
     const h = A.hero; this.heroSpr = R.sprite(h.sheet, { z: 120 }); this.heroGlow = R.sprite(h.glow, { glow: true, z: 121 }); this.fx.setHero(h.sheet);
     this.fx.onGlow = (put) => this.drawShots(put, true); this.fx.onMatter = (put) => this.drawShots(put, false);
     this.slowmo = 1; this.slowT = 0;
@@ -169,6 +170,10 @@ export class Game {
     }
   }
   addEnemy(e) {
+    if (e.ai !== 'wallcrawler' && e.ai !== 'flyer') {   // a body that spawns overlapping rock is nudged to the nearest free spot on the same floor
+      const r = this.room; const hit = (x, y) => { for (let yy = Math.floor(y + 0.1); yy <= Math.floor(y + e.h - 0.1); yy++) for (let xx = Math.floor(x - e.w / 2 + 0.1); xx <= Math.floor(x + e.w / 2 - 0.1); xx++) if (r.solid(xx, yy)) return true; return false; };
+      if (hit(e.x, e.y)) { let done = false; for (const dy of [0, 1, 2]) { for (let k = 1; k <= 10 && !done; k++) for (const sg of [1, -1]) { const nx = e.x + sg * k * 0.5, ny = e.y + dy; if (!hit(nx, ny)) { e.x = nx; e.y = ny; if (e.home) { e.home.x = nx; e.home.y = ny; } done = true; break; } } if (done) break; } }
+    }
     const key = (e.ai) + '|' + this.room.biome; let sh = this.enemySheets.get(key);
     if (!sh) { const b = buildEnemy(e.ai, this.room.biome); sh = { ...b, sheet: { ...b.sheet, tex: this.R.tex(b.sheet.canvas, 'e' + key) }, glow: { ...b.glow, tex: this.R.tex(b.glow.canvas, 'eg' + key) } }; this.enemySheets.set(key, sh); }
     e.sh = sh; e.spr = this.R.sprite(sh.sheet, { z: 100 }); e.gspr = this.R.sprite(sh.glow, { glow: true, z: 101 }); this.enemies.push(e);
@@ -623,6 +628,8 @@ export class Game {
     // hero
     const fr = p.frame(A.hero.anims); this.heroSpr.setFrame(fr); this.heroGlow.setFrame(fr);
     const hx = Math.round(p.x * T), hy = Math.round(p.y * T); this.heroSpr.place(hx, hy, p.face < 0); this.heroGlow.place(hx, hy, p.face < 0);
+    { let fy = Math.floor(p.y + 0.01); for (let k = 0; k < 5 && fy > 0 && !room.solid(Math.floor(p.x), fy - 1); k++) fy--; const hgt = p.y - fy;   // shadow on the floor below, shrinking with height
+      if (hgt < 4 && !this.dead && room.solid(Math.floor(p.x), fy - 1)) { this.heroShadow.setFrame(hgt < 0.3 ? 0 : hgt < 2 ? 1 : 2); this.heroShadow.place(hx, fy * T + 1, false); this.heroShadow.show(true); } else this.heroShadow.show(false); }
     const blink = p.invul > 0 && !this.dead && Math.floor(this.time * 20) % 2 === 0; this.heroSpr.u.dissolve.value = blink ? 0.6 : 0; this.heroSpr.u.flash.value = p.hurtT > 0.45 ? 1 : 0; this.heroSpr.u.flashCol.value.set(1, 1, 1);
     if ((p.dashT > 0 || p.grap) && Math.floor(this.time * 60) % 2 === 0) this.fx.ghost(fr, hx, hy, p.face < 0, p.grap ? [0.8, 0.55, 1] : [0.4, 0.8, 1], 0.55, 0.2);
     // enemies

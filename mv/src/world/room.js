@@ -59,6 +59,7 @@ export class Room {
       while (st.length && cells.length < 200) { const [a, b] = st.pop(); cells.push([a, b]); if (a <= 0 || b <= 0 || a >= W - 1 || b >= H - 1) border = true; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = a + dx, ny = b + dy; if (nx >= 0 && ny >= 0 && nx < W && ny < H && !vis[ny * W + nx] && this.grid[ny * W + nx] === ROCK) { vis[ny * W + nx] = 1; st.push([nx, ny]); } } }
       if (border || st.length) continue;
       const xs = cells.map((c) => c[0]), ys = cells.map((c) => c[1]); const w = Math.max(...xs) - Math.min(...xs) + 1, h = Math.max(...ys) - Math.min(...ys) + 1;
+      if (cells.length <= 90) (this.floaters ||= []).push({ x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), cells });   // every free-floating rock piece
       if (w >= 3 && w <= 12 && h <= 4 && cells.length >= w * h * 0.7) {
         for (const [a, b] of cells) this.island[b * W + a] = 1;
         (this.islands ||= []).push({ x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
@@ -212,12 +213,12 @@ export class Room {
         let room = 0; for (let k = 0; k < 4; k++) if (isAir(x, y + k)) room++;
         if (room >= 3 && !gateNear(x, y) && R0() < 0.1 * dens) { const it = pick('feature'); q(back, it, x * T + 16 - it.r.w / 2, y * T - 2, R0() < 0.5); if (it.e) q(glow, it, x * T + 16 - it.r.w / 2, y * T - 2); if (it.e && R0() < 2) this.lights.push({ x: x * T + 16, y: y * T + Math.min(14, it.r.h * 0.5), r: 110 + it.r.h * 2, c: hex(this.style.glow).map((v, i) => v / 255 * 0.2 + [1, 0.62, 0.26][i] * 0.8), i: 1.15, air: 0.22, flick: R0() * 6 }); }   // candles and lit features pool warm light on the floor and wall
         if (R0() < 0.025) { const sm = byKind.fgUp.filter((q2) => q2.r.h < 100); const it = sm[Math.floor(R0() * sm.length)]; fg.push({ it, x: x * T + 16 - it.r.w / 2, y: y * T - it.r.h * 0.35 }); }
-        if ([2, 3, 4, 5].every((k) => this.solid(x, y - k) && this.solid(x - 2, y - k) && this.solid(x + 2, y - k)) && R0() < 0.12 && !fg.some((f) => f.edge && Math.abs(f.cx - x) < 8)) { const tall = byKind.fgUp.filter((q2) => q2.r.h >= 50 && q2.r.h < 100); if (tall.length) { const it = tall[Math.floor(R0() * tall.length)]; fg.push({ it, edge: true, cx: x, x: x * T + 16 - it.r.w / 2, y: y * T - 2.7 * T }); } }   // grass and fern silhouettes rising over the bottom edge of the frame
+        if ([2, 3, 4, 5].every((k) => this.solid(x, y - k) && this.solid(x - 2, y - k) && this.solid(x + 2, y - k)) && R0() < 0.3 && !fg.some((f) => f.edge && Math.abs(f.cx - x) < 6)) { const tall = byKind.fgUp.filter((q2) => q2.r.h >= 50 && q2.r.h < 130); if (tall.length) { const it = tall[Math.floor(R0() * tall.length)]; fg.push({ it, edge: true, cx: x, x: x * T + 16 - it.r.w / 2, y: y * T - 2.7 * T }); } }   // grass and fern silhouettes rising over the bottom edge of the frame
         if (false && byKind.fgMound && [2, 3, 4, 5].every((k) => this.solid(x, y - k) && this.solid(x - 3, y - k) && this.solid(x + 3, y - k)) && R0() < 0.06 && !fg.some((f) => f.mound && Math.abs(f.cx - x) < 15)) { const it = byKind.fgMound[Math.floor(R0() * byKind.fgMound.length)]; fg.push({ it, mound: true, cx: x, x: x * T + 16 - it.r.w / 2, y: y * T - 4.6 * T }); }
       }
       if (ceil) {
         if (R0() < 0.35 * dens) { const it = pick('hang'); q(R0() < 0.25 ? front : back, it, x * T + R0() * (T - it.r.w), (y + 1) * T + 3 - it.r.h); if (it.e) q(glow, it, x * T, (y + 1) * T + 3 - it.r.h); }
-        if (R0() < 0.022) { const sm = byKind.fgDown.filter((q2) => q2.r.h < 100); const it = sm[Math.floor(R0() * sm.length)]; fg.push({ it, x: x * T + 16 - it.r.w / 2, y: (y + 1) * T - it.r.h * 0.65 }); }
+        if (R0() < 0.045) { const sm = byKind.fgDown.filter((q2) => q2.r.h < 120); const it = sm[Math.floor(R0() * sm.length)]; fg.push({ it, x: x * T + 16 - it.r.w / 2, y: (y + 1) * T - it.r.h * 0.65 }); }
       }
     }
     // hanging kit props (chandeliers, lanterns) in tall open spaces, each a light source
@@ -289,6 +290,18 @@ export class Room {
       for (let k = 0; k < L * 4; k++) q(back, chain, cx - 1, (y + 1) * T - (k + 1) * 8);
       const it = pick('chand'); const top = (y + 1) * T - L * 32; q(back, it, cx - Math.floor(it.r.w / 2), top - it.r.h); if (it.e) q(glow, it, cx - Math.floor(it.r.w / 2), top - it.r.h);
       this.lights.push({ x: cx, y: top - it.r.h * 0.5, r: 240 + it.r.w * 2, c: [1.0, 0.7, 0.38], i: 1.6, flick: R0() * 6, core: 1.5 });
+    }
+    // floating islands hang from the ceiling on pairs of heavy chains, so nothing floats without a reason
+    const floatCell = new Set(); for (const is of this.floaters || []) for (const [a, b] of is.cells) floatCell.add(a + ',' + b);
+    for (const is of this.floaters || []) {
+      const chain = pick('chain'); const xs = is.x1 - is.x0 >= 3 ? [is.x0 + 0.6, is.x1 + 0.4] : [(is.x0 + is.x1) / 2 + 0.5];
+      for (const fx of xs) {
+        const cx = Math.floor(fx); let top = -1; for (const [a, b] of is.cells) if (a === cx && b > top) top = b; if (top < 0) continue;
+        let h = 0; while (h < 28 && isAir(cx, top + 1 + h)) h++;
+        if (h >= 28 || h < 2 || !this.solid(cx, top + 1 + h) || floatCell.has(cx + ',' + (top + 1 + h))) continue;   // only up to the room's own ceiling, never chaining rock to rock
+        const px = Math.round(fx * T); const y0p = (top + 1) * T - 6, y1p = (top + 1 + h) * T + 4;
+        for (let yy = y0p; yy + 8 <= y1p; yy += 8) { q(back, chain, px - 2, yy); q(back, chain, px, yy + 4); }
+      }
     }
     for (const pr of this.props) {
       const sh = this.g.assets.propSheet(this.biome, pr.p.i);

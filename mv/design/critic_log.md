@@ -474,3 +474,42 @@ The loop stops when the critic picks our frame as better or tied on all four pai
   - **HUD:** an ink plate with bone hairlines and a pointed tail carries the rosary and shard counters and the ability
     glyphs.
   - **Shot set:** the second-biome frame stages a fight on the floor under the statue in `catacombs_14`.
+
+## Round 17 (same hard references; ours on sides B, A, B, B)
+- **Verdict:** lost all four pairs, but every gap narrowed. Catacombs closed most: 5.5 vs 7.5 became 6.4 vs 7.1.
+
+  | Pair | Ours | Reference | Margin |
+  |---|---|---|---|
+  | Exploration | 5.8 | 7.6 | clearly |
+  | Combat | 6.3 | 7.1 | clearly |
+  | Boss | 6.4 | 7.6 | clearly |
+  | Catacombs | 6.4 | 7.1 | clearly |
+
+  - Praised: the violet mood and the weeping statue as a focal point; fog and chandelier light; the boss bar.
+  - Losses: the hero's blade crossing the mask, a rigid horizontal scarf, a one-line floor, flat brick fields, enemies
+    lost behind the slash, floating rocks with no reason to float, and a rainbow lens-flare ring left of the statue.
+- **Top fixes:**
+  1. Redraw the hero: blade never across the mask, a tapered scarf with secondary motion, grounded with a contact
+     shadow.
+  2. Break up flat brick fields and blob masses.
+  3. A real 16–32px ground band and a dark framing foreground.
+  4. Bigger, readable enemies and heavier impacts.
+  5. Remove the artefacts; anchor floating rocks.
+- **Done:**
+  - **Rainbow ring fixed:** the air glow was banded per colour channel, so the red, green and blue steps fell at
+    different radii and the hue shifted ring by ring. It is now banded by brightness and keeps its hue.
+  - **Hero:** the blade is lowered at rest, trails low behind while running and falling, and winds back low behind
+    the hip before a slash, so it never crosses the mask. The scarf is a tapered four-segment cloth with a second,
+    shorter tail; it hangs at rest, streams out in motion, and bends in an S. The eye sits in a deep oval socket. A
+    contact shadow sits under the hero's feet and shrinks with height.
+  - **Ground band:** every floor now has a course of fitted kerb stones 12–16px tall under the moss lip: lit tops,
+    worn faces falling to a shadowed foot, a lit left face, the odd crack and gaps. True depth comes from probing up
+    for the air, because the smoothed edge distance saturates a few pixels in.
+  - **Masonry:** stones of three lengths per course, fallen stones (a dark recess with a lit sill), hairline cracks,
+    water stains, moss on top faces with hanging strands, a lit left and shaded right face on piers, and footings
+    that darken toward the ground.
+  - **Floating rocks** hang from the room's ceiling on pairs of heavy chains (never rock to rock).
+  - **Foreground framing:** more fern silhouettes rise over the bottom edge and more vines hang in front from
+    ceilings.
+  - **Enemies:** drawn and collided about 13% larger. Any body that spawns overlapping rock is nudged to the nearest
+    free spot; this fixed 14 pre-existing spawns that overlapped rock.

@@ -21,10 +21,20 @@ function drawHero(p) {
   const hipY = fy - 20 + bob, hipX = cx;
   const shY = fy - 42 + bob + (p.crouch ? p.crouch * 0.3 : 0), shX = cx + lean;
   // --- scarf tail (behind everything) ---
-  const sw = p.scarf || 0; const sl = (p.scarfLen ?? 18) + 7;
-  const tail = [[shX - 1, shY + 1], [shX - 6, shY + 2 + Math.sin(sw) * 1.5 + (p.scarfLift || 0) * -3], [shX - 11, shY + 3 + Math.sin(sw + 1.2) * 2.5 + (p.scarfLift || 0) * -5], [shX - sl, shY + 4 + Math.sin(sw + 2.3) * 3 + (p.scarfLift || 0) * -7]];
-  R.stroke(tail, 4, 2, P.scarfD, 3); R.stroke(tail.slice(0, 3).map(([x, y]) => [x, y - 1]), 2, 1, P.scarf, 3);
-  { const [ex, ey] = tail[3]; const ls = p.scarfLift || 0; R.stroke([[ex + 2, ey], [ex - 4, ey - 2 - ls * 2 + Math.sin(sw + 3) * 1.5]], 2, 1, P.scarfD, 3); R.stroke([[ex + 2, ey + 1], [ex - 3, ey + 3 - ls + Math.sin(sw + 3.6) * 1.5]], 2, 1, P.scarfD, 3); }   // forked, frayed tip
+  // a tapered cloth in four segments: it hangs and sways at rest and streams out behind in motion (wind 0..1)
+  const sw = p.scarf || 0; const sl = (p.scarfLen ?? 18) + 7; const wind = p.wind ?? 0.15; const ls = p.scarfLift || 0;
+  const tail = [[shX - 1, shY + 1]]; let tx0 = shX - 1, ty0 = shY + 1;
+  for (let k = 1; k <= 4; k++) {
+    const hang = rad(18 + k * 12), stream = rad(84 + k * 3); const wave = rad(((k & 1) ? 1 : -1) * (12 + 8 * wind) * (0.55 + 0.45 * Math.sin(sw + k * 1.25)) + Math.sin(sw + k) * 6);   // alternating bends make an S
+    const th = hang + (stream - hang) * wind + wave; const seg = sl / 4;
+    tx0 -= Math.sin(th) * seg; ty0 += Math.cos(th) * seg - ls * k * 1.6; tail.push([tx0, ty0]);
+  }
+  { const t2 = [tail[0]]; let x2 = tail[0][0], y2 = tail[0][1];   // a second, shorter tail behind the first, out of phase
+    for (let k = 1; k <= 3; k++) { const hang = rad(8 + k * 10), stream = rad(96 + k * 4); const th = hang + (stream - hang) * wind + rad(Math.sin(sw + 0.9 + k * 1.4) * (8 + 12 * wind)); const seg = sl * 0.19; x2 -= Math.sin(th) * seg; y2 += Math.cos(th) * seg - ls * k * 1.3; t2.push([x2, y2]); }
+    R.stroke(t2, 2.6, 1, P.scarfD, 3); }
+  R.stroke(tail, 3.6, 1.2, P.scarfD, 3); R.stroke(tail.slice(0, 4).map(([x, y]) => [x + 0.4, y - 0.7]), 2.2, 1, P.scarf, 3);
+  R.stroke(tail.slice(0, 2).map(([x, y]) => [x + 0.6, y - 1.2]), 1.2, 1, P.scarfL, 3);   // a lit fold where it leaves the neck
+  for (let k = 1; k < 4; k++) { const [ax, ay] = tail[k]; R.px(ax, ay + 1, P.scarfD, 3); R.px(ax - 1, ay - 1, P.scarfL, 3); }   // twists catch the light at each bend
   // --- back leg ---
   const leg = (a, k, col, colL, tag) => {
     const kx = hipX + Math.sin(rad(a)) * 11, ky = hipY + Math.cos(rad(a)) * 11;
@@ -67,6 +77,7 @@ function drawHero(p) {
   R.ellipse(hx + 3.5, hy + 1.5, 3.8, 5, P.mask, 8);                                                  // face plate
   R.rect(Math.round(hx + 2), Math.round(hy + 4), 4, 2, P.maskS, 8);
   R.line(hx + 6.8, hy - 1, hx + 6.3, hy + 4.5, P.maskS, 1, 8); R.px(hx + 1.6, hy - 2.2, '#ffffff', 8); R.px(hx + 2.4, hy - 2.8, '#ffffff', 8);   // the mask: a shaded far edge, a lit crown
+  R.ellipse(hx + 5, hy + 0.6, 1.7, 2.9, P.inner, 9);   // a deep oval socket so the ember eye reads at a glance
   R.rect(Math.round(hx + 4), Math.round(hy - 1), 2, 3, P.eye, 9); E.rect(Math.round(hx + 4), Math.round(hy - 1), 2, 3, P.eye, 9);
   R.px(Math.round(hx + 4), Math.round(hy - 1), '#fff6d8', 9); E.px(Math.round(hx + 4), Math.round(hy - 1), '#ffffff', 9);   // a glint in the eye
   // --- scarf wrap at the neck ---
@@ -102,25 +113,25 @@ function add(name, poses, fps, loop = true) { anims[name] = { poses, fps, loop }
 
 export function buildHero() {
   // idle: slow breath, scarf sway
-  add('idle', [0, 1, 2, 3, 4, 5].map((i) => ({ bob: [0, 0, 1, 1, 1, 0][i], scarf: i * 1.05, flare: 0.05, arm: 12, armBend: 30, blade: 165 })), 6);
+  add('idle', [0, 1, 2, 3, 4, 5].map((i) => ({ bob: [0, 0, 1, 1, 1, 0][i], scarf: i * 1.05, wind: 0.12, flare: 0.05, arm: 10, armBend: 14, blade: 38 })), 6);   // blade lowered, tip toward the floor ahead
   // run: 8-frame cycle
   const run = [];
   for (let i = 0; i < 8; i++) {
     const ph = (i / 8) * Math.PI * 2; const s = Math.sin(ph);
-    run.push({ bob: Math.abs(Math.cos(ph)) > 0.7 ? 1 : 0, lean: 3, flare: 0.65 + 0.15 * Math.sin(ph * 2), legF: [s * 32, 12 + Math.max(0, -s) * 40], legB: [-s * 32, 12 + Math.max(0, s) * 40], arm: -10 - s * 22, armBend: 40, blade: 205, scarf: i * 0.9, scarfLift: 0.6, lanternDx: -1 - s, headDy: Math.abs(Math.cos(ph)) > 0.7 ? 0 : 0 });
+    run.push({ bob: Math.abs(Math.cos(ph)) > 0.7 ? 1 : 0, lean: 3, flare: 0.65 + 0.15 * Math.sin(ph * 2), legF: [s * 32, 12 + Math.max(0, -s) * 40], legB: [-s * 32, 12 + Math.max(0, s) * 40], arm: -10 - s * 22, armBend: 30, blade: 302, scarf: i * 0.9, wind: 0.85, scarfLift: 0.2, lanternDx: -1 - s, headDy: Math.abs(Math.cos(ph)) > 0.7 ? 0 : 0 });
   }
   add('run', run, 14);
-  add('rise', [{ flare: 0.2, lift: 0, cloakLift: 0.1, legF: [20, 50], legB: [-12, 30], arm: 40, armBend: 20, blade: 200, scarf: 1, scarfLift: -0.5 }, { flare: 0.3, cloakLift: 0.25, legF: [24, 60], legB: [-8, 34], arm: 50, armBend: 20, blade: 210, scarf: 2, scarfLift: -0.4 }], 10, false);
-  add('apex', [{ flare: 0.4, cloakLift: 0.6, legF: [18, 40], legB: [-6, 30], arm: 70, armBend: 10, blade: 220, scarf: 3, scarfLift: 0.4 }], 1, false);
-  add('fall', [{ flare: 0.45, cloakLift: 1, legF: [10, 20], legB: [-10, 16], arm: 95, armBend: 5, blade: 230, scarf: 4, scarfLift: 1 }, { flare: 0.5, cloakLift: 1.1, legF: [12, 22], legB: [-12, 18], arm: 100, armBend: 5, blade: 232, scarf: 5, scarfLift: 1.1 }], 10);
-  add('land', [{ crouch: 5, flare: 0.3, legF: [30, 70], legB: [-20, 60], arm: 25, armBend: 40, blade: 175, scarf: 0 }], 1, false);
-  add('dash', [{ lean: 8, flare: 1.1, cloakLift: 0.3, legF: [40, 60], legB: [-50, 40], arm: -40, armBend: 20, blade: 250, scarf: 0, scarfLen: 20, scarfLift: 0.3, headDx: 2 }, { lean: 9, flare: 1.2, cloakLift: 0.4, legF: [44, 64], legB: [-54, 44], arm: -44, armBend: 20, blade: 252, scarf: 1.5, scarfLen: 22, scarfLift: 0.2, headDx: 2 }], 16);
+  add('rise', [{ flare: 0.2, lift: 0, cloakLift: 0.1, legF: [20, 50], legB: [-12, 30], arm: 40, armBend: 20, blade: 300, scarf: 1, wind: 0.35, scarfLift: -0.5 }, { flare: 0.3, cloakLift: 0.25, legF: [24, 60], legB: [-8, 34], arm: 50, armBend: 20, blade: 296, scarf: 2, wind: 0.35, scarfLift: -0.4 }], 10, false);
+  add('apex', [{ flare: 0.4, cloakLift: 0.6, legF: [18, 40], legB: [-6, 30], arm: 10, armBend: 30, blade: 330, scarf: 3, wind: 0.45, scarfLift: 0.4 }], 1, false);
+  add('fall', [{ flare: 0.45, cloakLift: 1, legF: [10, 20], legB: [-10, 16], arm: -18, armBend: 26, blade: 318, scarf: 4, wind: 0.6, scarfLift: 0.45 }, { flare: 0.5, cloakLift: 1.1, legF: [12, 22], legB: [-12, 18], arm: -22, armBend: 26, blade: 322, scarf: 5, wind: 0.6, scarfLift: 0.5 }], 10);
+  add('land', [{ crouch: 5, flare: 0.3, legF: [30, 70], legB: [-20, 60], arm: 25, armBend: 30, blade: 60, scarf: 0, wind: 0.3, scarfLift: -0.6 }], 1, false);
+  add('dash', [{ lean: 8, flare: 1.1, cloakLift: 0.3, legF: [40, 60], legB: [-50, 40], arm: -40, armBend: 20, blade: 250, scarf: 0, scarfLen: 20, wind: 1, scarfLift: 0.1, headDx: 2 }, { lean: 9, flare: 1.2, cloakLift: 0.4, legF: [44, 64], legB: [-54, 44], arm: -44, armBend: 20, blade: 252, scarf: 1.5, scarfLen: 22, wind: 1, scarfLift: 0.05, headDx: 2 }], 16);
   add('wall', [{ dx: 3, lean: -2, flare: 0.2, cloakLift: 0.5, legF: [20, 40], legB: [-6, 50], arm: 150, armBend: -20, blade: 200, scarf: 2, scarfLift: 1 }, { dx: 3, lean: -2, flare: 0.25, cloakLift: 0.6, legF: [22, 44], legB: [-6, 52], arm: 152, armBend: -20, blade: 202, scarf: 3, scarfLift: 1.1 }], 8);
   add('slash', [
-    { lean: -2, flare: 0.2, arm: 160, armBend: 10, blade: 140, legF: [16, 20], legB: [-14, 16], scarf: 0 },
-    { lean: 4, flare: 0.5, arm: 95, armBend: 0, blade: 92, legF: [22, 30], legB: [-22, 20], scarf: 1, scarfLift: 0.4 },
-    { lean: 6, flare: 0.6, arm: 60, armBend: -10, blade: 45, legF: [24, 30], legB: [-24, 20], scarf: 2, scarfLift: 0.6 },
-    { lean: 4, flare: 0.4, arm: 30, armBend: 10, blade: 30, legF: [18, 24], legB: [-18, 18], scarf: 3, scarfLift: 0.3 }], 22, false);
+    { lean: -2, flare: 0.2, arm: -60, armBend: 10, blade: 292, legF: [16, 20], legB: [-14, 16], scarf: 0, wind: 0.3 },   // wound back low behind the hip, never near the mask
+    { lean: 4, flare: 0.5, arm: 95, armBend: 0, blade: 92, legF: [22, 30], legB: [-22, 20], scarf: 1, wind: 0.7, scarfLift: 0.2 },
+    { lean: 6, flare: 0.6, arm: 60, armBend: -10, blade: 45, legF: [24, 30], legB: [-24, 20], scarf: 2, wind: 0.8, scarfLift: 0.3 },
+    { lean: 4, flare: 0.4, arm: 30, armBend: 10, blade: 30, legF: [18, 24], legB: [-18, 18], scarf: 3, wind: 0.6, scarfLift: 0.1 }], 22, false);
   add('slashUp', [
     { lean: 0, flare: 0.2, arm: 60, armBend: 10, blade: 70, legF: [10, 20], legB: [-10, 16] },
     { lean: 1, flare: 0.3, arm: 170, armBend: 0, blade: 178, legF: [12, 20], legB: [-12, 18], headDy: -1 },
