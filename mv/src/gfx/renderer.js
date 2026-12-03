@@ -181,18 +181,28 @@ void main(){
     dep = k0 - 4.0; for (int j = 1; j <= 3; j++) { if (F(p + vec2(0.0, k0 - float(j))) >= 0.5) { dep = k0 - float(j); break; } }
     dep = max(dep, 1.0);
   }
-  if (dep > 0.0 && dep < 34.0) {
-    float cw = 10.0 + floor(h2(vec2(floor(p.x / 40.0), 1.0)) * 4.0); float cc = floor((p.x + 3.0) / cw); float lx = p.x + 3.0 - cc * cw;
+  if (dep > 0.0 && dep < 40.0) {
     float mcx = floor(p.x / 2.0); float Lm = (4.0 + 8.0 * pow(vn(vec2(mcx * 0.09, 7.0 + floor(p.y / 32.0))), 2.0));   // the moss fringe above, so the stones start below it
-    float hgt = 12.0 + floor(h2(vec2(cc, 4.0)) * 5.0); float yy = dep - floor(Lm * 0.8) - 1.0 - floor(h2(vec2(cc, 6.0)) * 2.0);
-    if (yy >= 0.0 && yy < hgt && h2(vec2(cc, 8.0)) > 0.16) {
-      float ex = min(lx, cw - 1.0 - lx), ey = min(yy, hgt - 1.0 - yy);
-      if (ex < 1.0 || ey < 0.6 || (ex < 2.0 && ey < 2.0 && ex + ey < 2.5)) col = rock * 0.5;   // mortar joint, rounded corners
-      else {
-        float v = yy < 2.0 ? 0.74 : yy > hgt - 3.0 ? 0.14 : 0.5 + h2(vec2(cc, 2.0)) * 0.12 - yy * 0.024 + (h2(floor(p / 2.0) + 7.7) - 0.5) * 0.07;   // lit top, worn face falling to a shadowed foot, grain
-        if (lx < 2.6 && yy > 1.0) v += 0.08; if (lx > cw - 2.6) v -= 0.08;   // lit left face, shaded right
-        if (h2(floor(p / 2.0) + cc) > 0.92) v -= 0.07; if (abs(lx - cw * 0.5 - sin(yy * 0.7 + cc) * 1.5) < 0.6 && h2(vec2(cc, 12.0)) > 0.7) v = 0.06;   // speckle, the odd crack
-        col = mix(rim, mossL, 0.15) * (0.3 + v * 1.75);
+    for (int crs = 0; crs < 2; crs++) {   // two courses: lit kerb stones, then a darker, older course beneath
+      float sd = crs == 0 ? 31.0 : 57.0; float sp2 = crs == 0 ? 12.0 : 15.0;
+      float n0 = floor(p.x / sp2); float best = n0, bd = 1e9;   // stones of uneven length: a jittered 1D voronoi along the floor
+      for (int k = -1; k <= 1; k++) { float n = n0 + float(k); float c = n * sp2 + sp2 * 0.5 + (h2(vec2(n, sd)) - 0.5) * sp2 * 0.55; float dd = abs(p.x - c); if (dd < bd) { bd = dd; best = n; } }
+      float cB = best * sp2 + sp2 * 0.5 + (h2(vec2(best, sd)) - 0.5) * sp2 * 0.55;
+      float cL = (best - 1.0) * sp2 + sp2 * 0.5 + (h2(vec2(best - 1.0, sd)) - 0.5) * sp2 * 0.55, cR = (best + 1.0) * sp2 + sp2 * 0.5 + (h2(vec2(best + 1.0, sd)) - 0.5) * sp2 * 0.55;
+      float bl = floor((cL + cB) * 0.5), br = floor((cB + cR) * 0.5); float lx = p.x - bl, cw = br - bl; float cc = best + sd;
+      float top0 = floor(Lm * 0.8) + 1.0 + floor(h2(vec2(cc, 6.0)) * 2.0); float hgt = 9.0 + floor(h2(vec2(cc, 4.0)) * 7.0);
+      if (crs == 1) { top0 += 16.0 + floor(h2(vec2(cc, 3.0)) * 3.0); hgt = 10.0 + floor(h2(vec2(cc, 4.0)) * 5.0); }
+      float yy = dep - top0;
+      if (yy >= 0.0 && yy < hgt && h2(vec2(cc, 8.0)) > (crs == 0 ? 0.12 : 0.3)) {
+        float ex = min(lx, cw - 1.0 - lx), ey = min(yy, hgt - 1.0 - yy); float chip = 2.0 + floor(h2(vec2(cc, 9.0)) * 3.0);
+        if (ex < 1.0 || ey < 0.6 || (ex < 3.0 && ey < 3.0 && ex + ey < chip)) col = rock * 0.5;   // mortar joint, chipped corners
+        else {
+          float v = yy < 1.5 ? 0.78 : yy > hgt - 3.0 ? 0.14 : 0.5 + h2(vec2(cc, 2.0)) * 0.14 - yy * 0.026 + (h2(floor(p / 2.0) + 7.7) - 0.5) * 0.08;   // lit top edge, worn face falling to a shadowed foot, grain
+          if (lx < 2.6 && yy > 1.0) v += 0.08; if (lx > cw - 2.6) v -= 0.08;   // lit left face, shaded right
+          float ckx = floor(cw * (0.3 + 0.4 * h2(vec2(cc, 13.0)))) + floor(h2(vec2(cc, floor(yy / 3.0) + 20.0)) * 3.0) - 1.0;   // the odd jagged crack, part way down a stone
+          if (abs(lx - ckx) < 0.6 && yy > 1.0 && yy < hgt * (0.4 + 0.4 * h2(vec2(cc, 14.0))) && h2(vec2(cc, 12.0)) > 0.8) v = 0.08;
+          col = mix(rim, mossL, 0.15) * (0.3 + v * 1.75) * (crs == 0 ? 1.0 : 0.5);
+        }
       }
     }
   }
@@ -355,7 +365,7 @@ void main(){
     acc += lcol[i] * (t * t * (1.0 + lpos[i].w * t));
     airA += lcol[i] * (t * t * t) * lair[i];   // light scattered in the air around candles and chandeliers (soft, no edge)
   }
-  vec3 L = mix(bgLight + acc * 0.25, ambient + acc, litK);
+  vec3 L = mix(bgLight + acc * 0.34, ambient + acc, litK);   // lamps also warm the walls behind them, softly
   L = L / (1.0 + max(vec3(0.0), L - 1.15) * 0.7);
   // quantise light into soft bands with an ordered dither (pixel-art lighting)
   float lum = max(max(L.r, L.g), L.b) + 1e-4;
@@ -367,7 +377,8 @@ void main(){
     float x = (wp.x * 0.9 + wp.y * 0.35) * 0.011;
     float band = pow(max(0.0, sin(x + sin(x * 0.37 + time * 0.07) * 1.7)), 6.0) * smoothstep(0.0, 1.0, uv.y);
     band *= 0.6 + 0.4 * vnoise(vec2(x * 3.0, time * 0.2));
-    col += rayCol * band * rays * (0.55 + 0.45 * bayer4(np + 7.0));
+    band = floor(band * 4.0 + bayer4(np + 7.0) * 0.85) / 4.0;   // shafts step in four dithered bands, like painted pixel light, not a smooth gradient
+    col += rayCol * band * rays * 0.85;
   }
   // drifting fog banks, lit by the lights
   float f = fbm(wp * 0.0045 + vec2(time * 0.012, time * 0.004));
@@ -375,7 +386,7 @@ void main(){
   float bank = smoothstep(0.42, 0.85, f * 0.72 + f2 * 0.42) * fogAmt * pow(1.0 - min(litK, 1.0), 1.6);
   col = mix(col, fogCol * (0.5 + ambient * 0.5) + acc * fogCol * 1.4, clamp(bank, 0.0, 0.7));
   float aL = max(max(airA.r, airA.g), airA.b) + 1e-4;   // the glow in the air steps in clean bands, barely dithered; banding the
-  col += airA * (floor(aL * 10.0 + 0.3 + bayer4(np + 3.0) * 0.18) / 10.0 / aL) * (1.0 - 0.55 * min(litK, 1.0));   // brightness, not each channel, keeps the hue
+  col += airA * (floor(aL * 10.0 + 0.1 + bayer4(np + 3.0) * 0.6) / 10.0 / aL) * (1.0 - 0.55 * min(litK, 1.0));   // brightness, not each channel, keeps the hue
   // emissive + bloom
   vec3 bl = texture2D(tB1, vUv).rgb * 0.9 + texture2D(tB2, vUv).rgb * 0.8;
   bl = bl / (1.0 + bl * 0.6);

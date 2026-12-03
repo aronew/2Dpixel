@@ -399,6 +399,8 @@ export class Game {
     this.fx.burst(x, y, ang, kill ? 9 : 6, [1, 0.86, 0.52], 15, kill ? 42 : 30); this.fx.ring(x, y, 6, kill ? 34 : 22, acc.map((v) => Math.min(1, v * 1.2)), 0.14, 1);
     this.fx.blood(x, y, ang, kill ? 26 : 10, ichor.map((v) => v * 1.2)); this.fx.chunks(x + Math.cos(ang) * 6, y, kill ? 10 : 5, [colf(P.shL), colf(P.shH), colf(P.sh)], 220, 170, 0.9, [2, 3]);
     this.pulse(x, y, 120, [1, 0.86, 0.6], 0.75, 0.1);
+    for (let i = 0; i < (kill ? 9 : 5); i++) this.fx.add({ x: x + rnd(-6, 6), y: y + rnd(-4, 6), vx: Math.cos(ang) * rnd(40, 140) + rnd(-30, 30), vy: rnd(60, 180), life: rnd(0.45, 0.8), size: Math.random() < 0.3 ? 2 : 1, c: [1, 0.78, 0.4], glow: true, grav: 520 });   // embers that arc up and fall away
+    if (!e.flying && this.room.solid(Math.floor(e.x), Math.floor(e.y - 0.3))) for (let i = 0; i < (kill ? 8 : 4); i++) { const sd = Math.random() < 0.5 ? -1 : 1; this.fx.add({ x: e.x * T + sd * rnd(4, 16), y: Math.floor(e.y) * T + T + 2, vx: sd * rnd(30, 90), vy: rnd(10, 40), life: rnd(0.35, 0.6), size: 3, c: [0.62, 0.58, 0.5], drag: 4, grav: -30, fadeShrink: true }); }   // a puff of dust off the ground under a struck walker
     if (res === 'kill') {
       this.hitstopT = 0.085; this.shake(0.32); this.fx.ring(x, y, 8, 54, acc, 0.3, 2);
       this.shatter(e, e.spr, e.sh.sheet, e.spr.frame, e.face, dirx, diry);
@@ -671,7 +673,7 @@ export class Game {
     };
     rimOf(this.heroSpr, p.x * T, p.y * T + 30, p);
     for (const e of this.enemies) if (e.spr && !e.dead) rimOf(e.spr, e.x * T, e.cy * T, e, e.ai === 'wallcrawler' ? 0 : 1);
-    if (b && b.spr && !b.dead) rimOf(b.spr, b.x * T, b.cy * T, b, 0.5);
+    if (b && b.spr && !b.dead) rimOf(b.spr, b.x * T, b.cy * T, b, 0.9);   // a warm rim from the haze behind the boss
     R.setLights(lights);
     this.fx.draw();
     // HUD

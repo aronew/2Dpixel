@@ -513,3 +513,38 @@ The loop stops when the critic picks our frame as better or tied on all four pai
     ceilings.
   - **Enemies:** drawn and collided about 13% larger. Any body that spawns overlapping rock is nudged to the nearest
     free spot; this fixed 14 pre-existing spawns that overlapped rock.
+
+## Round 18
+
+- **Result (ours / reference):**
+
+  | Pair | Ours | Reference | Verdict |
+  |---|---|---|---|
+  | Exploration | 6.4 | 7.9 | lost |
+  | Combat | **6.9** | 6.4 | **won** |
+  | Boss | 7.1 | 7.7 | lost |
+  | Catacombs | 6.7 | 7.5 | lost |
+
+  - First outright win (combat). Praised: the slash VFX, the kerb-stone ground band, the stained-glass landmark.
+  - Losses: the Warden was flat navy with only 2–3 tones, and the beetle enemies were recolours of one shape;
+    mid-distance masses were flat blobs; smooth light shafts; boss name rules showed through between words.
+- **Top fixes:**
+  1. Repaint the Warden and beetles at environment detail level, with hue-shifted shadows and silhouettes that
+     differ per biome.
+  2. Ground variety: a lit top edge and a darker second course.
+  3. Shade the mid-distance masses.
+  4. Lamps and candles should light floor and walls; step the light shafts into dithered bands.
+  5. Heavier hit VFX; fix the boss name plate.
+- **Done:**
+  - **Warden:** six-step shell ramps running from bone-grey highlights to violet-black shadows, violet-shifted
+    carapace, two riveted iron bands bound around the stone maul, and a stronger warm rim along its back.
+  - **Beetles:** each biome now has its own silhouette: thorned grub (Mossbound), bone louse with a curled stinger
+    and ribs (Catacombs), mushroom crop on its back (Fungal Grotto), low flat isopod with a tail fan and feelers
+    (Cistern), ice-shard growths (Archive), and a horned rhino with glowing furnace vents (Foundry).
+  - **Ground band:** kerb stones are now a jittered Voronoi course with chipped corners and jagged partial cracks,
+    plus a darker second course under it.
+  - **Light:** lamps pool light on the floor; candle features light walls; the air glow around lamps is dimmer and
+    dithered between bands so it no longer reads as rings; light shafts step in four dithered bands. Background
+    light pickup raised from 0.25 to 0.34.
+  - **Hits:** embers arc up and fall away from each impact, and a ground hit kicks a dust puff from under walkers.
+  - **Boss plate:** the name sits on a taller plate and its rules no longer show between words.

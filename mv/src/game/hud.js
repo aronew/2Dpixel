@@ -120,11 +120,11 @@ export class HUD {
     }
     // name plate: an ink slab with bone rules and pointed ends
     const nm = b.name.toUpperCase(); const tw = textWidth(nm) * 2; const px = 480 - tw / 2 - 18, pw = tw + 36, py = y - 30;
-    c.fillStyle = INK; c.fillRect(px, py, pw, 20); for (let k = 0; k < 10; k++) { c.fillRect(px - k, py + k, 1, 20 - k * 2); c.fillRect(px + pw - 1 + k, py + k, 1, 20 - k * 2); }
-    c.fillStyle = BONE; c.fillRect(px, py + 2, pw, 1); c.fillStyle = BONED; c.fillRect(px, py + 17, pw, 1);
-    this.diamond(c, px - 4, py + 10, 3, BONE); this.diamond(c, px + pw + 3, py + 10, 3, BONE);
-    text(c, nm, 480, py + 5, { align: 'center', sc: 2, col: '#f4ecdc', outline: INK });
-    c.fillStyle = BONED; c.fillRect(px - 70, py + 10, 56, 1); c.fillRect(px + pw + 14, py + 10, 56, 1);
+    c.fillStyle = INK; c.fillRect(px, py - 2, pw, 24); for (let k = 0; k < 12; k++) { c.fillRect(px - k, py - 2 + k, 1, 24 - k * 2); c.fillRect(px + pw - 1 + k, py - 2 + k, 1, 24 - k * 2); }
+    c.fillStyle = BONE; c.fillRect(px, py - 1, pw, 1); c.fillStyle = BONED; c.fillRect(px, py + 20, pw, 1);   // the rules sit clear of the letters, so no line shows between words
+    this.diamond(c, px - 5, py + 10, 3, BONE); this.diamond(c, px + pw + 4, py + 10, 3, BONE);
+    text(c, nm, 480, py + 3, { align: 'center', sc: 2, col: '#f4ecdc', outline: INK });
+    c.fillStyle = BONED; c.fillRect(px - 72, py + 10, 56, 1); c.fillRect(px + pw + 16, py + 10, 56, 1);
   }
   bead(c, x, y) { c.fillStyle = '#07060a'; this.disc(c, x, y, 5); c.fillStyle = '#9a6a22'; this.disc(c, x, y, 4); c.fillStyle = '#e8b04a'; this.disc(c, x - 1, y - 1, 3); c.fillStyle = '#fff0b8'; c.fillRect(x - 2, y - 3, 2, 2); c.fillStyle = '#07060a'; c.fillRect(x - 1, y - 9, 1, 4); c.fillStyle = '#c8b890'; c.fillRect(x, y - 9, 1, 3); }
   promptBox(c, x, y, label) {
