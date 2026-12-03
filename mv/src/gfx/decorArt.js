@@ -35,7 +35,8 @@ export function buildDecor(biome, meta, seed = 1) {
   const dark = mixc(rock, [0, 0, 0], 0.3), fgc = mixc(rock, sky, 0.06);
   const items = [];
   const FL = S.flame || { core: [255, 246, 220], mid: [255, 214, 140], glow: [255, 160, 60], glow2: [255, 240, 200], dim: [120, 50, 10] };   // flame colours: warm, except where a biome burns its own fire
-  const push = (kind, r, e, extra = {}) => items.push({ kind, r, e, ...extra });
+  const DK = 1.6;   // standing dressing is drawn at the hero's scale (a 74 px figure), not the kit preview's half-size one
+  const push = (kind, r, e, extra = {}) => items.push({ kind, r: r && r.inner || r, e: e && e.inner || e, ...extra });
   // --- floor tufts (grass / spores / frost / grit) ---
   for (let v = 0; v < 10; v++) {
     const w = 6 + Math.floor(R0() * 10), h = 4 + Math.floor(R0() * 8); const r = new Raster(w, h);
@@ -64,25 +65,25 @@ export function buildDecor(biome, meta, seed = 1) {
   for (let v = 0; v < 8; v++) {
     let r, e = null; const glow = hex(S.glow);
     if (S.feature === 'mushroom') {
-      const h = 10 + Math.floor(R0() * 30), cw = 8 + Math.floor(R0() * 18); r = new Raster(cw + 2, h + 2); e = new Raster(cw + 2, h + 2);
+      const h = 10 + Math.floor(R0() * 30), cw = 8 + Math.floor(R0() * 18); r = new SRaster(cw + 2, h + 2, DK); e = new SRaster(cw + 2, h + 2, DK);
       r.rect(Math.floor(cw / 2), Math.floor(h * 0.35), 2 + (cw > 16 ? 1 : 0), h, mixc(rock, acc, 0.45), 1);
       r.ellipse(cw / 2 + 1, h * 0.35, cw / 2, h * 0.22 + 2, acc, 2); r.ellipse(cw / 2 + 1, h * 0.35 + 2, cw / 2 - 1, 2, mixc(acc, rock, 0.5), 2);
       for (let i = 0; i < 3; i++) { const sx = 2 + Math.floor(R0() * (cw - 3)); r.px(sx, Math.floor(h * 0.3), [255, 230, 240], 2); e.px(sx, Math.floor(h * 0.3), glow, 1); }
       e.ellipse(cw / 2 + 1, h * 0.35 + 2, cw / 2 - 2, 1.2, scalec(glow, 0.5), 1);
     } else if (S.feature === 'crystal') {
-      const h = 8 + Math.floor(R0() * 26); r = new Raster(16, h + 1); e = new Raster(16, h + 1);
+      const h = 8 + Math.floor(R0() * 26); r = new SRaster(16, h + 1, DK); e = new SRaster(16, h + 1, DK);
       for (let i = 0; i < 3; i++) { const cx = 4 + i * 4 + Math.floor(R0() * 2), hh = Math.floor(h * (0.4 + R0() * 0.6)); r.poly([[cx - 2, h], [cx, h - hh], [cx + 2, h]], i === 1 ? acc : mixc(acc, rock, 0.35), 2); e.poly([[cx - 1, h], [cx, h - hh + 2], [cx + 1, h]], scalec(glow, 0.7), 1); }
       r.shade(1.4, 0.75);
     } else if (S.feature === 'icicle') {
-      const h = 6 + Math.floor(R0() * 14), w = 10 + Math.floor(R0() * 14); r = new Raster(w, h);   // snow drift on floors
+      const h = 6 + Math.floor(R0() * 14), w = 10 + Math.floor(R0() * 14); r = new SRaster(w, h, DK);   // snow drift on floors
       r.ellipse(w / 2, h, w / 2, h * 0.7, mixc(acc, [255, 255, 255], 0.3), 1); r.shade(1.15, 0.8);
       if (R0() < 0.5) { r.rect(Math.floor(w / 2) - 2, 0, 4, h - 2, mixc(rock, rim, 0.6), 2); r.rect(Math.floor(w / 2) - 3, 0, 6, 2, mixc(acc, rock, 0.3), 2); }
     } else if (S.feature === 'pipe' || S.feature === 'pipeworks') {
-      const h = 10 + Math.floor(R0() * 26), w = 6 + Math.floor(R0() * 4); r = new Raster(w + 6, h); e = new Raster(w + 6, h);
+      const h = 10 + Math.floor(R0() * 26), w = 6 + Math.floor(R0() * 4); r = new SRaster(w + 6, h, DK); e = new SRaster(w + 6, h, DK);
       r.rect(3, 0, w, h, mixc(rim, rock, 0.3), 2); r.rect(1, 2 + Math.floor(R0() * (h - 6)), w + 4, 3, mixc(rim, acc, 0.25), 2);
       if (S.feature === 'pipeworks') { r.rect(3, 3, w, 2, acc, 2); e.rect(3, 3, w, 2, scalec(glow, 0.6), 1); } r.shade(1.3, 0.7);
     } else { // ruin pieces: broken columns, carved stones
-      const h = 8 + Math.floor(R0() * 26), w = 6 + Math.floor(R0() * 8); r = new Raster(w + 4, h + 1);
+      const h = 8 + Math.floor(R0() * 26), w = 6 + Math.floor(R0() * 8); r = new SRaster(w + 4, h + 1, DK);
       r.rect(2, 2, w, h - 1, mixc(rock, rim, 0.45), 2); r.rect(0, h - 2, w + 4, 3, mixc(rock, rim, 0.5), 2); r.rect(1, 0, w + 2, 3, mixc(rock, rim, 0.55), 2);
       for (let k = 4; k < h - 3; k += 3) r.px(2 + Math.floor(R0() * w), k, mixc(rock, [0, 0, 0], 0.4), 2);
       for (let k = 0; k < h; k++) if (R0() < 0.3) r.px(2 + (k % 2 ? 0 : w - 1), k, leafL, 1);
@@ -156,7 +157,7 @@ export function buildDecor(biome, meta, seed = 1) {
   }
   // --- candle clusters on stone or skull bases: the warm hot-core lights at ground level ---
   for (let v = 0; v < 3; v++) {
-    const w = 34, h = 30; const r = new Raster(w, h), e = new Raster(w, h); const wax = [226, 214, 186], waxD = [168, 152, 126], base = mixc(rock, rim, 0.45);
+    const w = 34, h = 30; const r = new SRaster(w, h, 1.8), e = new SRaster(w, h, 1.8); const wax = [226, 214, 186], waxD = [168, 152, 126], base = mixc(rock, rim, 0.45);
     if (v === 1) { r.ellipse(17, h - 6, 10, 6, [214, 204, 180], 2); r.ellipse(13, h - 7, 2.5, 2.5, [30, 24, 22], 2); r.ellipse(21, h - 7, 2.5, 2.5, [30, 24, 22], 2); r.rect(14, h - 3, 6, 2, [180, 170, 150], 2); }
     else r.rect(4, h - 5, 26, 5, base, 2);
     const cs = [[8, 10], [14, 16], [20, 8], [26, 12]].slice(0, 3 + (v % 2));
@@ -193,7 +194,7 @@ export function buildDecor(biome, meta, seed = 1) {
   }
   // ledge railings (posts, rails, balusters), drawn just lighter than the rock so they read on the haze
   for (let v = 0; v < 4; v++) {
-    const w = 34 + Math.floor(R0() * 40), h = 12 + Math.floor(R0() * 4); const r = new Raster(w, h); const c = mixc(rk, rim, 0.22), cl = mixc(rk, rim, 0.5);
+    const w = 34 + Math.floor(R0() * 40), h = 12 + Math.floor(R0() * 4); const r = new SRaster(w, h, DK); const c = mixc(rk, rim, 0.22), cl = mixc(rk, rim, 0.5);
     r.rect(0, 0, 3, h, c, 1); r.rect(w - 3, 0, 3, h, c, 1); r.rect(0, 0, w, 2, c, 1); r.rect(0, 1, 3, 1, cl, 2); r.rect(w - 3, 1, 3, 1, cl, 2); r.rect(3, 0, w - 6, 1, cl, 2);
     for (let x = 5; x < w - 4; x += 4) { r.rect(x, 2, 1, h - 3, c, 1); r.px(x, Math.floor(h / 2), cl, 2); }
     r.rect(0, h - 2, w, 2, c, 1); if (v % 2) { const mx = Math.floor(w / 2); r.rect(mx - 1, 0, 3, h, c, 1); }
@@ -202,7 +203,7 @@ export function buildDecor(biome, meta, seed = 1) {
   // chandeliers (tiered, with candles) and a chain link piece
   const glow = hex(S.glow);
   for (let v = 0; v < 3; v++) {
-    const w = 24 + v * 10, h = 22 + v * 8; const r = new Raster(w, h); const e = new Raster(w, h); const c = mixc(rk, rim, 0.25), cl = mixc(rk, rim, 0.55); const cx = w / 2;
+    const w = 24 + v * 10, h = 22 + v * 8; const r = new SRaster(w, h, 1.7); const e = new SRaster(w, h, 1.7); const c = mixc(rk, rim, 0.25), cl = mixc(rk, rim, 0.55); const cx = w / 2;
     r.rect(Math.floor(cx) - 1, 0, 2, 5, c, 1);
     const tiers = 2 + v; for (let t = 0; t < tiers; t++) { const ty = 5 + t * Math.floor((h - 10) / tiers); const tw = (w / 2 - 2) * (1 - t * 0.18); r.ellipse(cx, ty + 3, tw, 2.5, c, 1); r.rect(Math.round(cx - tw), ty + 2, Math.round(tw * 2), 1, cl, 2); for (let k = -tw + 2; k <= tw - 2; k += 4) { const fx = Math.round(cx + k); r.rect(fx, ty - 1, 1, 3, [214, 200, 170, 255], 2); r.px(fx, ty - 2, [255, 248, 220, 255], 2); r.px(fx, ty - 3, [255, 214, 120, 255], 2); r.px(fx, ty - 4, [255, 150, 60, 255], 2); e.px(fx, ty - 2, [255, 250, 220]); e.px(fx, ty - 3, [255, 200, 110]); e.px(fx, ty - 4, [255, 130, 40]); e.px(fx - 1, ty - 3, [110, 50, 12]); e.px(fx + 1, ty - 3, [110, 50, 12]); } }   // three-px flames with a faint halo
     r.poly([[cx - 3, h - 6], [cx, h], [cx + 3, h - 6]], c, 1);
@@ -211,7 +212,7 @@ export function buildDecor(biome, meta, seed = 1) {
   { const r = new Raster(3, 8); const c = mixc(rk, rim, 0.3); r.rect(1, 0, 1, 8, c, 1); r.rect(0, 1, 3, 2, c, 1); r.rect(0, 5, 3, 2, c, 1); push('chain', r); }
   // lantern posts: an iron post with a crook arm and a caged warm lantern (doorway lights)
   for (let v = 0; v < 2; v++) {
-    const w = 22, h = 52 + v * 10; const r = new SRaster(w, h, 1.5), e = new SRaster(w, h, 1.5); const iron = mixc(rk, rim, 0.3), ironL = mixc(rk, rim, 0.6);
+    const w = 22, h = 52 + v * 10; const r = new SRaster(w, h, 2.2), e = new SRaster(w, h, 2.2); const iron = mixc(rk, rim, 0.3), ironL = mixc(rk, rim, 0.6);
     r.rect(4, 8, 3, h - 8, iron, 1); r.rect(4, 8, 1, h - 10, ironL, 2); r.rect(2, h - 4, 7, 4, iron, 1); r.rect(1, h - 2, 9, 2, iron, 1);
     r.rect(4, 6, 12, 2, iron, 1); r.rect(14, 6, 2, 5, iron, 1);
     r.rect(11, 11, 8, 2, iron, 1); r.rect(11, 22, 8, 2, iron, 1); r.rect(11, 13, 1, 9, iron, 1); r.rect(18, 13, 1, 9, iron, 1); r.rect(13, 9, 4, 2, iron, 1);

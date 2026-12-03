@@ -130,5 +130,6 @@ export class SRaster {
   stroke(pts, w0, w1, c, tag) { const k = this.k; this.inner.stroke(pts.map(([x, y]) => [x * k, y * k]), w0 * k, w1 * k, c, tag); }
   a(x, y) { return this.inner.a(Math.round(x * this.k), Math.round(y * this.k)); }
   get(x, y) { return this.inner.get(Math.round(x * this.k), Math.round(y * this.k)); }
+  shade(...a) { this.inner.shade(...a); } outline(...a) { this.inner.outline(...a); }
   blit(src, ox, oy, flip) { this.inner.blit(src.inner || src, Math.round(ox * this.k), Math.round(oy * this.k), flip); }
 }

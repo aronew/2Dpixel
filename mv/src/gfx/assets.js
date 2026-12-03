@@ -28,7 +28,8 @@ export async function loadAssets(R, onProgress) {
       loadImg_(dir + 'tiles.png'), loadImg_(dir + 'base.png'), loadImg_(dir + 'far.png'), loadImg_(dir + 'mid.png'), loadImg_(dir + 'near.png'),
       ...m.plats.map((_, i) => loadImg_(dir + 'plat' + i + '.png')), ...m.props.map((p) => loadImg_(dir + 'prop' + p.i + '.png')),
     ]);
-    const plats = rest.slice(0, m.plats.length), props = rest.slice(m.plats.length);
+    const up2 = (im) => { const c = document.createElement('canvas'); c.width = im.width * 2; c.height = im.height * 2; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, c.width, c.height); return c; };   // the kit's props were drawn for a figure half the hero's size: doubled, pixel for pixel
+    const plats = rest.slice(0, m.plats.length), props = rest.slice(m.plats.length).map(up2); for (const p of m.props) { p.w *= 2; p.h *= 2; }
     A.kit[b] = { tiles: R.tex(tiles, b + 'tiles'), base: R.tex(baseImg, b + 'base'), far: R.tex(far, b + 'far'), mid: R.tex(mid, b + 'mid'), near: R.tex(near, b + 'near'), platImgs: plats, props, meta: m };
     { const cv = document.createElement('canvas'); cv.width = tiles.width; cv.height = tiles.height; const cx = cv.getContext('2d'); cx.drawImage(tiles, 0, 0); const t = m.tiles.find((q) => q.c.join('') === '1111'); m.rockPx = [...cx.getImageData(t.x + 16, t.y + 16, 1, 1).data]; }
     { // tone for the procedural detail layer: between the kit's mid and near layers

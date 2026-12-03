@@ -530,7 +530,7 @@ export function buildBoss(ai) {
 
 // ---------- NPCs, shrines, benches, pickups ----------
 export function buildProps(biome) {
-  const P = PAL[biome]; const out = {};
+  const P = PAL[biome]; const out = {}; K = 1.6; FORM = biome;   // people and furniture at the hero's scale
   // bench: carved stone seat with a small brazier
   { const f = frame(64, 34); const { R, E } = f; R.rect(6, 18, 52, 5, '#5b5246', 7); R.rect(4, 16, 56, 3, '#857a68', 7); R.rect(10, 23, 5, 11, '#4a4238', 7); R.rect(49, 23, 5, 11, '#4a4238', 7); R.rect(8, 6, 48, 4, '#6e6455', 7); R.rect(10, 10, 3, 6, '#4a4238', 7); R.rect(51, 10, 3, 6, '#4a4238', 7);
     for (let i = 0; i < 5; i++) R.px(14 + i * 9, 7, '#a89a80', 7); R.ellipse(32, 4, 5, 3, '#2a221c', 4); R.ellipse(32, 2, 3, 2, '#ffb347', 6); E.ellipse(32, 2, 3, 2, '#ffb347'); E.px(32, 0, '#fff0c0');

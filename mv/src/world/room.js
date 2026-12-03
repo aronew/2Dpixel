@@ -270,7 +270,7 @@ export class Room {
         else q(front, it, px, py); pickedF.push([x, y]); } }
       if (floor && byKind.candles && !gateNear(x, y) && isAir(x, y + 1) && isAir(x, y + 2) && h > 0.35 && h < 0.43 && far(pickedC, x, y, 13)) {
         const it = byKind.candles[Math.floor(R0() * byKind.candles.length)]; const px = x * T + 16 - it.r.w / 2; q(back, it, px, y * T - 1); q(glow, it, px, y * T - 1); pickedC.push([x, y]);
-        this.lights.push({ x: x * T + 16, y: y * T + 16, r: 150, c: [1.0, 0.64, 0.32], i: 1.25, flick: R0() * 6, core: 1.7 });
+        this.lights.push({ x: x * T + 16, y: y * T + 28, r: 190, c: [1.0, 0.64, 0.32], i: 1.25, flick: R0() * 6, core: 1.7 });
       }
     }
     // lantern posts flanking side gates: walk down from the gate mouth to its floor, step inward
@@ -279,10 +279,10 @@ export class Room {
       const inward = gt.dir === 'left' ? 1 : -1; const lx = Math.round(gt.x + inward * 4); let ly = Math.round(gt.y);
       for (let k = 0; k < 8 && ly > 1 && isAir(lx, ly - 1); k++) ly--;
       if (!(isAir(lx, ly) && isAir(lx, ly + 1) && this.solid(lx, ly - 1))) continue;
-      const it = byKind.lamp[(hashStr(this.id + gt.id) >>> 0) % byKind.lamp.length]; const px = inward > 0 ? lx * T + 16 - 8 : lx * T + 16 - (it.r.w - 8);
+      const it = byKind.lamp[(hashStr(this.id + gt.id) >>> 0) % byKind.lamp.length]; const px = inward > 0 ? lx * T + 16 - 12 : lx * T + 16 - (it.r.w - 12);
       q(back, it, px, ly * T - 1, inward < 0); q(glow, it, px, ly * T - 1, inward < 0);
-      this.lights.push({ x: lx * T + 16 + inward * 15, y: ly * T + it.r.h - 27, r: 290, c: this.style.flame ? this.style.flame.light : [1.0, 0.58, 0.26], i: 2.0, flick: R0() * 6, core: 1.8, air: 0.2 });
-      this.lights.push({ x: lx * T + 16 + inward * 15, y: ly * T + 6, r: 150, c: this.style.flame ? this.style.flame.light : [1.0, 0.62, 0.3], i: 0.9, flick: R0() * 6 });   // a pool on the floor at its foot
+      this.lights.push({ x: lx * T + 16 + inward * 22, y: ly * T + it.r.h - 40, r: 290, c: this.style.flame ? this.style.flame.light : [1.0, 0.58, 0.26], i: 2.0, flick: R0() * 6, core: 1.8, air: 0.2 });
+      this.lights.push({ x: lx * T + 16 + inward * 22, y: ly * T + 6, r: 150, c: this.style.flame ? this.style.flame.light : [1.0, 0.62, 0.3], i: 0.9, flick: R0() * 6 });   // a pool on the floor at its foot
     }
     // chandeliers on chains in tall open spaces, each a light
     for (let y = 8; y < H - 1; y++) for (let x = 3; x < W - 3; x++) {
