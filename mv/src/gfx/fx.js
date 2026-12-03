@@ -57,8 +57,8 @@ export class FX {
     this.parts = [];
     const sl = slashSheet(); this.slashSheet = { ...sl, tex: R.tex(sl.canvas, 'slash') };
     this.slashPool = []; for (let i = 0; i < 6; i++) {
-      const s = R.sprite(this.slashSheet, { z: 210, lit: 2, occlude: false }); s.g = R.sprite(this.slashSheet, { glow: true, z: 210, glowMul: 0.32 });
-      s.tr = [0, 1].map((j) => { const q = R.sprite(this.slashSheet, { z: 209 - j, lit: 2, occlude: false }); q.u.dissolve.value = j ? 0.72 : 0.45; q.u.tint.value.set(...(j ? [0.32, 0.5, 0.9] : [0.55, 0.75, 1.0])); q.show(false); return q; });   // dithered afterimages of the previous frames
+      const s = R.sprite(this.slashSheet, { z: 118, lit: 2, occlude: false }); s.g = R.sprite(this.slashSheet, { glow: true, z: 210, glowMul: 0.32 });   // the arc sits between the enemies and the hero: the blade leads its own smear
+      s.tr = [0, 1].map((j) => { const q = R.sprite(this.slashSheet, { z: 117 - j, lit: 2, occlude: false }); q.u.dissolve.value = j ? 0.72 : 0.45; q.u.tint.value.set(...(j ? [0.32, 0.5, 0.9] : [0.55, 0.75, 1.0])); q.show(false); return q; });   // dithered afterimages of the previous frames
       s.show(false); s.g.show(false); s.t = 1; this.slashPool.push(s); }
     this.ghosts = []; this.ambient = []; this.ambT = 0;
   }

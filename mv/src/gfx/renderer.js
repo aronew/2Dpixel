@@ -53,7 +53,7 @@ void main(){ vec4 c = texture2D(map, vUv); if (c.a < 0.5) discard; gl_FragColor 
 const terrVS = `varying vec2 vW; void main(){ vW = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 const terrFS = `
 uniform sampler2D grid; uniform vec2 gsize; uniform float T; uniform float mode; uniform float seed;
-uniform vec3 rock; uniform vec3 rim; uniform vec3 moss; uniform vec3 mossL; uniform vec3 deep; uniform float drip; uniform float blades; uniform vec3 glowCol; uniform float gemAmt;
+uniform vec3 rock; uniform vec3 rim; uniform vec3 moss; uniform vec3 mossL; uniform vec3 deep; uniform float drip; uniform float blades; uniform vec3 glowCol; uniform float gemAmt; uniform float kerb;
 varying vec2 vW;
 float hash(float n){ return fract(sin(n * 12.9898 + seed) * 43758.5453); }
 float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)) + seed) * 43758.5453); }
@@ -187,19 +187,24 @@ void main(){
     dep = k0 - 4.0; for (int j = 1; j <= 3; j++) { if (F(p + vec2(0.0, k0 - float(j))) >= 0.5) { dep = k0 - float(j); break; } }
     dep = max(dep, 1.0);
   }
-  if (dep > 0.0 && dep < 40.0) {
+  bool ks = abs(kerb - 1.0) < 0.5, kb = abs(kerb - 3.0) < 0.5, kf = abs(kerb - 4.0) < 0.5, kp = abs(kerb - 5.0) < 0.5;   // catacomb ashlar, cistern brick, archive slabs, foundry plates; cobbles otherwise
+  float run = floor(p.x / 176.0); float g0 = run * 176.0 + 20.0 + h2(vec2(run, 61.0)) * 110.0, gL = 18.0 + h2(vec2(run, 63.0)) * 38.0;
+  bool gapRun = h2(vec2(run, 65.0)) > 0.45; float gd = gapRun ? max(g0 - p.x, p.x - g0 - gL) : 99.0;   // a broken run: the course is missing here and the soil shows
+  if (dep > 0.0 && dep < 40.0 && abs(kerb - 2.0) > 0.5) {
     float mcx = floor(p.x / 2.0); float Lm = (4.0 + 8.0 * pow(vn(vec2(mcx * 0.09, 7.0 + floor(p.y / 32.0))), 2.0));   // the moss fringe above, so the stones start below it
     for (int crs = 0; crs < 2; crs++) {   // two courses: lit kerb stones, then a darker, older course beneath
-      float sd = crs == 0 ? 31.0 : 57.0; float sp2 = crs == 0 ? 12.0 : 15.0;
+      float sd = crs == 0 ? 31.0 : 57.0; float sp2 = crs == 0 ? (ks ? 26.0 : kb ? 9.0 : kf ? 34.0 : kp ? 22.0 : 12.0) : (ks ? 30.0 : kb ? 11.0 : kf ? 28.0 : kp ? 22.0 : 15.0);
+      float jit = (ks || kf || kp) ? 0.15 : 0.55;
       float n0 = floor(p.x / sp2); float best = n0, bd = 1e9;   // stones of uneven length: a jittered 1D voronoi along the floor
-      for (int k = -1; k <= 1; k++) { float n = n0 + float(k); float c = n * sp2 + sp2 * 0.5 + (h2(vec2(n, sd)) - 0.5) * sp2 * 0.55; float dd = abs(p.x - c); if (dd < bd) { bd = dd; best = n; } }
-      float cB = best * sp2 + sp2 * 0.5 + (h2(vec2(best, sd)) - 0.5) * sp2 * 0.55;
-      float cL = (best - 1.0) * sp2 + sp2 * 0.5 + (h2(vec2(best - 1.0, sd)) - 0.5) * sp2 * 0.55, cR = (best + 1.0) * sp2 + sp2 * 0.5 + (h2(vec2(best + 1.0, sd)) - 0.5) * sp2 * 0.55;
+      for (int k = -1; k <= 1; k++) { float n = n0 + float(k); float c = n * sp2 + sp2 * 0.5 + (h2(vec2(n, sd)) - 0.5) * sp2 * jit; float dd = abs(p.x - c); if (dd < bd) { bd = dd; best = n; } }
+      float cB = best * sp2 + sp2 * 0.5 + (h2(vec2(best, sd)) - 0.5) * sp2 * jit;
+      float cL = (best - 1.0) * sp2 + sp2 * 0.5 + (h2(vec2(best - 1.0, sd)) - 0.5) * sp2 * jit, cR = (best + 1.0) * sp2 + sp2 * 0.5 + (h2(vec2(best + 1.0, sd)) - 0.5) * sp2 * jit;
       float bl = floor((cL + cB) * 0.5), br = floor((cB + cR) * 0.5); float lx = p.x - bl, cw = br - bl; float cc = best + sd;
-      float top0 = floor(Lm * 0.8) + 1.0 + floor(h2(vec2(cc, 6.0)) * 2.0); float hgt = 9.0 + floor(h2(vec2(cc, 4.0)) * 7.0);
-      if (crs == 1) { top0 += 16.0 + floor(h2(vec2(cc, 3.0)) * 3.0); hgt = 10.0 + floor(h2(vec2(cc, 4.0)) * 5.0); }
+      float top0 = floor(Lm * 0.8) + 1.0 + floor(h2(vec2(cc, 6.0)) * 2.0) + floor(h2(vec2(run, 67.0)) * 3.0); float hgt = ks ? 13.0 + floor(h2(vec2(cc, 4.0)) * 2.0) : kb ? 7.0 : kf ? 9.0 : kp ? 12.0 : 9.0 + floor(h2(vec2(cc, 4.0)) * 7.0);
+      if (crs == 1) { top0 += (kb ? 9.0 : 16.0) + floor(h2(vec2(cc, 3.0)) * 3.0); hgt = kb ? 7.0 : 10.0 + floor(h2(vec2(cc, 4.0)) * 5.0); }
+      if (crs == 0 && gd < 10.0 && gd > -2.0) top0 += 2.0 + floor(h2(vec2(cc, 5.0)) * 3.0);   // stones beside a break have sunk and tipped
       float yy = dep - top0;
-      if (yy >= 0.0 && yy < hgt && h2(vec2(cc, 8.0)) > (crs == 0 ? 0.12 : 0.3)) {
+      if (yy >= 0.0 && yy < hgt && h2(vec2(cc, 8.0)) > (crs == 0 ? 0.12 : 0.3) && !(crs == 0 && gd < 0.0)) {
         float ex = min(lx, cw - 1.0 - lx), ey = min(yy, hgt - 1.0 - yy); float chip = 2.0 + floor(h2(vec2(cc, 9.0)) * 3.0);
         if (ex < 1.0 || ey < 0.6 || (ex < 3.0 && ey < 3.0 && ex + ey < chip)) col = rock * 0.5;   // mortar joint, chipped corners
         else {
@@ -207,7 +212,11 @@ void main(){
           if (lx < 2.6 && yy > 1.0) v += 0.08; if (lx > cw - 2.6) v -= 0.08;   // lit left face, shaded right
           float ckx = floor(cw * (0.3 + 0.4 * h2(vec2(cc, 13.0)))) + floor(h2(vec2(cc, floor(yy / 3.0) + 20.0)) * 3.0) - 1.0;   // the odd jagged crack, part way down a stone
           if (abs(lx - ckx) < 0.6 && yy > 1.0 && yy < hgt * (0.4 + 0.4 * h2(vec2(cc, 14.0))) && h2(vec2(cc, 12.0)) > 0.8) v = 0.08;
+          if (ks && crs == 0 && (abs(yy - 4.0) < 0.5 || abs(yy - hgt + 4.0) < 0.5) && lx > 2.0 && lx < cw - 3.0) v = 0.16;   // a cut moulding along the ashlar
+          if (kp && (abs(lx - 3.0) < 0.6 || abs(lx - cw + 4.0) < 0.6) && (abs(yy - 3.0) < 0.6 || abs(yy - hgt + 4.0) < 0.6)) v = 1.05;   // rivets at the plate corners
+          if (kf && yy < 2.0) v = 1.0;   // a frosted lip
           col = mix(rim, mossL, 0.15) * (0.3 + v * 1.75) * (crs == 0 ? 1.0 : 0.5);
+          if (kb && yy < 3.0 + 3.0 * h2(vec2(floor(p.x / 3.0), cc))) col = mix(col, moss * 1.1, 0.45);   // algae over the wet brick
         }
       }
     }
@@ -556,7 +565,7 @@ export class Renderer {
     const mk = (mode) => {
       const u = { grid: { value: tex }, gsize: { value: new THREE.Vector2(W, H) }, T: { value: T }, mode: { value: mode }, seed: { value: opt.seed || 0 },
         rock: { value: v3(opt.rock) }, rim: { value: v3(opt.rim) }, moss: { value: v3(opt.moss) }, mossL: { value: v3(opt.mossL) }, deep: { value: v3(opt.deep) },
-        drip: { value: opt.drip ?? 0.42 }, blades: { value: opt.blades ?? 0.3 }, glowCol: { value: v3(opt.glow || [0, 0, 0]) }, gemAmt: { value: opt.gemAmt ?? 0.05 } };
+        drip: { value: opt.drip ?? 0.42 }, blades: { value: opt.blades ?? 0.3 }, glowCol: { value: v3(opt.glow || [0, 0, 0]) }, gemAmt: { value: opt.gemAmt ?? 0.05 }, kerb: { value: opt.kerb ?? 0 } };
       const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: terrVS, fragmentShader: terrFS, uniforms: u })); m.frustumCulled = false; return m;
     };
     const a = mk(0), e = mk(1);

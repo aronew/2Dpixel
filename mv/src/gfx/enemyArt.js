@@ -29,7 +29,7 @@ function texture(r) {   // faint speckle on shells and cloth so large bodies rea
     if (k !== 1) { r.d[i] *= k; r.d[i + 1] *= k; r.d[i + 2] *= k; }
   }
 }
-function finish(f) { if (f.R.inner) { f.R = f.R.inner; f.E = f.E.inner; } f.R.form(K > 1.6 ? { reachS: 4, reachR: 3, mixR: 0.3 } : { reachS: 5, reachR: 3 }); if (K > 1 && K < 2.2) texture(f.R); f.R.selout(OL); return f; }   // form is a narrow bevel: edges facing the light lift, edges away sink; no pillow across the body
+function finish(f) { if (f.R.inner) { f.R = f.R.inner; f.E = f.E.inner; } f.R.form(K > 1.6 ? { reachS: 4, reachR: 3, mixR: 0.3 } : { reachS: 5, reachR: 3 }); f.R.selout(OL); return f; }   // form is a narrow bevel: edges facing the light lift, edges away sink; no pillow across the body
 function rot90(r, k) {   // rotate a square raster by k * 90 degrees clockwise
   let src = r;
   for (let n = 0; n < (k & 3); n++) { const o = new Raster(src.h, src.w); for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue; const nx = src.h - 1 - y, ny = x; const j = (ny * o.w + nx) * 4; o.d.set(src.d.subarray(i, i + 4), j); o.tag[ny * o.w + nx] = src.tag[y * src.w + x]; } src = o; }
@@ -62,7 +62,6 @@ function segShell(R, cx, cy, rx, ry, C, n, tag = 6) {   // overlapping armour se
     if (ny < -0.5 && c > 0 && c < 4) c--; if (ny < -0.78 && c === 1) c = 0;
     if (ny > 0.38 && c < 3) c++; if (ny > 0.72 && c < 3) c++;   // the belly darkens, but only the seams go black: no dark wedges
     if (nx > 0.8 && c < 3) c++;
-    if (c === 2 && hsh(X, Y) > 0.94) c = 3; if (c === 1 && hsh(X, Y) > 0.92) c = 2;
     I.px(X, Y, C[c], tag);
   }
   for (let sg = 0; sg < n; sg++) {   // specular glint on each plate's crown and a pair of short bristles
@@ -364,9 +363,12 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   for (let k = 0; k < 7; k++) { const a0 = rad(190 + k * 22); R.px(shx + Cc(a0) * 27, shy + S(a0) * 24, '#6f93a0', 2); }   // worn glints
   // moss garden: a thick cushion along the crest with hanging fringe, ferns and a few glowing spores
   const mossD = '#2f4520';
-  for (let i = 0; i < 14; i++) { const a = rad(196 + i * 11.5 + (hsh(i, 3) - 0.5) * 8); const rr = 29 + hsh(i, 5) * 6; const mx = shx + Cc(a) * rr, my = shy + S(a) * rr * 0.9; const sz = 4 + hsh(i, 7) * 7;   // irregular moss growth, not a row of beads
-    R.ellipse(mx, my + 1, sz, sz * 0.62, mossD, 7); R.ellipse(mx - 0.5, my, sz * 0.8, sz * 0.45, moss, 7);
-    const nT = 3 + Math.floor(sz / 2.5); for (let k = 0; k < nT; k++) { const tx0 = mx - sz * 0.8 + (k + 0.5) * (sz * 1.6 / nT), L0 = 2 + hsh(i * 7 + k, 21) * sz * 0.55; R.stroke([[tx0, my + 1], [tx0 - 0.6 + hsh(k, i) * 1.2, my - L0]], 1.6, 0.8, k % 3 === 0 ? mossL : moss, 7); if (k % 2 === 0) R.px(tx0 - 0.5, my - L0, mossL, 7); } }   // tufts: strands standing up from a dark base
+  { const out = [], inn = [];   // one mantle of moss draped over the crest: a ragged top edge, a shadowed underside, lit clumps facing the light
+    for (let d = 190; d <= 352; d += 5) { const r = rad(d); const ro = 31.5 + hsh(d, 41) * 4.5 + ((d / 5) % 2) * 1.2; out.push([shx + Cc(r) * ro, shy + S(r) * ro * 0.92]); const ri = 23 + hsh(d, 43) * 4; inn.push([shx + Cc(r) * ri, shy + S(r) * ri * 0.92]); }
+    R.poly([...out, ...inn.slice().reverse()], moss, 7); R.stroke(inn, 2.6, 2.2, mossD, 7);
+    inn.forEach(([x, y], i) => { if (i % 3 === 1) { const L = 3 + hsh(i, 47) * 7; R.stroke([[x, y], [x + (hsh(i, 49) - 0.5) * 1.5, y + L]], 2, 0.8, i % 2 ? moss : mossD, 7); } });   // drips where it hangs off the plates
+    out.forEach(([x, y], i) => { const d = 190 + i * 5; if (d < 300 && hsh(i, 53) > 0.35) { const w = 2 + hsh(i, 55) * 3.5; R.line(x - w * 0.5 + 1, y + 1.2, x + w * 0.5 + 1, y + 1.6 + hsh(i, 57), mossL, 1.4, 7); if (hsh(i, 59) > 0.6) R.px(x + 0.5, y + 0.6, '#b9d468', 7); } });   // lit clumps on the side the light falls from
+    for (let i = 0; i < 6; i++) { const [x, y] = out[3 + i * 5] || out[0]; for (let k = -1; k <= 1; k++) R.stroke([[x + k * 1.5, y + 1], [x + k * 2.6 + (hsh(i, k + 5) - 0.5), y - 4 - hsh(i * 3 + k, 23) * 5]], 1.2, 0.8, k ? moss : mossL, 7); } }   // a few thin blades standing up
   for (let i = 0; i < 13; i++) { const x = shx - 31 + i * 5 + hsh(i, 9) * 2; const y = shy + 17 - Math.abs(i - 6) * 1.3; const L = 3 + Math.floor(hsh(i, 11) * 11); R.stroke([[x, y - 3], [x - 0.5, y + L * 0.5], [x + (hsh(i, 2) - 0.5) * 2, y + L]], 2.4, 0.8, i % 3 ? moss : mossD, 7); }   // hanging strands of varied length
   for (let i = 0; i < 4; i++) { const fx = shx - 22 + i * 13 + hsh(i, 13) * 4, fy = shy - 31 + Math.abs(i - 1.5) * 3; for (let k = 0; k < 3; k++) R.stroke([[fx, fy + 3], [fx - 4 + k * 4, fy - 6 - (k === 1 ? 4 : 0)], [fx - 7 + k * 7, fy - 9 - (k === 1 ? 5 : 0)]], 1.6, 0.8, k === 1 ? mossL : moss, 7); }   // fern fronds
   for (let i = 0; i < 3; i++) { const ex = shx - 20 + i * 17, ey = shy - 27 + (i % 2) * 5; R.px(ex, ey, '#ffb35a', 6); E.px(ex, ey, '#ff8a2a'); }   // a few ember spores
@@ -398,7 +400,7 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   ramp(R, hx + 2, hy - 1, 11, 9.5, ['#d9d3b8', boneM, boneS, boneDD], 6, 5);   // cranium
   R.stroke([[hx - 5, hy - 6], [hx - 2, hy - 2], [hx - 3, hy + 2]], 1, 1, boneDD, 6); R.line(hx + 9, hy - 5, hx + 12, hy - 1, boneDD, 1, 6);   // cracks
   for (const [mx, my, r] of [[hx - 7, hy + 2, 3], [hx - 4, hy + 6, 2.4], [hx + 15, hy - 5, 2]]) { R.ellipse(mx, my, r, r * 0.7, moss, 7); R.px(mx - 1, my - 1, mossL, 7); }   // moss grown onto the bone
-  R.line(hx - 3, hy - 4, hx + 20, hy - 3, socket, 2, 6);   // the brow's shadow
+  R.line(hx + 1, hy - 5, hx + 10, hy - 4, boneDD, 1, 6); R.line(hx + 13, hy - 4, hx + 19, hy - 3, boneDD, 1, 6);   // a brow ridge over each socket: two eyes, not one band
   R.poly([[hx + 1, hy - 4], [hx + 10, hy - 3], [hx + 9, hy + 1], [hx + 2, hy + 1]], socket, 6); R.poly([[hx + 13, hy - 3], [hx + 19, hy - 2], [hx + 18, hy + 1], [hx + 13, hy + 1]], socket, 6);
   R.poly([[hx + 12, hy - 8], [hx + 19, hy - 7], [hx + 30, hy - 19], [hx + 24, hy - 9]], boneD, 6); R.line(hx + 14, hy - 8, hx + 28, hy - 18, '#fbf2dc', 1, 6);   // a short horn hooked forward off the snout
   for (let x = hx + 7; x <= hx + 18; x += 3) R.poly([[x, hy + 6 + (x > hx + 14 ? -1 : 0)], [x + 2, hy + 6], [x + 1, hy + 11]], '#e9dfc4', 6);   // fangs along the snout

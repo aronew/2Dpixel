@@ -164,7 +164,7 @@ export class Player {
     if (this.hurtT > 0.5) this.setAnim('hurt');
     else if (this.castT > 0) { this.castT -= dt; this.setAnim('cast'); }
     else if (this.bowT > 0) { this.bowT -= dt; this.setAnim('bow'); }
-    else if (this.atk) this.setAnim(this.atk.dir === 'up' ? 'slashUp' : this.atk.dir === 'down' ? 'slashDown' : 'slash');
+    else if (this.atk) this.setAnim(this.atk.dir === 'up' ? 'slashUp' : this.atk.dir === 'down' ? 'slashDown' : this.atk.combo ? 'slash2' : 'slash');
     else if (this.dashT > 0) this.setAnim('dash');
     else if (this.wall) this.setAnim('wall');
     else if (!this.ground) this.setAnim(this.vy > 6 ? 'rise' : this.vy > -4 ? 'apex' : 'fall');

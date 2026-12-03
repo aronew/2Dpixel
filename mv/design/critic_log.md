@@ -706,3 +706,34 @@ The loop stops when the critic picks our frame as better or tied on all four pai
   - **Floaters:** a floating island with no ceiling above it now hangs on chains that run up out of the room,
     so nothing floats unsupported.
   - **Statue:** the tears are 3px wide and gather in a glowing pool on the plinth.
+
+## Round 23 (key AAAB)
+
+- **Scores, ours vs reference:**
+  | Frame | Ours | Ref |
+  |---|---|---|
+  | Explore | 6.6 | 8.2 |
+  | Combat | 6.75 | 7.6 |
+  | Boss | 6.4 | 8.2 |
+  | Catacombs | 6.6 | 8.2 |
+- **Verdict:** NOT YET.
+- **Top fixes:**
+  1. The hero has no attack pose: the sword hangs back while the arc floats in front.
+  2. Enemies mix rendering styles (a speckled boss shell next to flat polygons).
+  3. The floor is one tiled kerb strip in every biome.
+  4. Backgrounds are flat planes under smooth haze.
+  5. Repeated props that hang from nothing.
+- **Done:**
+  - **The swing bug:** the hit-stop froze the hero on the backswing frame, so every hit showed the blade pointing
+    behind the hero while the arc sat in front. The ground slashes now start with the blade already out along the
+    arc, with a lunge. The rising combo cut has its own animation (`slash2`) that matches the gold arc. The arc is
+    drawn between the enemies and the hero, so the blade leads its own smear.
+  - **A comment-swallow bug:** the hit sparks had been commented out by an inline comment; they are back.
+  - **Enemy surfaces:** the per-pixel speckle on shell plates and the 2×2 material speckle on bodies are gone, so
+    every enemy shares one clean cluster rule.
+  - **Warden:** the moss is one draped mantle with a ragged top edge, a shadowed underside, drips and lit clumps
+    (it was a row of stacked discs). The brow is two ridges over two sockets, not a black band.
+  - **Floors per biome:** catacomb ashlar with a cut moulding, cistern brick with algae, archive slabs with a
+    frosted lip, foundry plates with rivets, and a bare root mat in the fungal grotto. Every 176px run may have a
+    broken stretch where the kerb is missing and the stones beside it have sunk, and runs step by a few pixels.
+  - **Stills:** the shot set catches the hit flash later in its fade, so struck bodies keep their shading.

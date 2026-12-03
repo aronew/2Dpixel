@@ -12,7 +12,7 @@ await page.waitForTimeout(800);
 const frame = async (fn, file, arg) => {
   await page.evaluate(() => { window.__freeze = false; });
   await page.evaluate(fn, arg);
-  await page.evaluate(() => { __game.card = null; __game.toast = null; __game.player.hurtT = 0; __game.player.invul = 0; for (const e of __game.enemies) if (e.flash > 0) e.flash = 0.016; if (__game.boss && __game.boss.flash > 0) __game.boss.flash = 0.01; window.__freeze = true; });
+  await page.evaluate(() => { __game.card = null; __game.toast = null; __game.player.hurtT = 0; __game.player.invul = 0; for (const e of __game.enemies) if (e.flash > 0) e.flash = 0.008; if (__game.boss && __game.boss.flash > 0) __game.boss.flash = 0.01; window.__freeze = true; });
   await page.waitForTimeout(900);
   await page.screenshot({ path: file });
 };

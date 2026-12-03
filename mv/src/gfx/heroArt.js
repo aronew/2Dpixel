@@ -79,7 +79,7 @@ function drawHero(p) {
   R.line(hx + 6.8, hy - 1, hx + 6.3, hy + 4.5, P.maskS, 1, 8); R.px(hx + 1.6, hy - 2.2, '#ffffff', 8); R.px(hx + 2.4, hy - 2.8, '#ffffff', 8);   // the mask: a shaded far edge, a lit crown
   R.ellipse(hx + 5, hy + 0.6, 1.7, 2.9, P.inner, 9);   // a deep oval socket so the ember eye reads at a glance
   R.line(hx + 5.2, hy + 3, hx + 4.6, hy + 5.6, P.scarfD, 1, 9); R.px(hx + 5.2, hy + 3, P.scarf, 9);   // a red war-mark painted down from the eye: the mask reads as a face, not a blank disc
-  R.rect(Math.round(hx + 4), Math.round(hy - 1), 2, 3, P.eye, 9); E.rect(Math.round(hx + 4), Math.round(hy - 1), 2, 3, P.eye, 9);
+  R.rect(Math.round(hx + 4), Math.round(hy - 1.5), 2, 4, P.eye, 9); E.rect(Math.round(hx + 4), Math.round(hy - 1.5), 2, 4, P.eye, 9); R.px(Math.round(hx + 6), Math.round(hy), P.eye, 9); E.px(Math.round(hx + 6), Math.round(hy), P.eye, 9);
   R.px(Math.round(hx + 4), Math.round(hy - 1), '#fff6d8', 9); E.px(Math.round(hx + 4), Math.round(hy - 1), '#ffffff', 9);   // a glint in the eye
   // --- scarf wrap at the neck ---
   R.ellipse(shX, shY + 1, 6, 2.5, P.scarf, 3); R.line(shX - 3, shY, shX + 3, shY, P.scarfL, 1, 3);
@@ -129,11 +129,18 @@ export function buildHero() {
   add('land', [{ crouch: 5, flare: 0.3, legF: [30, 70], legB: [-20, 60], arm: 25, armBend: 30, blade: 60, scarf: 0, wind: 0.3, scarfLift: -0.6 }], 1, false);
   add('dash', [{ lean: 8, flare: 1.1, cloakLift: 0.3, legF: [40, 60], legB: [-50, 40], arm: -40, armBend: 20, blade: 250, scarf: 0, scarfLen: 20, wind: 1, scarfLift: 0.1, headDx: 2 }, { lean: 9, flare: 1.2, cloakLift: 0.4, legF: [44, 64], legB: [-54, 44], arm: -44, armBend: 20, blade: 252, scarf: 1.5, scarfLen: 22, wind: 1, scarfLift: 0.05, headDx: 2 }], 16);
   add('wall', [{ dx: 3, lean: -2, flare: 0.2, cloakLift: 0.5, legF: [20, 40], legB: [-6, 50], arm: 150, armBend: -20, blade: 200, scarf: 2, scarfLift: 1 }, { dx: 3, lean: -2, flare: 0.25, cloakLift: 0.6, legF: [22, 44], legB: [-6, 52], arm: 152, armBend: -20, blade: 202, scarf: 3, scarfLift: 1.1 }], 8);
+  // ground slashes: no backswing frame, so the pose the hit-stop freezes on is the blade already out along the arc.
+  // 'slash' sweeps top to bottom (the cool arc), 'slash2' is the combo's rising cut (the gold arc); both lunge.
   add('slash', [
-    { lean: -2, flare: 0.2, arm: -60, armBend: 10, blade: 292, legF: [16, 20], legB: [-14, 16], scarf: 0, wind: 0.3 },   // wound back low behind the hip, never near the mask
-    { lean: 4, flare: 0.5, arm: 95, armBend: 0, blade: 92, legF: [22, 30], legB: [-22, 20], scarf: 1, wind: 0.7, scarfLift: 0.2 },
-    { lean: 6, flare: 0.6, arm: 60, armBend: -10, blade: 45, legF: [24, 30], legB: [-24, 20], scarf: 2, wind: 0.8, scarfLift: 0.3 },
-    { lean: 4, flare: 0.4, arm: 30, armBend: 10, blade: 30, legF: [18, 24], legB: [-18, 18], scarf: 3, wind: 0.6, scarfLift: 0.1 }], 22, false);
+    { dx: 2, lean: 6, flare: 0.6, cloakLift: 0.2, arm: 112, armBend: -8, blade: 100, legF: [34, 22], legB: [-30, 14], scarf: 1, wind: 0.5, scarfLift: 0.25 },
+    { dx: 3, lean: 7, flare: 0.7, cloakLift: 0.25, arm: 84, armBend: -6, blade: 62, legF: [36, 26], legB: [-32, 18], scarf: 2, wind: 0.55, scarfLift: 0.3 },
+    { dx: 3, lean: 6, flare: 0.55, cloakLift: 0.15, arm: 58, armBend: 0, blade: 40, legF: [32, 24], legB: [-30, 16], scarf: 3, wind: 0.45, scarfLift: 0.2 },
+    { dx: 2, lean: 4, flare: 0.4, arm: 36, armBend: 10, blade: 30, legF: [24, 20], legB: [-22, 14], scarf: 4, wind: 0.5, scarfLift: 0.1 }], 22, false);
+  add('slash2', [
+    { dx: 2, lean: 6, flare: 0.6, cloakLift: 0.2, arm: 82, armBend: -6, blade: 78, legF: [34, 22], legB: [-30, 14], scarf: 1, wind: 0.5, scarfLift: 0.3 },
+    { dx: 3, lean: 7, flare: 0.7, cloakLift: 0.3, arm: 112, armBend: -6, blade: 122, legF: [36, 26], legB: [-32, 18], scarf: 2, wind: 0.55, scarfLift: 0.4 },
+    { dx: 3, lean: 5, flare: 0.55, cloakLift: 0.25, arm: 128, armBend: -4, blade: 148, legF: [32, 24], legB: [-30, 16], scarf: 3, wind: 0.45, scarfLift: 0.3 },
+    { dx: 2, lean: 3, flare: 0.4, cloakLift: 0.1, arm: 112, armBend: 6, blade: 150, legF: [24, 20], legB: [-22, 14], scarf: 4, wind: 0.5, scarfLift: 0.1 }], 22, false);
   add('slashUp', [
     { lean: 0, flare: 0.2, arm: 60, armBend: 10, blade: 70, legF: [10, 20], legB: [-10, 16] },
     { lean: 1, flare: 0.3, arm: 170, armBend: 0, blade: 178, legF: [12, 20], legB: [-12, 18], headDy: -1 },
