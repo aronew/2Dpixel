@@ -80,7 +80,7 @@ float stoneV(vec2 p, float sc){ vec4 v = vorS(p, sc); if (v.x < 1.1) return -1.0
   float r = clamp((-v.w + 0.45 * v.z) * 1.9, -1.0, 1.0); r = floor(r * 1.5 + 0.5) / 1.5;
   return clamp((v.y - 0.5) * 0.55 + r * 0.55, -0.85, 0.85); }
 // mixed sizes: big blocks, a third of them split into small stones
-float stoneMix(vec2 p){ vec4 b = vorS(p, 30.0); if (b.x < 1.1) return -1.0; if (b.y < 0.34) return stoneV(p + 77.0, 12.0); return stoneV(p, 30.0); }
+float stoneMix(vec2 p){ vec4 b = vorS(p, 54.0); if (b.x < 1.1) return -1.0; if (b.y < 0.3) return stoneV(p + 77.0, 24.0); return stoneV(p, 54.0); }   // blocks sized to a 74 px hero: a big stone is knee to hip high
 // stalactite cluster profile along x (0..1 of the max length)
 float drips(float x){
   float c = floor(x / 11.0); float cx = c * 11.0 + 3.0 + hash(c) * 5.0; float w = 2.0 + hash(c + 7.1) * 4.0;
@@ -123,16 +123,16 @@ void main(){
   vec3 col = rock;
   // near the edge: irregular fitted stones; deeper in: big dim stones and the odd root, never a flat void
   float sp = h2(floor(p / 2.0));
-  float st1 = dz < 60.0 ? stoneMix(p) : 0.0;
+  float st1 = dz < 90.0 ? stoneMix(p) : 0.0;
   col = rock + (rim - rock) * (0.24 + 0.22 * st1 + (sp > 0.95 ? 0.06 : 0.0)) * smoothstep(1.5, 5.0, d);
   float st2 = 0.0;
   float root = abs(sin(p.x * 0.045 + vn(p * 0.02) * 6.0) * 30.0 - mod(p.y, 60.0) + 30.0) < 1.2 && vn(p * 0.013 + 5.0) > 0.55 ? 1.0 : 0.0;
-  vec3 inner = rock * 0.97 + (rim - rock) * (0.1 + 0.1 * st1 * (1.0 - smoothstep(24.0, 56.0, dz)) + 0.12 * root);
-  col = mix(col, inner, smoothstep(14.0, 38.0, dz));
+  vec3 inner = rock * 0.97 + (rim - rock) * (0.1 + 0.1 * st1 * (1.0 - smoothstep(40.0, 86.0, dz)) + 0.12 * root);
+  col = mix(col, inner, smoothstep(26.0, 62.0, dz));
   // far from any edge the mass falls away into a mottled dark that keeps deepening toward its centre (no crack net)
   float mott = 1.0 + (floor(vn(p * vec2(0.008, 0.012) + 9.0) * 5.0) / 5.0 - 0.45) * 0.3;
-  float bigS = dz > 30.0 ? max(stoneV(p + 913.0, 70.0), -0.25) : 0.0;   // huge blocks with volume, seams barely there
-  col = mix(col, deep * (1.02 - 0.4 * smoothstep(120.0, 320.0, dz)) * mott + (rim - rock) * 0.075 * bigS * (1.0 - 0.6 * smoothstep(120.0, 320.0, dz)), smoothstep(34.0, 120.0, dz));
+  float bigS = dz > 30.0 ? max(stoneV(p + 913.0, 120.0), -0.25) : 0.0;   // huge blocks with volume, seams barely there
+  col = mix(col, deep * (1.02 - 0.4 * smoothstep(120.0, 320.0, dz)) * mott + (rim - rock) * 0.075 * bigS * (1.0 - 0.6 * smoothstep(120.0, 320.0, dz)), smoothstep(56.0, 150.0, dz));
   // the odd buried bone or skull in the band just inside an edge
   vec2 bc = floor(p / 46.0); float fos = 0.0;
   if (h2(bc + 11.3) > 0.6 && d > 7.0 && dz < 40.0 && F(p - vec2(0.0, 90.0)) > 0.5 && F(p + vec2(70.0, 0.0)) > 0.5 && F(p - vec2(70.0, 0.0)) > 0.5) {   // only in broad ground, never in a small floating island
@@ -183,26 +183,27 @@ void main(){
   }
   // a course of fitted kerb stones under every floor: the ground reads as a thick lit band, not a line
   float dep = -1.0;   // true depth under a floor: probe straight up for the air (the smoothed edge distance d saturates a few px in)
-  if (d > 1.5 && F(p + vec2(0.0, 34.0)) < 0.5 && F(p + vec2(-8.0, 34.0)) < 0.5 && F(p + vec2(8.0, 34.0)) < 0.5) {
-    float k0 = 36.0; for (int k = 1; k <= 9; k++) { if (F(p + vec2(0.0, float(k) * 4.0)) < 0.5) { k0 = float(k) * 4.0; break; } }
+  if (d > 1.5 && F(p + vec2(0.0, 60.0)) < 0.5 && F(p + vec2(-8.0, 60.0)) < 0.5 && F(p + vec2(8.0, 60.0)) < 0.5) {
+    float k0 = 64.0; for (int k = 1; k <= 16; k++) { if (F(p + vec2(0.0, float(k) * 4.0)) < 0.5) { k0 = float(k) * 4.0; break; } }
     dep = k0 - 4.0; for (int j = 1; j <= 3; j++) { if (F(p + vec2(0.0, k0 - float(j))) >= 0.5) { dep = k0 - float(j); break; } }
     dep = max(dep, 1.0);
   }
   bool ks = abs(kerb - 1.0) < 0.5, kb = abs(kerb - 3.0) < 0.5, kf = abs(kerb - 4.0) < 0.5, kp = abs(kerb - 5.0) < 0.5;   // catacomb ashlar, cistern brick, archive slabs, foundry plates; cobbles otherwise
   float run = floor(p.x / 176.0); float g0 = run * 176.0 + 20.0 + h2(vec2(run, 61.0)) * 110.0, gL = 18.0 + h2(vec2(run, 63.0)) * 38.0;
   bool gapRun = h2(vec2(run, 65.0)) > 0.45; float gd = gapRun ? max(g0 - p.x, p.x - g0 - gL) : 99.0;   // a broken run: the course is missing here and the soil shows
-  if (dep > 0.0 && dep < 40.0 && abs(kerb - 2.0) > 0.5) {
+  if (dep > 0.0 && dep < 64.0 && abs(kerb - 2.0) > 0.5) {
+    const float KS = 1.7;   // kerb stones sized to a 74 px hero
     float mcx = floor(p.x / 2.0); float Lm = (4.0 + 8.0 * pow(vn(vec2(mcx * 0.09, 7.0 + floor(p.y / 32.0))), 2.0));   // the moss fringe above, so the stones start below it
     for (int crs = 0; crs < 2; crs++) {   // two courses: lit kerb stones, then a darker, older course beneath
-      float sd = crs == 0 ? 31.0 : 57.0; float sp2 = crs == 0 ? (ks ? 26.0 : kb ? 9.0 : kf ? 34.0 : kp ? 22.0 : 12.0) : (ks ? 30.0 : kb ? 11.0 : kf ? 28.0 : kp ? 22.0 : 15.0);
+      float sd = crs == 0 ? 31.0 : 57.0; float sp2 = floor(KS * (crs == 0 ? (ks ? 26.0 : kb ? 9.0 : kf ? 34.0 : kp ? 22.0 : 12.0) : (ks ? 30.0 : kb ? 11.0 : kf ? 28.0 : kp ? 22.0 : 15.0)));
       float jit = (ks || kf || kp) ? 0.15 : 0.55;
       float n0 = floor(p.x / sp2); float best = n0, bd = 1e9;   // stones of uneven length: a jittered 1D voronoi along the floor
       for (int k = -1; k <= 1; k++) { float n = n0 + float(k); float c = n * sp2 + sp2 * 0.5 + (h2(vec2(n, sd)) - 0.5) * sp2 * jit; float dd = abs(p.x - c); if (dd < bd) { bd = dd; best = n; } }
       float cB = best * sp2 + sp2 * 0.5 + (h2(vec2(best, sd)) - 0.5) * sp2 * jit;
       float cL = (best - 1.0) * sp2 + sp2 * 0.5 + (h2(vec2(best - 1.0, sd)) - 0.5) * sp2 * jit, cR = (best + 1.0) * sp2 + sp2 * 0.5 + (h2(vec2(best + 1.0, sd)) - 0.5) * sp2 * jit;
       float bl = floor((cL + cB) * 0.5), br = floor((cB + cR) * 0.5); float lx = p.x - bl, cw = br - bl; float cc = best + sd;
-      float top0 = floor(Lm * 0.8) + 1.0 + floor(h2(vec2(cc, 6.0)) * 2.0) + floor(h2(vec2(run, 67.0)) * 3.0); float hgt = ks ? 13.0 + floor(h2(vec2(cc, 4.0)) * 2.0) : kb ? 7.0 : kf ? 9.0 : kp ? 12.0 : 9.0 + floor(h2(vec2(cc, 4.0)) * 7.0);
-      if (crs == 1) { top0 += (kb ? 9.0 : 16.0) + floor(h2(vec2(cc, 3.0)) * 3.0); hgt = kb ? 7.0 : 10.0 + floor(h2(vec2(cc, 4.0)) * 5.0); }
+      float top0 = floor(Lm * 0.8) + 1.0 + floor(h2(vec2(cc, 6.0)) * 2.0) + floor(h2(vec2(run, 67.0)) * 3.0); float hgt = floor(KS * (ks ? 13.0 + floor(h2(vec2(cc, 4.0)) * 2.0) : kb ? 7.0 : kf ? 9.0 : kp ? 12.0 : 9.0 + floor(h2(vec2(cc, 4.0)) * 7.0)));
+      if (crs == 1) { top0 += floor(KS * (kb ? 9.0 : 16.0)) + floor(h2(vec2(cc, 3.0)) * 3.0); hgt = floor(KS * (kb ? 7.0 : 10.0 + floor(h2(vec2(cc, 4.0)) * 5.0))); }
       if (crs == 0 && gd < 10.0 && gd > -2.0) top0 += 2.0 + floor(h2(vec2(cc, 5.0)) * 3.0);   // stones beside a break have sunk and tipped
       float yy = dep - top0;
       if (yy >= 0.0 && yy < hgt && h2(vec2(cc, 8.0)) > (crs == 0 ? 0.12 : 0.3) && !(crs == 0 && gd < 0.0)) {

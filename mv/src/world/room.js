@@ -141,15 +141,15 @@ export class Room {
     };
     mk(kit.base, 0.02, 0, 0, 0.25 * 4 / 4 * 4);    // base gradient (stored at 1/4 size, drawn x4)
     this.layers[0].u.scale.value = 4;
-    mk(kit.far, meta.layers.far ?? 0.15, 1, 0.25);
-    mk(kit.mid, meta.layers.mid ?? 0.35, 2, 0.12);
+    mk(kit.far, meta.layers.far ?? 0.15, 1, 0.25, 2);
+    mk(kit.mid, meta.layers.mid ?? 0.35, 2, 0.12, 2);
     if (kit.detail) {   // procedural silhouettes between the kit's mid and near layers
       const cool = (this.style.cool ? hex(this.style.cool) : [120, 140, 170]).map((v) => v / 255);
       const front = this.style.feature === 'crystal';   // the ossuary nave stands in front of the cave's near blobs, so the backdrop reads as architecture
       const L = R.layer(kit.detail, { order: front ? 3.5 : 2.5, haze: sky[1], hazeAmt: 0.1, scale: 1, occlude: false, litK: 0.22, rimAmt: 0.35, cool, coolAmt: 0.12, dim: 0.9, texAmt: 0.1, warm: 0.45, masonry: ['ruin', 'crystal', 'pipe', 'icicle'].includes(this.style.feature) ? 1 : 0 });
       L.f = front ? 0.72 : 0.5; L.ox = Math.floor(R0() * 1500); this.layers.push(L); this.disposers.push(L.dispose);
     }
-    mk(kit.near, meta.layers.near ?? 0.65, 3, 0.0);
+    mk(kit.near, meta.layers.near ?? 0.65, 3, 0.0, 2);   // the kit's backdrops were painted for a figure half the hero's size: drawn doubled
     this.Hp = Hp; this.Wp = Wp;
     this.buildLandmarks(R);
   }
