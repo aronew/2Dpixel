@@ -25,11 +25,11 @@ function frame(w, h) { return K === 1 ? { R: new Raster(w, h), E: new Raster(w, 
 function texture(r) {   // faint speckle on shells and cloth so large bodies read as a material
   for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
     const i = (y * r.w + x) * 4; if (!r.d[i + 3]) continue; const t = r.tag[y * r.w + x]; if (t !== 2 && t !== 3 && t !== 4) continue;
-    const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; const n = (h % 1000) / 1000; const k = n > 0.9 ? 1.12 : n < 0.08 ? 0.86 : 1;
+    const h = (((x >> 1) * 73856093) ^ ((y >> 1) * 19349663)) >>> 0; const n = (h % 1000) / 1000; const k = n > 0.93 ? 1.1 : n < 0.06 ? 0.88 : 1;   // 2x2 clusters: a material, not a grain
     if (k !== 1) { r.d[i] *= k; r.d[i + 1] *= k; r.d[i + 2] *= k; }
   }
 }
-function finish(f) { if (f.R.inner) { f.R = f.R.inner; f.E = f.E.inner; } f.R.form(K > 1.6 ? { reachS: 14, reachR: 7 } : {}); if (K > 1) texture(f.R); f.R.selout(OL); return f; }
+function finish(f) { if (f.R.inner) { f.R = f.R.inner; f.E = f.E.inner; } f.R.form(K > 1.6 ? { reachS: 14, reachR: 7 } : {}); if (K > 1 && K < 2.2) texture(f.R); f.R.selout(OL); return f; }
 function rot90(r, k) {   // rotate a square raster by k * 90 degrees clockwise
   let src = r;
   for (let n = 0; n < (k & 3); n++) { const o = new Raster(src.h, src.w); for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue; const nx = src.h - 1 - y, ny = x; const j = (ny * o.w + nx) * 4; o.d.set(src.d.subarray(i, i + 4), j); o.tag[ny * o.w + nx] = src.tag[y * src.w + x]; } src = o; }
@@ -82,7 +82,7 @@ function ramp(R, cx, cy, rx, ry, C, tag = 2, seed = 0) {   // a dome shaded in f
   const k = R.k || 1, I = R.inner || R;
   for (let Y = Math.floor((cy - ry) * k); Y <= Math.ceil((cy + ry) * k); Y++) for (let X = Math.floor((cx - rx) * k); X <= Math.ceil((cx + rx) * k); X++) {
     const x = (X + 0.5) / k, y = (Y + 0.5) / k; const nx = (x - cx) / rx, ny = (y - cy) / ry; const rr = nx * nx + ny * ny; if (rr > 1) continue;
-    const l = -0.55 * nx - 0.8 * ny - rr * 0.35 + (hsh(X + seed, Y) - 0.5) * 0.16; const n = C.length; const c = n === 4 ? (l > 0.45 ? 0 : l > -0.15 ? 1 : l > -0.6 ? 2 : 3) : Math.max(0, Math.min(n - 1, Math.floor((0.85 - l) / 2.0 * n)));   // longer ramps step evenly
+    const l = -0.55 * nx - 0.8 * ny - rr * 0.35 + (hsh(Math.floor(X / 4) + seed, Math.floor(Y / 3)) - 0.5) * 0.14; const n = C.length; const c = n === 4 ? (l > 0.45 ? 0 : l > -0.15 ? 1 : l > -0.6 ? 2 : 3) : Math.max(0, Math.min(n - 1, Math.floor((0.85 - l) / 2.0 * n)));   // longer ramps step evenly
     I.px(X, Y, C[c], tag);
   }
 }
@@ -403,8 +403,11 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   // maul: a pauldroned arm swinging a stone block on a long haft, with a glowing rune
   const a = pose === 'windup' ? -138 : pose === 'slam' ? 62 : pose === 'leap' ? -158 : pose === 'charge' ? 38 : pose === 'stagger' ? 80 : 48 + S(ph) * 3;
   const sx = tx + 6, sy = ty - 12; const L = 60; const ux = Cc(rad(a)), uy = S(rad(a)); const ex = sx + ux * L, ey = sy + uy * L;
-  R.stroke([[sx, sy], [sx + ux * 16, sy + uy * 16]], 11, 9, carapL, 4);
-  R.line(sx + ux * 12, sy + uy * 12, ex, ey, wood, 4, 4);
+  const gx = sx + ux * 21, gy = sy + uy * 21; let pnx = -uy, pny = ux; if (pny < 0) { pnx = -pnx; pny = -pny; }   // a bent arm: shoulder, elbow dropped below the line, a fist gripping the haft
+  const elx = (sx + gx) / 2 + pnx * 8, ely = (sy + gy) / 2 + pny * 8;
+  R.stroke([[sx, sy], [elx, ely]], 11, 9, carapL, 4); R.stroke([[elx, ely], [gx, gy]], 9, 7.5, carapL, 4); R.stroke([[sx - 2, sy - 2], [elx - 2, ely - 1]], 1.2, 1, '#5d7c86', 4);
+  R.ellipse(elx, ely, 5, 4.5, '#1f1d33', 4); R.ellipse(elx - 1, ely - 1, 3.4, 2.8, '#465f70', 4);   // elbow guard
+  R.line(gx - ux * 8, gy - uy * 8, ex, ey, wood, 4, 4); R.line(gx - ux * 8 - pnx, gy - uy * 8 - pny, ex - pnx, ey - pny, '#6b5236', 1, 4); R.ellipse(gx - ux * 9, gy - uy * 9, 2.6, 2.6, iron, 4);   // haft with a lit edge and an iron pommel
   ironHead(R, ex, ey, ux, uy, 13, 21, ['#d2c7a6', '#9f957c', '#6f6857', '#47413a', '#191613', '#f6eed6'], [moss, mossL]);
   { // an ember fault splits the stone, the same fire that burns in the Warden's chest
     const pxu = -uy, pyu = ux; const at = (u, v) => [ex + ux * u + pxu * v, ey + uy * u + pyu * v];
@@ -415,7 +418,7 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
     const [gx, gy] = at(-1, 2); R.px(gx, gy, '#ffd27a', 6); E.px(gx, gy, '#ffe0a0');
   }
   R.ellipse(sx + 2, sy - 2, 12, 10, '#1c262d', 2); R.ellipse(sx + 1, sy - 4, 10, 7, '#2e4350', 2); R.ellipse(sx - 2, sy - 7, 5, 2.5, '#5a7f8c', 2); R.stroke([[sx - 9, sy + 3], [sx + 2, sy + 6], [sx + 12, sy + 2]], 1.2, 1.2, '#120f1f', 2); for (let i = 0; i < 4; i++) R.ellipse(sx - 7 + i * 5, sy + 5 + (i % 2), 2.2, 1.6, moss, 7);   // pauldron: one domed plate with moss along its lip
-  R.stroke([[sx + ux * 14, sy + uy * 14], [sx + ux * 20, sy + uy * 20]], 8, 8, carap, 4);   // gauntlet
+  R.ellipse(gx, gy, 6, 5.5, carap, 4); R.ellipse(gx - 1, gy - 1.5, 4, 3, '#465f70', 4); for (let k = -1; k <= 1; k++) R.px(gx + pnx * k * 2 + ux * 3, gy + pny * k * 2 + uy * 3, '#8fb0bc', 4);   // the gauntleted fist closed round the haft, knuckles lit
   if (pose === 'stagger') { for (let i = 0; i < 4; i++) E.px(hx - 6 + i * 5, hy - 26 - (i % 2) * 3, P.acc); }
   return finish(f);
 }

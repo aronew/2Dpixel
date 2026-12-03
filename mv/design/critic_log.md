@@ -589,3 +589,49 @@ The loop stops when the critic picks our frame as better or tied on all four pai
   - **Boss bar:** gilt rules with highlights, scrollwork curling off the rules, and a gilt crest with a blood gem
     under the centre.
 - **Still open:** a complementary accent per biome; varied slash shapes.
+
+## Round 20
+
+- **Result (ours / reference):**
+
+  | Pair | Ours | Reference | Verdict |
+  |---|---|---|---|
+  | Exploration | 6.6 | 7.4 | lost, clearly |
+  | Combat | 7.2 | 7.4 | lost, barely |
+  | Boss | 7.3 | 8.1 | lost, clearly (up from 6.5) |
+  | Catacombs | 6.4 | 7.4 | lost, clearly |
+
+  - Praised: the boss bar and name plate, the hanging masonry, the lamp glow and the fogged aqueduct.
+  - Losses:
+    - The catacombs read as the first biome with a lavender filter: the same lamps and candles, and a statue whose
+      face was a black ring.
+    - The Warden's shell looked airbrushed, and its hammer handle came out from under the jaw with no arm.
+    - The stills showed no hit flash or impact star.
+    - The stained glass looked pasted in, with stripe-like light under it.
+    - A monotonous ground strip.
+    - "342 |3" read as "342 13", and the orb looked like empty glass.
+- **Top fixes:**
+  1. A real kit for the second biome, and a crisp statue.
+  2. One rendering rule for every enemy: hard clusters, a readable arm on the weapon.
+  3. Hit impact: a white flash, a big impact star, varied slash shapes.
+  4. Set the window into masonry, desaturate and grime it, and use soft rays with coloured floor light.
+  5. Ground and mid-ground variety; HUD fixes.
+- **Done:**
+  - **Hits:** a struck body blanches almost white and fades over the next frames (stills show the fade). The impact
+    star is twice the size and holds for 0.11s, with a second gold star turned 45°.
+  - **Warden:**
+    - The shading noise is grouped into 4×3 clusters, and the per-pixel speckle pass is off for bosses (it is
+      2×2-clustered on regular enemies).
+    - The maul is held by a bent arm: shoulder, elbow guard, and a gauntleted fist round the haft, with a pommel.
+  - **Stained glass:**
+    - Set into a ruined running-bond wall with stepped broken tops, crumbled flanks and moss.
+    - The glass is desaturated, with soot low and in patches and more broken panes.
+    - The shaft is one warm wash in five soft steps (no per-lancet stripes), and the coloured floor pools are
+      stronger.
+  - **Catacombs:**
+    - Lamps and candles burn witchfire green, the complement of the violet, and light the floor in it.
+    - The statue has a pale, lit face: closed eyes, brow, nose ridge and mouth.
+    - The robe is in clean bands with broad folds instead of 1px scratches, and the tears are 2px wide.
+  - **HUD:** the silk orb is a deep, glowing violet liquid with a bright meniscus and sparks (no diagonal stripes).
+    The shard icon is a faceted crystal.
+- **Still open:** ground-strip variety and value bands on the mid-ground masses.

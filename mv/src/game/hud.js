@@ -39,9 +39,11 @@ export class HUD {
       const w = Math.floor(Math.sqrt(Math.max(0, R * R - (y - sy) * (y - sy)))); if (w <= 0) continue;
       for (let x = sx - w; x <= sx + w; x++) {
         const surf = top + Math.sin(x * 0.45 + g.time * 3.2) * 1.2; if (y < surf) continue;
-        const depth = (y - surf) / (2 * R); const swirl = Math.sin((x - sx) * 0.35 + (y - sy) * 0.25 + g.time * 1.5) > 0.86;
-        let col = full ? (depth < 0.06 ? '#ffffff' : depth < 0.3 ? '#e6e0fa' : '#b7acdf') : (depth < 0.06 ? '#d8d2ec' : depth < 0.3 ? '#9d94c0' : '#6f6694');
-        if (swirl && depth > 0.08) col = full ? '#ffffff' : '#beb6dc';
+        const depth = (y - surf) / (2 * R); const dy = (y - sy) / R, dx = (x - sx) / R;
+        const ramp = full ? ['#fff8ff', '#e4cfff', '#b897f2', '#8a66d6', '#5c41a8', '#3a2873'] : ['#e9defa', '#b9a4e0', '#8e74c4', '#6a52a0', '#4a3a7a', '#2e2452'];   // deep glowing silk, bright meniscus
+        const k = depth < 0.05 ? 0 : Math.min(5, 1 + Math.floor((depth * 2.2 + Math.max(0, dx) * 0.6 + dy * 0.35) * 2.4));
+        let col = ramp[Math.max(1, k) - (depth < 0.05 ? 1 : 0)];
+        if (((x * 7 + y * 13 + Math.floor(g.time * 4)) % 97) === 0 && depth > 0.1) col = '#ffffff';   // a few sparks suspended in the silk
         c.fillStyle = col; c.fillRect(x, y, 1, 1);
       }
     }
@@ -67,7 +69,7 @@ export class HUD {
       c.fillStyle = INK; c.fillRect(x0, y0 + 20, pw - 2, 1); c.fillStyle = 'rgba(232,220,190,0.18)'; c.fillRect(x0 + 3, y0 + 21, pw - 8, 1);
     }
     this.bead(c, rx, ry + 4); text(c, String(sv.rosaries), rx + 9, ry, { sc: 2, col: this.bump > 0 ? '#ffffff' : '#f2dca4', outline: INK });
-    if (sv.shards > 0) { const sx2 = rx + 14 + textWidth(String(sv.rosaries)) * 2 + 12; this.shard(c, sx2, ry + 4); text(c, String(sv.shards), sx2 + 8, ry, { sc: 2, col: '#cfe0f0', outline: INK }); }
+    if (sv.shards > 0) { const sx2 = rx + 14 + textWidth(String(sv.rosaries)) * 2 + 12; this.shard(c, sx2, ry + 5); text(c, String(sv.shards), sx2 + 9, ry, { sc: 2, col: '#cfe0f0', outline: INK }); }
     // ability glyphs: small bone diamonds with a coloured core
     const ab = ['dash', 'walljump', 'doublejump', 'grapple', 'bow', 'spell']; const ac = { dash: '#7fd4ff', walljump: '#c8f08a', doublejump: '#f0f0ff', grapple: '#c79cf0', bow: '#ffc46b', spell: '#8ff7e8' };
     let ax = rx + 2; for (const a of ab) { if (!sv.abilities[a]) continue; this.diamond(c, ax, 72, 5, INK); this.diamond(c, ax, 72, 4, BONED); this.diamond(c, ax, 72, 3, ac[a]); c.fillStyle = '#ffffff'; c.fillRect(ax - 1, 70, 1, 1); ax += 13; }
@@ -93,7 +95,12 @@ export class HUD {
     if (full) { c.fillStyle = '#c4bca8'; c.fillRect(x + 2, y + 16, 12, 2); }
   }
   diamond(c, x, y, r, col) { c.fillStyle = col; for (let k = -r; k <= r; k++) { const w = r - Math.abs(k); c.fillRect(x - w, y + k, w * 2 + 1, 1); } }
-  shard(c, x, y) { this.diamond(c, x, y, 5, '#07060a'); c.fillStyle = '#07060a'; c.fillRect(x - 2, y - 7, 5, 14); c.fillStyle = '#7fa6cc'; c.fillRect(x - 1, y - 6, 3, 12); c.fillStyle = '#cfe6ff'; c.fillRect(x - 1, y - 6, 1, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 6, 1, 2); }
+  shard(c, x, y) {   // a faceted crystal shard: wide enough that it never reads as a digit
+    const rows = [[0, 0], [-1, 1], [-2, 1], [-3, 2], [-3, 3], [-3, 3], [-3, 3], [-2, 3], [-2, 2], [-1, 2], [-1, 1], [0, 1]];
+    rows.forEach(([a, b], i) => { c.fillStyle = '#07060a'; c.fillRect(x + a - 1, y - 6 + i, b - a + 3, 1); });
+    c.fillStyle = '#07060a'; c.fillRect(x - 1, y - 7, 3, 1); c.fillRect(x, y + 6, 2, 1);
+    rows.forEach(([a, b], i) => { for (let xx = a; xx <= b; xx++) { c.fillStyle = xx < 0 ? '#cfe6ff' : xx === 0 ? '#ffffff' : xx === 1 ? '#7fa6cc' : '#4f6f94'; if (i > 8 && xx <= 0) c.fillStyle = '#a9c8e8'; c.fillRect(x + xx, y - 6 + i, 1, 1); } });
+  }
   bossBar(c, b, dt) {   // a sculpted bar: horned bone end caps, a studded double frame, layered blood fill with a pale chip trail, a framed name plate
     const w = 460, x = 480 - w / 2, y = 502, hgt = 9, INK = '#07060a', BONE = '#ece4d0', BONED = '#9c937f', BONEDD = '#5e5749';
     const f = Math.max(0, b.hp / b.maxHp); this.trail = this.trail == null ? f : Math.max(f, this.trail - dt * 0.35); if (this.trail > f && this.trailHold > 0) this.trailHold -= dt; if (f < (this.lastF ?? 1)) this.trailHold = 0.45; this.lastF = f; if (this.trailHold > 0) this.trail = Math.max(this.trail, this.trailPrev ?? this.trail); this.trailPrev = this.trail;

@@ -395,7 +395,7 @@ export class Game {
     if (!e.spec.doNotGiveSilk) this.gainSilk(11);
     sfx(res === 'kill' ? 'kill' : 'hit', clamp((e.x - this.player.x) / 15, -1, 1), res === 'kill');
     // a tight white core, gold rays that open away from the body, directional sparks and shell chips (two tones, no white blob)
-    this.fx.flash(x, y, kill ? 13 : 8, [1, 1, 1], 0.05, ang); this.fx.spark(x, y, ang, kill ? 18 : 10, [1, 0.9, 0.6], 380);
+    this.fx.flash(x, y, kill ? 28 : 19, [1, 1, 1], 0.11, ang); this.fx.flash(x, y, kill ? 15 : 10, [1, 0.86, 0.5], 0.16, ang + Math.PI / 4); this.fx.spark(x, y, ang, kill ? 18 : 10, [1, 0.9, 0.6], 380);
     this.fx.burst(x, y, ang, kill ? 9 : 6, [1, 0.86, 0.52], 15, kill ? 42 : 30); this.fx.ring(x, y, 6, kill ? 34 : 22, acc.map((v) => Math.min(1, v * 1.2)), 0.14, 1);
     this.fx.blood(x, y, ang, kill ? 26 : 10, ichor.map((v) => v * 1.2)); this.fx.chunks(x + Math.cos(ang) * 6, y, kill ? 10 : 5, [colf(P.shL), colf(P.shH), colf(P.sh)], 220, 170, 0.9, [2, 3]);
     this.pulse(x, y, 120, [1, 0.86, 0.6], 0.75, 0.1);
@@ -640,11 +640,11 @@ export class Game {
       let ex = Math.round(e.x * T), ey = Math.round(e.y * T), flip = e.face < 0;
       if (e.ai === 'wallcrawler' && e.n) { const [nx, ny] = e.n; const [tx2, ty2] = e.tg; const cross = tx2 * ny - ty2 * nx; const mirror = cross < 0; const t2 = mirror ? [-tx2, ty2] : [tx2, ty2]; const k = t2[0] === 1 ? 0 : t2[1] === 1 ? 1 : t2[0] === -1 ? 2 : 3; f = e.sh.rotStarts[k] + (f - a.start) % a.n + a.start; flip = mirror; const k2 = Math.min(1, e.prog); const fx2 = e.from[0] + (e.to[0] - e.from[0]) * k2, fy2 = e.from[1] + (e.to[1] - e.from[1]) * k2; const off = e.sh.h / 2 - 16; ex = Math.round((fx2 + 0.5) * T - nx * off); ey = Math.round((fy2 + 0.5) * T - ny * off); }
       e.spr.setFrame(f); e.gspr.setFrame(f); e.spr.place(ex, ey, flip); e.gspr.place(ex, ey, flip);
-      e.spr.u.flash.value = e.flash > 0 ? 1 : 0; e.spr.u.flashCol.value.set(1, 1, 1); e.spr.u.dissolve.value = e.spawnT > 0 ? Math.min(1, e.spawnT / 0.6) : e.fade || 0; e.gspr.u.alpha.value = 1 - (e.fade || 0);
+      e.spr.u.flash.value = clamp(e.flash / 0.09, 0, 1) ** 0.7;   // blanches on the hit frame, fades over the next few e.spr.u.flashCol.value.set(1, 1, 1); e.spr.u.dissolve.value = e.spawnT > 0 ? Math.min(1, e.spawnT / 0.6) : e.fade || 0; e.gspr.u.alpha.value = 1 - (e.fade || 0);
       const warn = e.state === 'windup' || e.state === 'leapWind' || e.state === 'crouch'; e.spr.u.tint.value.set(warn ? 1.25 : 1, warn ? 1.15 : 1, warn ? 1.15 : 1);
     }
     const b = this.boss; if (b && b.shadow) { const fy = b.dead ? null : b.floorY(b.x); const hgt = fy == null ? 99 : b.y - fy; if (hgt < 7 && !(b.fade > 0.5)) { b.shadow.setFrame(hgt < 1.5 ? 0 : hgt < 4 ? 1 : 2); b.shadow.place(Math.round(b.x * T), fy * T + 1, false); b.shadow.show(true); } else b.shadow.show(false); }
-    if (b && b.spr) { const f = this.bossFrame(b); b.spr.setFrame(f); b.gspr.setFrame(f); const bx = Math.round(b.x * T), by = Math.round(b.y * T); b.spr.place(bx, by, b.face < 0); b.gspr.place(bx, by, b.face < 0); b.spr.u.flash.value = b.flash > 0 ? 1 : 0; b.spr.u.dissolve.value = b.fade || 0; b.gspr.u.alpha.value = 1 - (b.fade || 0); const warn = b.state !== 'idle' && b.sub === 0 && b.st < 0.7; b.spr.u.tint.value.set(warn ? 1.2 : 1, warn ? 1.12 : 1, warn ? 1.12 : 1); }
+    if (b && b.spr) { const f = this.bossFrame(b); b.spr.setFrame(f); b.gspr.setFrame(f); const bx = Math.round(b.x * T), by = Math.round(b.y * T); b.spr.place(bx, by, b.face < 0); b.gspr.place(bx, by, b.face < 0); b.spr.u.flash.value = clamp(b.flash / 0.08, 0, 1) ** 0.7; b.spr.u.dissolve.value = b.fade || 0; b.gspr.u.alpha.value = 1 - (b.fade || 0); const warn = b.state !== 'idle' && b.sub === 0 && b.st < 0.7; b.spr.u.tint.value.set(warn ? 1.2 : 1, warn ? 1.12 : 1, warn ? 1.12 : 1); }
     // interactables bob
     for (const it of this.interact) if (it.spr && !it.done && it.kind !== 'token') { const y = it.y * T + 14 + Math.round(Math.sin(this.time * 2 + (it.bob || 0)) * 3); it.spr.a.place(it.x * T, y, false); it.spr.g.place(it.x * T, y, false); }
     // lights

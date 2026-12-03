@@ -181,7 +181,7 @@ export class Room {
       const ord = this.style.feature === 'crystal' ? 3.55 : 3.05; for (const q of [a, g]) { q.m.renderOrder = ord; if (q.occ) q.occ.renderOrder = ord; } g.m.material.transparent = false;   // a midground set piece: in front of the backdrop silhouettes, behind the terrain
       this.sprites.push(a, g); this.landmarks.push({ a, g, x0, y0, kind: 'window' });
       this.lights.push({ x: x0 + 40, y: y0 - win.glassBot - 120, r: 300, c: win.glass, i: 0.7, air: 0.32, flick: 0 });
-      this.lights.push({ x: x0 + 70, y: best[1] * T + 10, r: 130, c: [0.5, 0.6, 1.0], i: 0.35, flick: 0 }, { x: x0 + 10, y: best[1] * T + 10, r: 120, c: [1.0, 0.45, 0.4], i: 0.3, flick: 0 });   // cobalt and crimson pools on the floor below the glass
+      this.lights.push({ x: x0 + 90, y: best[1] * T + 10, r: 170, c: [0.5, 0.6, 1.0], i: 0.55, flick: 0 }, { x: x0 + 20, y: best[1] * T + 10, r: 160, c: [1.0, 0.55, 0.4], i: 0.5, flick: 0 });   // cobalt and crimson pools on the floor below the glass
     }
   }
   updateLayers(cx, cy) {   // cx, cy: camera bottom-left in world px
@@ -211,7 +211,7 @@ export class Room {
         if (R0() < 0.3 * dens) { const it = pick('tuft'); q(back, it, x * T + R0() * (T - it.r.w), y * T - 3, R0() < 0.5); }
         if (R0() < 0.08 * dens) { const it = pick('stone'); q(back, it, x * T + R0() * 20, y * T - 2); }
         let room = 0; for (let k = 0; k < 4; k++) if (isAir(x, y + k)) room++;
-        if (room >= 3 && !gateNear(x, y) && R0() < 0.1 * dens) { const it = pick('feature'); q(back, it, x * T + 16 - it.r.w / 2, y * T - 2, R0() < 0.5); if (it.e) q(glow, it, x * T + 16 - it.r.w / 2, y * T - 2); if (it.e && R0() < 2) this.lights.push({ x: x * T + 16, y: y * T + Math.min(14, it.r.h * 0.5), r: 110 + it.r.h * 2, c: hex(this.style.glow).map((v, i) => v / 255 * 0.2 + [1, 0.62, 0.26][i] * 0.8), i: 1.3, air: 0.32, flick: R0() * 6 }); }   // candles and lit features pool warm light on the floor and wall
+        if (room >= 3 && !gateNear(x, y) && R0() < 0.1 * dens) { const it = pick('feature'); q(back, it, x * T + 16 - it.r.w / 2, y * T - 2, R0() < 0.5); if (it.e) q(glow, it, x * T + 16 - it.r.w / 2, y * T - 2); if (it.e && R0() < 2) this.lights.push({ x: x * T + 16, y: y * T + Math.min(14, it.r.h * 0.5), r: 110 + it.r.h * 2, c: hex(this.style.glow).map((v, i) => v / 255 * 0.2 + (this.style.flame ? this.style.flame.light : [1, 0.62, 0.26])[i] * 0.8), i: 1.3, air: 0.32, flick: R0() * 6 }); }   // candles and lit features pool warm light on the floor and wall
         if (R0() < 0.025) { const sm = byKind.fgUp.filter((q2) => q2.r.h < 100); const it = sm[Math.floor(R0() * sm.length)]; fg.push({ it, x: x * T + 16 - it.r.w / 2, y: y * T - it.r.h * 0.35 }); }
         if ([2, 3, 4, 5].every((k) => this.solid(x, y - k) && this.solid(x - 2, y - k) && this.solid(x + 2, y - k)) && R0() < 0.3 && !fg.some((f) => f.edge && Math.abs(f.cx - x) < 6)) { const tall = byKind.fgUp.filter((q2) => q2.r.h >= 50 && q2.r.h < 130); if (tall.length) { const it = tall[Math.floor(R0() * tall.length)]; fg.push({ it, edge: true, cx: x, x: x * T + 16 - it.r.w / 2, y: y * T - 2.7 * T }); } }   // grass and fern silhouettes rising over the bottom edge of the frame
         if (false && byKind.fgMound && [2, 3, 4, 5].every((k) => this.solid(x, y - k) && this.solid(x - 3, y - k) && this.solid(x + 3, y - k)) && R0() < 0.06 && !fg.some((f) => f.mound && Math.abs(f.cx - x) < 15)) { const it = byKind.fgMound[Math.floor(R0() * byKind.fgMound.length)]; fg.push({ it, mound: true, cx: x, x: x * T + 16 - it.r.w / 2, y: y * T - 4.6 * T }); }
@@ -279,8 +279,8 @@ export class Room {
       if (!(isAir(lx, ly) && isAir(lx, ly + 1) && this.solid(lx, ly - 1))) continue;
       const it = byKind.lamp[(hashStr(this.id + gt.id) >>> 0) % byKind.lamp.length]; const px = inward > 0 ? lx * T + 16 - 8 : lx * T + 16 - (it.r.w - 8);
       q(back, it, px, ly * T - 1, inward < 0); q(glow, it, px, ly * T - 1, inward < 0);
-      this.lights.push({ x: lx * T + 16 + inward * 15, y: ly * T + it.r.h - 27, r: 290, c: [1.0, 0.58, 0.26], i: 2.0, flick: R0() * 6, core: 1.8, air: 0.2 });
-      this.lights.push({ x: lx * T + 16 + inward * 15, y: ly * T + 6, r: 150, c: [1.0, 0.62, 0.3], i: 0.9, flick: R0() * 6 });   // a warm pool on the floor at its foot
+      this.lights.push({ x: lx * T + 16 + inward * 15, y: ly * T + it.r.h - 27, r: 290, c: this.style.flame ? this.style.flame.light : [1.0, 0.58, 0.26], i: 2.0, flick: R0() * 6, core: 1.8, air: 0.2 });
+      this.lights.push({ x: lx * T + 16 + inward * 15, y: ly * T + 6, r: 150, c: this.style.flame ? this.style.flame.light : [1.0, 0.62, 0.3], i: 0.9, flick: R0() * 6 });   // a pool on the floor at its foot
     }
     // chandeliers on chains in tall open spaces, each a light
     for (let y = 8; y < H - 1; y++) for (let x = 3; x < W - 3; x++) {

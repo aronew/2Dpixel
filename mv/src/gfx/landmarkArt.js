@@ -30,6 +30,19 @@ export function buildWindow(stoneHex, leafHex, leafLHex, glassHex, seed = 1) {
     if (y > spring - 6 && y <= spring + 6) return true;                                                                 // springing band
     return false;
   };
+  // the window sits in a ruined wall: running-bond blocks behind the frame, its top broken into steps, darker than the
+  // carved frame so the tracery still leads; moss on the block tops
+  { const x0 = Math.max(0, cx - ww / 2 - 34), x1 = Math.min(W - 1, cx + ww / 2 + 34);
+    const topAt = (x) => { const col = Math.floor((x - x0) / 12); return spring - 64 + Math.floor(h2(col, 5, seed) * 4) * 9 + Math.abs(x - cx) * 0.16 + (x < cx ? 22 : 0) * h2(col, 8, seed); };
+    for (let y = 0; y <= bot + 9; y++) for (let x = x0; x <= x1; x++) {
+      const ty = Math.floor(topAt(x) / 8) * 8; if (y < ty || inArch(x, y, ww / 2 - fr)) continue;
+      const edgeX = Math.min(x - x0, x1 - x); if (edgeX < 10 && h2(Math.floor(y / 8), Math.floor(x / 6) + 40, seed) > 0.55 + edgeX * 0.05) continue;   // crumbled flanks
+      const row = Math.floor((y - ty) / 8), by = (y - ty) % 8, bx = (x + (row & 1) * 6 + Math.floor(h2(row, 3, seed) * 6)) % 12;
+      let c = 3; if (by === 7 || bx === 11) c = 4; else if (by === 0 || bx === 0) c = 2; if (y === ty) c = 2;
+      if (c === 3 && h2(Math.floor((x + (row & 1) * 6) / 12), row, seed + 2) > 0.86) c = 4;   // a missing or sunken block
+      A.px(x, y, sc(S[c], 0.86), 1);
+      if (y === ty && h2(x, 7, seed) > 0.4) { A.px(x, y - 1, leaf, 1); if (h2(x, 9, seed) > 0.7) A.px(x, y, leafL, 1); }
+    } }
   // stonework, shaded: lit toward the upper left of each member, a dark lower lip, worn speckle
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (!isStone(x, y)) continue;
@@ -44,7 +57,7 @@ export function buildWindow(stoneHex, leafHex, leafLHex, glassHex, seed = 1) {
   // glass. Thick 2px leads. The centre lancet holds a haloed, robed figure (its robe colour and what it holds vary by window); the side
   // lancets each carry a climbing vine; behind them all, diamond quarries in warm amber and gold framed by a cool jewel border.
   const desat = (c, a = 0.2) => { const l = c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11; return c.map((v) => v + (l - v) * a); };
-  const GL = glass.map((c) => desat(c));
+  const GL = glass.map((c) => desat(c, 0.38));   // old glass: muted, not candy
   const LEAD = [24, 20, 19], FACE = [236, 222, 190], HALO = desat(hex('#ffcf5a'), 0.1), BLADE = [214, 226, 236], VINE = desat(hex('#7fae4e'), 0.25), VINEL = desat(hex('#b4d36a'), 0.25);
   const robe = GL[[4, 5, 2][seed % 3] % GL.length], robeD = sc(robe, 0.72), held = seed % 3;   // 0 a sword, 1 a lantern, 2 an open book
   const figTop = spring + 12;
@@ -82,14 +95,15 @@ export function buildWindow(stoneHex, leafHex, leafLHex, glassHex, seed = 1) {
     if (!c) {
       const u = x + y, v = x - y; if (((u % 13) + 13) % 13 < 2 || ((v % 13) + 13) % 13 < 2) { A.px(x, y, LEAD, 1); continue; }
       const cu = Math.floor(u / 13), cv = Math.floor(v / 13);
-      if (!inRose && h2(cu, cv, seed + 3) > 0.9) { A.px(x, y, [18, 16, 15], 1); continue; }   // a broken pane: the dark behind
+      if (!inRose && h2(cu, cv, seed + 3) > 0.83) { A.px(x, y, [18, 16, 15], 1); continue; }   // a broken pane: the dark behind
       let edgeD = 99; for (let k = 1; k <= 6; k++) if (isStone(x - k, y) || isStone(x + k, y) || isStone(x, y - k) || isStone(x, y + k)) { edgeD = k; break; }
       const border = !inRose && edgeD <= 5, hp = h2(cv, cu, seed + 7);
       const gi = inRose ? (rr < rose.r * 0.55 ? (seg % 2 ? 4 : 5) : seg % 2 ? 0 : 1) : border ? (((cu + cv) & 1) ? 4 : 5) : hp < 0.5 ? 0 : hp < 0.9 ? 1 : 3;
       c = sc(GL[gi % GL.length], 0.82 + h2(cu, cv, seed + 9) * 0.26); glowK = border || gi >= 4 ? 0.5 : 0.75;
     }
     if (c === LEAD) { A.px(x, y, LEAD, 1); continue; }
-    const kk = 1 - (y > bot - 30 ? 0.1 : 0) + (((x + y) & 7) === 0 ? 0.1 : 0);
+    const grime = (y > bot - 40 ? 0.16 * (y - bot + 40) / 40 : 0) + (h2(x >> 2, y >> 2, seed + 11) > 0.8 ? 0.14 : 0);   // soot gathered low and in patches
+    const kk = 1 - grime + (((x + y) & 7) === 0 ? 0.08 : 0);
     if (c === FACE || c === HALO || c === BLADE) glowK = 0.85;
     A.px(x, y, sc(c, kk * 0.62), 1); G.px(x, y, sc(c, kk * glowK), 1);
   }
@@ -105,11 +119,11 @@ export function buildWindow(stoneHex, leafHex, leafLHex, glassHex, seed = 1) {
     const t = (y - spring) / (L + bot - spring); if (t <= 0) continue;
     const xs = x - (y - spring) * dir[0]; const half = ww / 2 - fr + 6 + t * 18; if (Math.abs(xs - cx) > half) continue;
     if (y < bot + 2 && inArch(x, y, ww / 2)) continue;
-    const band = 0.55 + 0.45 * Math.cos(((xs - cx) / 25) * Math.PI);   // brighter under each light
+    const band = 0.8 + 0.2 * Math.cos(((xs - cx) / 25) * Math.PI);   // a little brighter under each light
     const edge = 1 - Math.abs(xs - cx) / half;
     const k = Math.pow(1 - t, 1.6) * band * Math.pow(Math.min(1, edge * 1.4), 1.6) * 0.42;   // the shaft fades out over its outer third: no hard sides
-    const lane = xs < cx - 25 ? glass[0] : xs > cx + 25 ? glass[Math.min(3, glass.length - 1)] : glass[1];   // each lancet throws its own colour
-    const kb = k > 0.2 ? 0.62 : k > 0.1 ? 0.46 : k > 0.045 ? 0.34 : 0;   // three clean bands, no screen-door dither
+    const lane = glass[1].map((v, i) => v * 0.6 + 255 * [1, 0.86, 0.6][i] * 0.4);   // one warm wash of coloured light, not stripes per lancet
+    const kb = k > 0.22 ? 0.5 : k > 0.15 ? 0.41 : k > 0.09 ? 0.31 : k > 0.045 ? 0.21 : k > 0.02 ? 0.12 : 0;   // five soft steps
     if (kb > 0) G.px(x, y, sc(lane, kb), 1);
   }
   return { A, G, W, H, ax: cx, ay: top, glassBot: bot, cx };
@@ -137,7 +151,7 @@ export function buildStatue(stoneHex, leafHex, leafLHex, tearHex, seed = 1) {
   const inFace = (x, y) => ((x - faceX) / 27) ** 2 + ((y - faceY) / 34) ** 2 < 1 && y > faceY - 30;
   const hands = (x, y) => { const t = (y - 236) / 58; if (t < 0 || t > 1) return false; return Math.abs(x - cx - 2) < 6 + 14 * Math.sin(t * Math.PI * 0.85); };
   const sword = (x, y) => (Math.abs(x - cx - 2) < 5 && y > 296 && y < base - 8) || (Math.abs(x - cx - 2) < 26 && y > 292 && y < 300) || Math.hypot(x - cx - 2, y - 228) < 7;
-  const folds = []; for (let i = 0; i < 9; i++) folds.push(cx - 86 + i * 21 + (h2(i, 1, seed) - 0.5) * 8);
+  const folds = []; for (let i = 0; i < 6; i++) folds.push(cx - 80 + i * 32 + (h2(i, 1, seed) - 0.5) * 8);
   const cracks = []; for (let i = 0; i < 5; i++) { let x = cx + (h2(i, 3, seed) - 0.5) * 150, y = 60 + h2(i, 4, seed) * 400; const pts = []; for (let k = 0; k < 22; k++) { pts.push([Math.round(x), Math.round(y)]); x += (h2(i, k, seed + 1) - 0.5) * 4; y += 1 + h2(i, k, seed + 2) * 2.2; } cracks.push(pts); }
   const crackAt = new Set(); for (const c of cracks) for (const [x, y] of c) crackAt.add(x + ',' + y);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -146,25 +160,29 @@ export function buildStatue(stoneHex, leafHex, leafLHex, tearHex, seed = 1) {
     if (inPlinth(x, y)) {   // plinth: a moulded cornice, then dressed blocks
       const r = y - base; c = r < 2 ? 0 : r < 5 ? 1 : r < 8 ? 3 : r < 10 ? 4 : 2; if (r >= 10 && ((r - 10) % 18 < 1 || (x + Math.floor((r - 10) / 18) * 17) % 34 < 1)) c = 4; if (r >= 10 && x - cx < -100) c = 1;
     } else if (inFace(x, y) && inHood(x, y)) {   // the cowl's opening: deep shadow, a pale chin catching a little light
-      const mask = ((x - faceX) / 17) ** 2 + ((y - faceY - 6) / 22) ** 2 < 1; c = mask ? ((x - faceX) < -4 ? 2 : (x - faceX) < 6 ? 3 : 4) : 5;   // a pale mask set deep in the cowl
-      if (mask && Math.abs(y - (faceY - 2) + Math.abs(x - faceX) * 0.12) < 1.3 && (Math.abs(x - (faceX - 8)) < 4.5 || Math.abs(x - (faceX + 9)) < 4)) c = 5;   // downcast eye slits
+      const mask = ((x - faceX) / 17) ** 2 + ((y - faceY - 6) / 22) ** 2 < 1; c = mask ? ((x - faceX) < -5 ? 0 : (x - faceX) < 5 ? 1 : 2) : 5;   // a pale, lit face set deep in the cowl
+      if (mask && Math.abs(y - (faceY - 2) + Math.abs(x - faceX) * 0.12) < 1.6 && (Math.abs(x - (faceX - 8)) < 5 || Math.abs(x - (faceX + 9)) < 4.5)) c = 5;   // downcast eyes, closed
+      if (mask && Math.abs(y - (faceY - 6) + Math.abs(x - faceX) * 0.1) < 1 && (Math.abs(x - (faceX - 8)) < 5.5 || Math.abs(x - (faceX + 9)) < 5)) c = 3;   // the brow's shadow
+      if (mask && x - faceX >= 0 && x - faceX < 2 && y > faceY - 1 && y < faceY + 9) c = x - faceX < 1 ? 0 : 3;   // the nose: a lit ridge, a shadowed side
+      if (mask && Math.abs(y - (faceY + 15)) < 1 && Math.abs(x - faceX - 1) < 5) c = 4;   // a closed mouth
+      if (mask && y > faceY + 22 && (x - faceX) > -2) c = Math.max(c, 3);   // the chin turns into shadow
       const rimD = 1 - (((x - faceX) / 27) ** 2 + ((y - faceY) / 34) ** 2); if (rimD < 0.12 && x < faceX && y < faceY) c = 1;   // the lit inner edge of the cowl
     } else if (hands(x, y) && !sword(x, y)) {
       const nx = (x - cx - 2) / 18; c = nx < -0.3 ? 0 : nx < 0.25 ? 1 : 3; if (Math.abs(x - cx - 2) < 0.8) c = 4; if (!hands(x, y - 2)) c = 0;
     } else if (sword(x, y)) {
       const dx = x - cx - 2; c = y > 296 && y < 300 ? (y < 298 ? 0 : 3) : Math.abs(dx) < 1 ? 3 : dx < 0 ? 0 : 2; if (Math.hypot(dx, y - 228) < 7) c = Math.hypot(dx + 2, y - 226) < 3 ? 0 : 2;
     } else if (inHood(x, y)) {   // cowl and capelet: a rounded mass lit from the upper left, a lit lip and a dark underside at the hem
-      const nx = (x - cx) / hoodHW(Math.min(y, 200)), ny = (y - hoodCy) / 100; const l = -0.85 * nx - 0.5 * ny + (h2(x >> 2, y >> 2, seed) - 0.5) * 0.12;
+      const nx = (x - cx) / hoodHW(Math.min(y, 200)), ny = (y - hoodCy) / 100; const l = -0.85 * nx - 0.5 * ny + (h2(x >> 3, y >> 3, seed) - 0.5) * 0.06;
       c = l > 0.55 ? 0 : l > 0.2 ? 1 : l > -0.15 ? 2 : l > -0.5 ? 3 : 4;
       const hd = hemY(x) - y; if (hd < 2) c = 4; else if (hd < 4) c = Math.min(c, 1);
       for (let i = 0; i < 5; i++) { const fx = cx - 54 + i * 27 + Math.sin(y * 0.05 + i) * 2; if (y > 150 && Math.abs(x - fx) < 1 && hd > 4) c = Math.max(c, 3); }   // creases in the capelet
     } else {   // robe: a cylinder lit from the left, darkening toward the ground, cut by deep tapering folds with a lit lip
-      const hw = robeHW(y); const nx = (x - cx) / hw; const l = -0.95 * nx + 0.15 - Math.max(0, y - 330) / 380 + (h2(x >> 2, y >> 2, seed) - 0.5) * 0.1;
+      const hw = robeHW(y); const nx = (x - cx) / hw; const l = -0.95 * nx + 0.15 - Math.max(0, y - 330) / 380 + (h2(x >> 3, y >> 3, seed) - 0.5) * 0.05;   // clean bands, no stipple
       c = l > 0.6 ? 0 : l > 0.25 ? 1 : l > -0.1 ? 2 : l > -0.5 ? 3 : 4;
       if (y - hemY(x) < 5) c = 5;   // the capelet's cast shadow on the robe
       else for (let i = 0; i < folds.length; i++) {   // sculpted folds: an S-curve sweep, a lit lip, a deep groove, a shadow that eases off across the next panel
         const f = folds[i]; const y0 = hemY(f) + h2(i, 2, seed) * 40; if (y < y0) continue; const ty = y - y0;
-        const fx = f + Math.sin(ty * 0.016 + i * 1.7) * (5 + h2(i, 6, seed) * 5) + (y - 214) * (f - cx) * 0.0016; const w = Math.min(3, 0.8 + ty * 0.014); const d = x - fx;
+        const fx = f + Math.sin(ty * 0.016 + i * 1.7) * (5 + h2(i, 6, seed) * 5) + (y - 214) * (f - cx) * 0.0016; const w = Math.min(4, 2 + ty * 0.012); const d = x - fx;
         if (d >= 0 && d < w) c = Math.max(c, 4); else if (d >= -2.2 && d < 0) c = Math.min(c, ty > 30 ? 0 : 1); else if (d >= w && d < w + 5) c = Math.max(c, d < w + 2.5 ? 3 : Math.min(3, c + 1)); }
     }
     if (crackAt.has(x + ',' + y)) c = 5; else if (crackAt.has((x + 1) + ',' + y)) c = Math.min(c, 1);
@@ -180,6 +198,6 @@ export function buildStatue(stoneHex, leafHex, leafLHex, tearHex, seed = 1) {
   }
   // the tears: two thin glowing streams from the shadowed eyes, down the chest and the robe
   for (const ex of [faceX - 8, faceX + 9]) { let x = ex; for (let y = faceY; y < 420; y++) { x += (h2(ex, y >> 3, seed + 9) - 0.5) * 0.5; const k = Math.max(0.25, 1 - (y - faceY) / 330); if (hands(Math.round(x), y) || sword(Math.round(x), y)) continue;
-    A.px(Math.round(x), y, sc(tear, 0.7 + k * 0.4), 1); G.px(Math.round(x), y, sc(tear, 0.4 + k * 0.6), 1); if ((y & 15) === 0) G.px(Math.round(x) + 1, y, sc(tear, 0.5 * k), 1); } }
+    for (const dx of [0, 1]) { A.px(Math.round(x) + dx, y, sc(tear, (0.7 + k * 0.4) * (dx ? 0.8 : 1)), 1); G.px(Math.round(x) + dx, y, sc(tear, (0.4 + k * 0.6) * (dx ? 0.7 : 1)), 1); } if ((y & 15) === 0) G.px(Math.round(x) + 1, y, sc(tear, 0.5 * k), 1); } }
   return { A, G, W, H, ax: cx, ay: 0 };
 }

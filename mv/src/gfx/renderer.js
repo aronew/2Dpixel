@@ -37,7 +37,7 @@ void main(){
     rim = clamp(max(max(ex, ey), ed * 0.8), 0.0, 1.0);
   }
   if (mode > 0.5) { gl_FragColor = vec4(flashCol * flash * 0.08 + rimCol * rim * rimAmt * 0.18, 1.0); return; }   // occluder in emissive scene
-  vec3 col = mix(c.rgb * tint, flashCol, flash * 0.6);
+  vec3 col = mix(c.rgb * tint, flashCol, flash * 0.85);   // a struck body blanches almost white for a frame or two
   col = mix(col, rimCol, rim * rimAmt);
   gl_FragColor = vec4(col, lit);
 }`;
