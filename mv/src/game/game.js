@@ -9,6 +9,7 @@ import { Player, MV } from './player.js';
 import { Enemy, spawnEnemy, needleDamage, NEEDLE } from './enemies.js';
 import { Boss } from './boss.js';
 import { FX, colf } from '../gfx/fx.js';
+import { Raster, sheetOf } from '../gfx/raster.js';
 import { buildEnemy, buildBoss, buildProps, PAL } from '../gfx/enemyArt.js';
 import { buildSpecial, SP } from '../gfx/specialArt.js';
 import { BIOME_STYLE } from '../gfx/decorArt.js';
@@ -26,6 +27,15 @@ export const ABIL = {
   spell: { name: 'Undertow Sigil', key: 'L / F', desc: 'Spend silk to unleash a piercing tide.' },
 };
 const HAZ_DMG = { SPIKES: 1, COAL_SPIKES: 1, ZAP: 1, STEAM: 2, ACID: 1, LAVA: 2 };
+
+// contact shadow: three widths of a flat dithered ellipse, laid on the floor top under big bodies
+function shadowSheet() {
+  const W = 150, H = 10; const frames = [];
+  for (const k of [1, 0.72, 0.46]) { const R = new Raster(W, H); const rx = 68 * k, ry = 4.2;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const dx = (x + 0.5 - W / 2) / rx, dy = (y + 0.5 - H / 2) / ry; const d = dx * dx + dy * dy; if (d > 1) continue; if (d > 0.55 && ((x + y) & 1)) continue; R.px(x, y, d < 0.3 ? [6, 5, 8, 255] : [14, 12, 16, 255], 1); }
+    frames.push(R); }
+  const s = sheetOf(frames, 1); return { ...s, ax: W / 2, ay: H / 2 };
+}
 
 export class Game {
   constructor(R, A, input, world, save) {
@@ -165,7 +175,7 @@ export class Game {
     if (e.ai === 'wallcrawler') { e.spr.sheet = { ...sh.sheet, ay: Math.floor(sh.h / 2) }; e.spr.setSheet(e.spr.sheet); e.gspr.setSheet({ ...sh.glow, ay: Math.floor(sh.h / 2) }); }
     return e;
   }
-  disposeEnemy(e) { e.spr?.dispose(); e.gspr?.dispose(); e.spr = e.gspr = null; }
+  disposeEnemy(e) { e.spr?.dispose(); e.gspr?.dispose(); e.shadow?.dispose(); e.spr = e.gspr = e.shadow = null; }
   enemyAnimName(e, a) { return e.sh && e.sh.anims[a] ? a : Object.keys(e.sh.anims)[0]; }
   bossAnims(b) { return b.sh.anims; }
   bossFrame(b) { const a = b.sh.anims[b.anim] || b.sh.anims.idle; let i = Math.floor(b.animT * a.fps); i = a.loop ? i % a.n : Math.min(i, a.n - 1); return a.start + i; }
@@ -302,6 +312,8 @@ export class Game {
     let sh = this.bossSheets.get(bs.ai);
     if (!sh) { const b = buildBoss(bs.ai); sh = { ...b, sheet: { ...b.sheet, tex: this.R.tex(b.sheet.canvas, 'b' + bs.ai) }, glow: { ...b.glow, tex: this.R.tex(b.glow.canvas, 'bg' + bs.ai) } }; this.bossSheets.set(bs.ai, sh); }
     bs.sh = sh; bs.spr = this.R.sprite(sh.sheet, { z: 95 }); bs.gspr = this.R.sprite(sh.glow, { glow: true, z: 96 }); this.boss = bs;
+    if (!this.shadowSheet) { const ss = shadowSheet(); this.shadowSheet = { ...ss, tex: this.R.tex(ss.canvas, 'cshadow') }; }
+    bs.shadow = this.R.sprite(this.shadowSheet, { z: 94, occlude: false });
   }
   spawnWave() {
     const ar = this.arena; ar.wave++; const z = this.room.zone; const b = ar.box; const roster = z.roster;
@@ -385,7 +397,7 @@ export class Game {
     } else { this.hitstopT = 0.045; this.shake(0.14); }
   }
   onBossHit(b, res, dirx, diry) {
-    const x = b.x * T + (this.player.x < b.x ? -20 : 20), y = this.player.y * T + 32; const acc = colf(PAL[this.room.biome].acc);
+    const x = this.player.x * T + Math.sign(b.x - this.player.x || 1) * 46, y = this.player.y * T + 34; const acc = colf(PAL[this.room.biome].acc);
     this.gainSilk(11); sfx('hit', 0, true); this.fx.flash(x, y, 18, [1, 1, 1], 0.07, Math.atan2(diry, dirx || 1)); this.fx.spark(x, y, Math.atan2(diry, dirx || 1), 14, [1, 0.96, 0.85], 380); this.fx.blood(x, y, Math.atan2(diry, dirx || 1), 12, acc);
     this.hitstopT = 0.05; this.shake(0.16); this.pulse(x, y, 150, [1, 0.95, 0.85], 1.2, 0.12);
     if (res === 'kill') this.bossKilled(b);
@@ -579,8 +591,10 @@ export class Game {
     let box = null, ba = 1e9; for (const c of r.cams) { const b = c.b; if (p.x >= b[0] && p.x <= b[2] + 1 && p.y + 0.5 >= b[1] && p.y + 0.5 <= b[3] + 1) { const a = (b[2] - b[0]) * (b[3] - b[1]); if (a < ba) { ba = a; box = c; } } }
     if (box) this.cam.box = box; const cb = this.cam.box;
     if (this.arena && this.arena.box) { const b = this.arena.box; const cx = (b[0] + b[2] + 1) / 2, cy = (b[1] + b[3] + 1) / 2; if (b[2] - b[0] + 1 <= 31) tx = cx; if (b[3] - b[1] + 1 <= 17.5) ty = cy; }
-    if (cb) { const c = cb.cam; if (c[0] != null) tx = Math.max(tx, c[0]); if (c[2] != null) tx = Math.min(tx, c[2]); if (c[1] != null) ty = Math.max(ty, c[1]); if (c[3] != null) ty = Math.min(ty, c[3]); }
-    tx = r.W <= 30 ? r.W / 2 : clamp(tx, hw, r.W - hw); ty = r.H <= 16.875 ? r.H / 2 : clamp(ty, hh, r.H - hh);
+    const padB = 3.2;   // tiles of ground the camera may show below the room's bottom row, so the action sits mid-frame
+    if (cb) { const c = cb.cam; if (c[0] != null) tx = Math.max(tx, c[0]); if (c[2] != null) tx = Math.min(tx, c[2]); if (c[1] != null) ty = Math.max(ty, c[1] <= hh + 0.6 ? c[1] - padB : c[1]); if (c[3] != null) ty = Math.min(ty, c[3]); }
+    ty = Math.min(ty, p.y + hh - 3.4);   // keep the hero's feet at least ~20% up the frame even inside a locked beat
+    tx = r.W <= 30 ? r.W / 2 : clamp(tx, hw, r.W - hw); ty = r.H <= 16.875 ? clamp(ty, r.H / 2 - padB, r.H / 2) : clamp(ty, hh - padB, r.H - hh);
     return [tx, ty];
   }
   snapCamera() { this.cam.box = null; const [x, y] = this.camTarget(); this.cam.x = x; this.cam.y = y; }
@@ -606,21 +620,35 @@ export class Game {
       e.spr.u.flash.value = e.flash > 0 ? 1 : 0; e.spr.u.flashCol.value.set(1, 1, 1); e.spr.u.dissolve.value = e.spawnT > 0 ? Math.min(1, e.spawnT / 0.6) : e.fade || 0; e.gspr.u.alpha.value = 1 - (e.fade || 0);
       const warn = e.state === 'windup' || e.state === 'leapWind' || e.state === 'crouch'; e.spr.u.tint.value.set(warn ? 1.25 : 1, warn ? 1.15 : 1, warn ? 1.15 : 1);
     }
-    const b = this.boss; if (b && b.spr) { const f = this.bossFrame(b); b.spr.setFrame(f); b.gspr.setFrame(f); const bx = Math.round(b.x * T), by = Math.round(b.y * T); b.spr.place(bx, by, b.face < 0); b.gspr.place(bx, by, b.face < 0); b.spr.u.flash.value = b.flash > 0 ? 1 : 0; b.spr.u.dissolve.value = b.fade || 0; b.gspr.u.alpha.value = 1 - (b.fade || 0); const warn = b.state !== 'idle' && b.sub === 0 && b.st < 0.7; b.spr.u.tint.value.set(warn ? 1.2 : 1, warn ? 1.12 : 1, warn ? 1.12 : 1); }
+    const b = this.boss; if (b && b.shadow) { const fy = b.dead ? null : b.floorY(b.x); const hgt = fy == null ? 99 : b.y - fy; if (hgt < 7 && !(b.fade > 0.5)) { b.shadow.setFrame(hgt < 1.5 ? 0 : hgt < 4 ? 1 : 2); b.shadow.place(Math.round(b.x * T), fy * T + 1, false); b.shadow.show(true); } else b.shadow.show(false); }
+    if (b && b.spr) { const f = this.bossFrame(b); b.spr.setFrame(f); b.gspr.setFrame(f); const bx = Math.round(b.x * T), by = Math.round(b.y * T); b.spr.place(bx, by, b.face < 0); b.gspr.place(bx, by, b.face < 0); b.spr.u.flash.value = b.flash > 0 ? 1 : 0; b.spr.u.dissolve.value = b.fade || 0; b.gspr.u.alpha.value = 1 - (b.fade || 0); const warn = b.state !== 'idle' && b.sub === 0 && b.st < 0.7; b.spr.u.tint.value.set(warn ? 1.2 : 1, warn ? 1.12 : 1, warn ? 1.12 : 1); }
     // interactables bob
     for (const it of this.interact) if (it.spr && !it.done && it.kind !== 'token') { const y = it.y * T + 14 + Math.round(Math.sin(this.time * 2 + (it.bob || 0)) * 3); it.spr.a.place(it.x * T, y, false); it.spr.g.place(it.x * T, y, false); }
     // lights
     const lights = []; const t = this.time;
-    const hc = this.look.heroCol; const hk = 0.35 + this.look.heroA * 0.9; lights.push({ x: p.x * T - p.face * 6, y: p.y * T + 26, r: room.rd.dark ? 300 : 230, c: hc, i: hk * (room.rd.dark ? 1.25 : 0.85), core: 0.4 });
+    const wk = room.rd.dark ? 0.75 : 0.55; const hc = this.look.heroCol.map((v, i) => v * (1 - wk) + [1, 0.7, 0.4][i] * wk); const hk = 0.35 + this.look.heroA * 0.9; lights.push({ x: p.x * T - p.face * 6, y: p.y * T + 26, r: room.rd.dark ? 300 : 240, c: hc, i: hk * (room.rd.dark ? 1.3 : 0.95), core: 0.4 });
     for (const L of room.lights) lights.push({ x: L.x, y: L.y, r: L.r, c: L.c, i: L.i * (1 + Math.sin(t * 7 + (L.flick || 0)) * 0.04 + Math.sin(t * 13.3 + (L.flick || 0) * 2) * 0.03), core: 0.7 });
     for (const pl of this.pulses) { pl.t += dt; const k = 1 - pl.t / pl.life; if (k > 0) lights.push({ x: pl.x, y: pl.y, r: pl.r, c: pl.c, i: pl.i * k * k, core: 1 }); }
     this.pulses = this.pulses.filter((q) => q.t < q.life);
-    for (const e of this.enemies) if (!e.dead) lights.push({ x: e.x * T, y: e.cy * T, r: 60, c: colf(PAL[room.biome].eye), i: 0.25, core: 0.2 });
+    for (const e of this.enemies) if (!e.dead) lights.push({ x: e.x * T, y: e.cy * T, r: 60, c: colf(PAL[room.biome].eye), i: 0.25, core: 0.2, self: e });
     for (const s of this.shots) if (s.delay <= 0 && (s.kind === 'orb' || s.kind === 'glob' || s.kind === 'bolt' || s.kind === 'shard')) lights.push({ x: s.x * T, y: s.y * T, r: 70, c: this.shotCol(s), i: 0.7, core: 0.5 });
     for (const a of this.arrows) if (a.kind === 'tide') lights.push({ x: a.x * T, y: a.y * T, r: 200, c: [0.5, 0.9, 1], i: 1.6, core: 0.6 });
-    if (b && !b.dead) lights.push({ x: b.x * T, y: b.cy * T + 20, r: 160, c: colf(PAL[room.biome].acc), i: 0.4, core: 0.3 });
+    if (b && !b.dead) lights.push({ x: b.x * T, y: b.cy * T + 20, r: 160, c: colf(PAL[room.biome].acc), i: 0.4, core: 0.3, self: b });
     // sort by distance to the hero so the nearest lights survive the cap
     lights.sort((A1, B1) => Math.hypot(A1.x - p.x * T, A1.y - p.y * T) - A1.r * 0.5 - (Math.hypot(B1.x - p.x * T, B1.y - p.y * T) - B1.r * 0.5)); lights.unshift(lights.splice(lights.findIndex((L) => L.core === 0.4), 1)[0]);
+    // rim light: each character's silhouette edge facing its strongest lights takes their colour; a cool
+    // backlight from above keeps every actor separated from the background even far from any lamp
+    const coolC = colf(BIOME_STYLE[room.biome].cool || '#8aa0c8');
+    const rimOf = (spr, x, y, self, amt = 1) => {
+      if (!spr) return; let dx = 0.25, dy = 0.75, w0 = 0.6, cr = coolC[0] * w0, cg = coolC[1] * w0, cb = coolC[2] * w0, ws = 0;
+      for (const L of lights) { if (L.self === self || (self === p && L.core === 0.4)) continue; const ddx = L.x - x, ddy = L.y - y; const d = Math.hypot(ddx, ddy); const R1 = L.r * 1.15; if (d > R1 || d < 2) continue;
+        const w = L.i * (1 - d / R1) ** 2 * 2.4; dx += ddx / d * w; dy += ddy / d * w; cr += L.c[0] * w; cg += L.c[1] * w; cb += L.c[2] * w; ws += w; }
+      const n = Math.hypot(dx, dy) || 1; spr.u.rimDir.value.set(dx / n, dy / n); const m = Math.max(cr, cg, cb) || 1;
+      spr.u.rimCol.value.set(cr / m * 0.75 + 0.25, cg / m * 0.75 + 0.25, cb / m * 0.75 + 0.25); spr.u.rimAmt.value = clamp(0.5 + ws * 0.35, 0.5, 0.9) * amt;
+    };
+    rimOf(this.heroSpr, p.x * T, p.y * T + 30, p);
+    for (const e of this.enemies) if (e.spr && !e.dead) rimOf(e.spr, e.x * T, e.cy * T, e, e.ai === 'wallcrawler' ? 0 : 1);
+    if (b && b.spr && !b.dead) rimOf(b.spr, b.x * T, b.cy * T, b, 0.85);
     R.setLights(lights);
     this.fx.draw();
     // HUD

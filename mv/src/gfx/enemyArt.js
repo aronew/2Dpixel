@@ -35,6 +35,45 @@ function rot90(r, k) {   // rotate a square raster by k * 90 degrees clockwise
   for (let n = 0; n < (k & 3); n++) { const o = new Raster(src.h, src.w); for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue; const nx = src.h - 1 - y, ny = x; const j = (ny * o.w + nx) * 4; o.d.set(src.d.subarray(i, i + 4), j); o.tag[ny * o.w + nx] = src.tag[y * src.w + x]; } src = o; }
   return src;
 }
+// hand-stepped materials, drawn per native pixel (no form shading): light comes from the upper left
+const hsh = (x, y) => { const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; return (h % 1000) / 1000; };
+function platedChest(R, cx, cy, rx, ry, C, tag = 6) {   // lamellar plates: crown highlight, body, shadow lip, rivets
+  const k = R.k || 1, I = R.inner || R; const top = cy - ry, ph = Math.max(6, Math.min(11, ry * 0.46));
+  for (let Y = Math.floor((cy - ry) * k); Y <= Math.ceil((cy + ry) * k); Y++) for (let X = Math.floor((cx - rx) * k); X <= Math.ceil((cx + rx) * k); X++) {
+    const x = (X + 0.5) / k, y = (Y + 0.5) / k; const nx = (x - cx) / rx, ny = (y - cy) / ry; if (nx * nx + ny * ny > 1) continue;
+    const yy = y - top - nx * nx * 4; const pl = Math.floor(yy / ph); const w = yy - pl * ph;   // plates curve like a smile
+    let c = w < 1.0 ? (nx < 0.35 ? 0 : 1) : w > ph - 1.2 ? 4 : w > ph - 3.0 ? 3 : 2;   // 0 crown light, 2 body, 3 shadow, 4 seam
+    if (nx < -0.5 && c === 2) c = 1; if (nx > 0.55 && c < 4) c++; if (nx > 0.85 && c < 4) c++;
+    if (ny > 0.75 && c < 4) c++;
+    if (c === 2 && hsh(X, Y) > 0.93) c = 3; if (c === 1 && hsh(X, Y) > 0.9) c = 2;   // pitting
+    I.px(X, Y, C[c], tag);
+  }
+  for (let pl = 0, ph = Math.max(6, Math.min(11, ry * 0.46)); pl < Math.ceil(2 * ry / ph); pl++) for (const fx of [-0.45, 0.35]) {   // rivets on each plate's crown
+    const x = cx + fx * rx, y = top + pl * ph + 2.0 + fx * fx * 4; const nx = (x - cx) / rx, ny = (y - cy) / ry; if (nx * nx + ny * ny > 0.8) continue;
+    I.px(Math.round(x * k), Math.round(y * k), C[0], tag); I.px(Math.round(x * k) + 1, Math.round(y * k), C[3], tag); I.px(Math.round(x * k), Math.round(y * k) + 1, C[4], tag);
+  }
+}
+function ironHead(R, ex, ey, ux, uy, hh, hw, C, moss, tag = 6) {   // beveled maul head: striking caps, banded and riveted, moss on the crown
+  const k = R.k || 1, I = R.inner || R; const px = -uy, py = ux; const ext = hh + hw + 2;
+  const L = [-0.6, -0.8];
+  for (let Y = Math.floor((ey - ext) * k); Y <= Math.ceil((ey + ext) * k); Y++) for (let X = Math.floor((ex - ext) * k); X <= Math.ceil((ex + ext) * k); X++) {
+    const x = (X + 0.5) / k - ex, y = (Y + 0.5) / k - ey; const u = x * ux + y * uy, v = x * px + y * py;
+    if (Math.abs(u) > hh || Math.abs(v) > hw) continue; if (Math.abs(u) + Math.abs(v) > hh + hw - 3) continue;   // chamfered corners
+    const du = hh - Math.abs(u), dv = hw - Math.abs(v); const cap = dv < 6;
+    let n = null; if (du < 2 && du < dv) n = [ux * Math.sign(u), uy * Math.sign(u)]; else if (dv < 2) n = [px * Math.sign(v), py * Math.sign(v)];
+    let c = cap ? 2 : 1;
+    if (n) { const lit = -(n[0] * L[0] + n[1] * L[1]); c = lit > 0.35 ? 0 : lit < -0.35 ? 4 : 3; }
+    else if (cap && dv < 6 && dv > 5) c = 4;   // seam between cap and core
+    else if (!cap && (Math.abs(Math.abs(v) - 7) < 1.3)) c = 3;   // iron bands
+    else if (!cap && hsh(X, Y) > 0.88) c = 2; else if (cap && hsh(X, Y) > 0.9) c = 1;
+    I.px(X, Y, C[c], tag);
+  }
+  for (const v of [-7, 7]) for (const u of [-hh + 4, 0, hh - 4]) { const x = ex + ux * u + px * v, y = ey + uy * u + py * v; I.px(Math.round(x * k), Math.round(y * k), C[0], tag); }
+  for (let i = 0; i < 7; i++) {   // moss slung over the outer face, strands hanging world-down
+    const v = -hw + 7 + i * ((2 * hw - 14) / 6); const x = ex + ux * (hh - 1) + px * v, y = ey + uy * (hh - 1) + py * v;
+    R.ellipse(x, y, 3, 2, moss[0], tag); R.px(x - 1, y - 1, moss[1], tag); if (i % 2 === 0) R.line(x, y, x + 0.5, y + 3 + (i % 3) * 2, moss[0], 1, tag);
+  }
+}
 function legs(R, pts, col, w = 2) { for (const p of pts) R.stroke(p, w, Math.max(1, w - 1), col, 4); }
 
 // ---------- regular archetypes ----------
@@ -207,11 +246,10 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   for (let i = 0; i < 4; i++) { const ex = shx - 24 + i * 14, ey = shy - 30 + (i % 2) * 6; R.px(ex, ey, P.acc, 6); E.px(ex, ey, P.acc); }
   legs(R, [[[hipX + 8, hipY], [hipX + 18 + sw, hipY + 17], [hipX + 14 + sw, base - 1]]], carapL, 12);
   R.poly([[hipX + 6 + sw, base], [hipX + 26 + sw, base], [hipX + 22 + sw, base - 5], [hipX + 10 + sw, base - 6]], carapL, 4);
-  R.ellipse(hipX + 17 + sw, hipY + 16, 6, 5, rust, 2);   // knee guard
+  platedChest(R, hipX + 17 + sw, hipY + 16, 6, 5, ['#d8955c', '#a9592d', '#7c3b20', '#55271a', '#2b1418']);   // knee guard
   // rust armour: plated chest and belly segments
   const tx = hipX + 18 + lean * 0.6, ty = hipY - 22;
-  R.ellipse(tx, ty, 19, 24, rust, 2); R.ellipse(tx + 2, ty - 4, 13, 16, rustL, 2);
-  for (let k = 0; k < 4; k++) R.line(tx - 16, ty - 8 + k * 8, tx + 17, ty - 10 + k * 8, rustD, 1, 2);
+  platedChest(R, tx, ty, 19, 24, ['#d8955c', '#a9592d', '#7c3b20', '#55271a', '#2b1418']);
   // head: a bone skull mask with deep sockets and burning eyes, a great swept horn, mandibles
   const hx = tx + 20 + lean * 0.5, hy = ty - 24 + cr * 0.4 + (pose === 'stagger' ? 8 : 0);
   R.poly([[hx - 9, hy - 8], [hx - 6, hy - 26], [hx + 4, hy - 40], [hx + 16, hy - 46], [hx + 10, hy - 38], [hx + 4, hy - 26], [hx + 4, hy - 9]], boneD, 7);   // rhino horn, curling forward
@@ -227,13 +265,8 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   const sx = tx + 6, sy = ty - 12; const L = 60; const ux = Cc(rad(a)), uy = S(rad(a)); const ex = sx + ux * L, ey = sy + uy * L;
   R.stroke([[sx, sy], [sx + ux * 16, sy + uy * 16]], 11, 9, carapL, 4);
   R.line(sx + ux * 12, sy + uy * 12, ex, ey, wood, 4, 4);
-  const hw = 21, hh = 13; const px = -uy, py = ux; const corner = (u, v) => [ex + ux * u + px * v, ey + uy * u + py * v];
-  R.poly([corner(-hh, -hw), corner(hh, -hw), corner(hh, hw), corner(-hh, hw)], stone, 7);
-  R.poly([corner(-hh, -hw), corner(-hh + 4, -hw), corner(-hh + 4, hw), corner(-hh, hw)], stoneD, 7);
-  for (const v of [-hw + 5, hw - 7]) R.poly([corner(-hh, v), corner(hh, v), corner(hh, v + 2), corner(-hh, v + 2)], iron, 4);
-  const [r0x, r0y] = corner(-3, -8), [r1x, r1y] = corner(4, 0), [r2x, r2y] = corner(-3, 8);
-  R.line(r0x, r0y, r1x, r1y, P.acc, 1, 6); R.line(r1x, r1y, r2x, r2y, P.acc, 1, 6); E.line(r0x, r0y, r1x, r1y, P.acc); E.line(r1x, r1y, r2x, r2y, P.acc);
-  R.ellipse(sx + 2, sy - 2, 11, 9, rust, 2); R.ellipse(sx + 3, sy - 4, 7, 5, rustL, 2);   // pauldron
+  ironHead(R, ex, ey, ux, uy, 13, 21, ['#9c9aa8', '#5a5966', '#45444f', '#2a2932', '#17161c'], [moss, mossL]);
+  platedChest(R, sx + 2, sy - 2, 11, 9, ['#d8955c', '#a9592d', '#7c3b20', '#55271a', '#2b1418']);   // pauldron
   R.stroke([[sx + ux * 14, sy + uy * 14], [sx + ux * 20, sy + uy * 20]], 8, 8, carap, 4);   // gauntlet
   if (pose === 'stagger') { for (let i = 0; i < 4; i++) E.px(hx - 6 + i * 5, hy - 30 - (i % 2) * 3, P.acc); }
   return finish(f);

@@ -42,6 +42,18 @@ export function buildDetail(biome, feature, tone, seed) {
       x += span + 20;
     }
     statue(1150, H - 120, 560);
+    // a broken bell tower and a great overgrown tree break the arcade's rhythm
+    { const tx = 300, tw = 150, top = 150; r.rect(tx - tw / 2, top, tw, H - top, c0, 1);
+      for (let x = -tw / 2; x <= tw / 2; x += 6) { const j = Math.floor(Math.abs(Math.sin(x * 0.37) * 34) + R() * 22 + (x > 10 ? 40 : 0)); clearRect(Math.round(tx + x), top, 6, j); }
+      archOpening(tx, top + 120, 56, top + 230, true); archOpening(tx - 30, top + 320, 26, top + 380, false); archOpening(tx + 32, top + 320, 26, top + 380, false);
+      r.rect(tx - tw / 2 - 10, top + 250, tw + 20, 10, c0, 1); r.rect(Math.round(tx - tw / 2 + 2), top + 70, 1, H - top - 70, lit, 2);
+      vines(tx - tw / 2, tx + tw / 2, top + 60, 6, 120); }
+    { const gx = 1460, base = H; const trunk = (y) => 46 + Math.max(0, (y - (base - 150))) * 0.9 + Math.sin(y * 0.03) * 4;
+      for (let y = 60; y < base; y++) { const hw = trunk(y); const off = Math.sin(y * 0.012) * 18; r.rect(Math.round(gx + off - hw), y, Math.round(hw * 2), 1, c0, 1); }
+      for (let i = 0; i < 6; i++) { const sd = i % 2 ? 1 : -1; const y = base - 40 - R() * 60; r.stroke([[gx + sd * 40, y], [gx + sd * (110 + R() * 90), base - 10 + R() * 10]], 26, 8, c0, 1); }   // flaring roots
+      for (let i = 0; i < 5; i++) { const sd = i % 2 ? 1 : -1; const y = 120 + i * 60; r.stroke([[gx, y + 30], [gx + sd * (120 + R() * 120), y - 40 - R() * 60]], 22, 6, c0, 1); }   // boughs
+      for (let i = 0; i < 9; i++) { const cx = gx + (R() - 0.5) * 520, cy = 40 + R() * 150; r.ellipse(cx, cy, 70 + R() * 60, 34 + R() * 24, c0, 1); for (let x = cx - 60; x < cx + 60; x += 3) if (R() < 0.5) r.rect(Math.round(x), Math.round(cy + 20), 2, Math.round(20 + R() * 70), c0, 1); }   // canopy with hanging moss
+      for (let y = 200; y < base - 20; y += 3) r.px(Math.round(gx + Math.sin(y * 0.012) * 18 - trunk(y) + 3), y, lit, 2); }
     for (let i = 0; i < 6; i++) {   // moss curtains hanging from unseen beams
       const cx = 100 + i * 270 + R() * 80, w = 120 + R() * 120, y = 60 + R() * 120;
       r.rect(cx - w / 2 - 10, y - 10, w + 20, 12, c0, 1);

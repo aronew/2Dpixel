@@ -113,12 +113,21 @@ export function buildDecor(biome, meta, seed = 1) {
     for (let i = 0; i < 14; i++) { const yy = brk + 20 + i * ((h - brk - 40) / 14); const xx = cx + Math.sin(i * 1.3) * sw * 0.9; r.ellipse(xx, yy, 5 + (i % 3), 3.5, leafC, 1); }
     push('fgUp', r);
   }
-  for (let v = 0; v < 3; v++) {   // vine curtains
-    const w = 70 + v * 22, h = 210 + v * 50; const r = new Raster(w, h); const n = 5 + v * 2;
-    r.rect(0, 0, w, 16, fgc, 1); for (let x = 0; x < w; x += 6) r.ellipse(x + 3, 16, 5 + (x * 7) % 4, 5 + (x * 13) % 7, fgc, 1);   // a lumpy overhang the strands hang from
-    for (let i = 0; i < n; i++) { const x0 = 4 + (i / (n - 1)) * (w - 8); const L = h * (0.45 + R0() * 0.55); const amp = 2 + R0() * 4;
-      const pts = []; for (let y = 0; y <= L; y += 6) pts.push([x0 + Math.sin(y * 0.05 + i) * amp, y]); r.stroke(pts, 3, 1.5, fgc, 1);
-      for (let y = 10; y < L - 6; y += 9 + Math.floor(R0() * 6)) { const xx = x0 + Math.sin(y * 0.05 + i) * amp; const sd = (y / 9) % 2 ? 1 : -1; r.ellipse(xx + sd * 3, y, 3.5, 2, leafC, 1); } }
+  const leafH = mixc(fgc, hex(S.leafL), 0.32);
+  for (let v = 0; v < 5; v++) {   // vine curtains: uneven spacing and lengths, kinked strands, leaves of several sizes, root tangles
+    const w = 60 + Math.floor(R0() * 70), h = 190 + Math.floor(R0() * 130); const r = new Raster(w, h); const n = 3 + Math.floor(w / 18 + R0() * 3);
+    r.rect(0, 0, w, 14, fgc, 1); for (let x = 0; x < w; x += 5) r.ellipse(x + 3, 14, 4 + R0() * 4, 3 + R0() * 8, fgc, 1);   // lumpy overhang
+    const xs = []; for (let i = 0; i < n; i++) xs.push(4 + R0() * (w - 8)); xs.sort((p, q) => p - q);
+    xs.forEach((x0, i) => {
+      const L = h * (0.3 + Math.pow(R0(), 0.7) * 0.7); const amp = 1.5 + R0() * 5, f1 = 0.03 + R0() * 0.05, f2 = 0.11 + R0() * 0.08, ph = R0() * 6; const th = R0() < 0.3 ? 4 : R0() < 0.6 ? 3 : 2;
+      const X = (y) => x0 + Math.sin(y * f1 + ph) * amp + Math.sin(y * f2 + ph * 2) * amp * 0.35;
+      const pts = []; for (let y = 0; y <= L; y += 5) pts.push([X(y), y]); r.stroke(pts, th, 1, fgc, 1);
+      let y = 8 + R0() * 10; while (y < L - 5) { const sd = R0() < 0.5 ? 1 : -1; const big = R0() < 0.25; const lw = big ? 4.5 : 2.5 + R0() * 1.5;
+        r.ellipse(X(y) + sd * (lw - 0.5), y, lw, big ? 2.6 : 1.8, leafC, 1); if (big) r.ellipse(X(y) + sd * (lw - 1.5), y - 1, lw * 0.55, 1, leafH, 1);
+        y += 7 + R0() * 13; }
+      if (R0() < 0.3) { for (let k = 0; k < 4; k++) r.stroke([[X(L), L], [X(L) + (R0() - 0.5) * 10, L + 4 + R0() * 8], [X(L) + (R0() - 0.5) * 14, L + 10 + R0() * 10]], 2, 1, fgc, 1); }   // root tangle
+      else r.ellipse(X(L), L, 2, 2.5, leafC, 1);
+    });
     push('fgDown', r);
   }
   for (let v = 0; v < 2; v++) {   // chains with a hanging cage or hook

@@ -33,7 +33,9 @@ await frame(() => {
   const g = __game; g.save.flags = {}; g.loadRoom('mossbound_22', {}); __sim(3);
   const A = g.arenaDef; const p = g.player; p.x = A.x - 5; p.y = A.y; p.invul = 99; __sim(200);
   const b = g.boss; if (b) { b.hurt(40, 1, 0, 'needle'); }
-  __sim(70); p.invul = 0; p.face = Math.sign((b ? b.x : A.x) - p.x) || 1; __sim(1, [], ['attack']); __sim(3); if (b) b.flash = 0; for (const e of g.enemies) e.flash = 0;
+  __sim(40); if (b) for (let i = 0; i < 600; i++) { __sim(1); if (b.ground && b.state === 'charge' && b.sub === 0 && b.st > 0.2) break; }
+  if (b) { const side = p.x < b.x ? -1 : 1; const fx = b.x + side * 3.4; if (g.room.solid(Math.floor(fx), Math.floor(b.y) - 1) && !g.room.solid(Math.floor(fx), Math.floor(b.y))) { p.x = fx; p.y = b.y; p.vy = 0; } }
+  p.invul = 0; p.face = Math.sign((b ? b.x : A.x) - p.x) || 1; __sim(1, [], ['attack']); __sim(2); if (b) b.flash = 0; for (const e of g.enemies) e.flash = 0;
 }, prefix + '_3.png');
 // 4. second biome: violet catacombs with enemies
 await frame((s) => {

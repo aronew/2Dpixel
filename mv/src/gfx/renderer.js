@@ -12,9 +12,11 @@ const MAXL = 40;
 const spriteVS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 const spriteFS = `
 uniform sampler2D map; uniform vec4 uvr; uniform float flip; uniform vec3 tint; uniform float flash; uniform vec3 flashCol;
-uniform float alpha; uniform float mode; uniform float dissolve; uniform float glowMul;
+uniform float alpha; uniform float mode; uniform float dissolve; uniform float glowMul; uniform float lit;
+uniform vec2 rimDir; uniform vec3 rimCol; uniform float rimAmt; uniform vec2 fpx;
 varying vec2 vUv;
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+float aAt(vec2 q){ if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) return 0.0; return texture2D(map, uvr.xy + q * uvr.zw).a; }
 void main(){
   vec2 uv = vUv; if (flip > 0.5) uv.x = 1.0 - uv.x;
   vec4 c = texture2D(map, uvr.xy + uv * uvr.zw);
@@ -24,9 +26,20 @@ void main(){
   }
   if (c.a < 0.5) discard;
   if (dissolve > 0.0 && h21(floor(gl_FragCoord.xy)) < dissolve) discard;
-  if (mode > 0.5) { gl_FragColor = vec4(flashCol * flash * 0.08, 1.0); return; }   // occluder in emissive scene
+  // rim light: silhouette pixels facing the key light take its colour (selective outline)
+  float rim = 0.0;
+  if (rimAmt > 0.0) {
+    vec2 d = rimDir; if (flip > 0.5) d.x = -d.x;
+    vec2 sd = vec2(d.x > 0.3 ? 1.0 : d.x < -0.3 ? -1.0 : 0.0, d.y > 0.3 ? 1.0 : d.y < -0.3 ? -1.0 : 0.0);
+    float ex = (sd.x != 0.0 && aAt(uv + vec2(sd.x * fpx.x, 0.0)) < 0.5) ? abs(d.x) : 0.0;
+    float ey = (sd.y != 0.0 && aAt(uv + vec2(0.0, sd.y * fpx.y)) < 0.5) ? abs(d.y) : 0.0;
+    float ed = (sd.x != 0.0 && sd.y != 0.0 && aAt(uv + sd * fpx) < 0.5) ? 0.8 : 0.0;
+    rim = clamp(max(max(ex, ey), ed) * 1.25, 0.0, 1.0);
+  }
+  if (mode > 0.5) { gl_FragColor = vec4(flashCol * flash * 0.08 + rimCol * rim * rimAmt * 0.5, 1.0); return; }   // occluder in emissive scene
   vec3 col = mix(c.rgb * tint, flashCol, flash * 0.6);
-  gl_FragColor = vec4(col, 1.0);
+  col = mix(col, rimCol, rim * rimAmt);
+  gl_FragColor = vec4(col, lit);
 }`;
 
 const tileFS = `
@@ -47,6 +60,7 @@ float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)) + seed) * 43758.54
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
 float F(vec2 p){ return texture2D(grid, p / (T * gsize)).r; }
+float DF(vec2 p){ return (texture2D(grid, p / (T * gsize)).g * 255.0 / 28.0 - 0.5) * T; }
 // voronoi stones: x = distance to the seam (cell units), y = stone id
 vec2 vor(vec2 p, float sc){ vec2 g = floor(p / sc), f = fract(p / sc); float d1 = 8.0, d2 = 8.0, id = 0.0;
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)); vec2 r = o + vec2(h2(g + o), h2(g + o + 19.7)) * 0.8 + 0.1 - f; r.y *= 1.35; float dd = dot(r, r);
@@ -81,6 +95,7 @@ void main(){
   s += up * bl;
   if (s < 0.5) discard;
   float d = (s - 0.5) / max(gl, 0.004);               // px inside the edge
+  float dz = min(d, max(DF(p), 0.0) + 10.0);          // the same, but smooth deep inside masses
   // embedded glowing crystals / spores near the edge
   vec2 gc = floor(p / 26.0); float gh = h2(gc + 5.7);
   float gem = 0.0;
@@ -99,7 +114,18 @@ void main(){
   float st2 = stoneAt(p + 400.0, 36.0);
   float root = abs(sin(p.x * 0.045 + vn(p * 0.02) * 6.0) * 30.0 - mod(p.y, 60.0) + 30.0) < 1.2 && vn(p * 0.013 + 5.0) > 0.55 ? 1.0 : 0.0;
   vec3 inner = rock * 0.88 + (rim - rock) * (0.12 + 0.1 * st2 + 0.12 * root);
-  col = mix(col, inner, smoothstep(12.0, 34.0, d));
+  col = mix(col, inner, smoothstep(12.0, 34.0, dz));
+  // far from any edge the mass falls away to near-black, with only the ghost of big stones
+  col = mix(col, deep * 0.62 + (rim - rock) * 0.035 * st2, smoothstep(40.0, 120.0, dz));
+  // the odd buried bone or skull in the band just inside an edge
+  vec2 bc = floor(p / 46.0); float fos = 0.0;
+  if (h2(bc + 11.3) > 0.78 && d > 7.0 && dz < 30.0) {
+    vec2 c0 = bc * 46.0 + 10.0 + vec2(h2(bc + 2.2), h2(bc + 4.4)) * 26.0; vec2 rel = floor(p) - floor(c0);
+    if (h2(bc + 9.9) > 0.55) { float sk = length(rel * vec2(1.0, 1.2)); if (sk < 4.6) fos = (length(rel - vec2(-2.0, 0.6)) < 1.3 || length(rel - vec2(2.0, 0.6)) < 1.3 || (rel.y < -2.5 && mod(rel.x, 2.0) < 1.0)) ? 0.35 : 1.0; }
+    else { float an = h2(bc + 6.6) * 3.14159; vec2 ax = vec2(cos(an), sin(an)); float tt = clamp(dot(rel, ax), -7.0, 7.0); float dist = length(rel - ax * tt);
+      float knob = min(length(rel - ax * 7.5), length(rel + ax * 7.5)); if (dist < 1.2 || knob < 2.0) fos = 1.0; }
+  }
+  if (fos > 0.0) col = mix(col, mix(rock, vec3(0.66, 0.61, 0.52), 0.5) * (fos > 0.5 ? 1.0 : 0.4), 0.8);
   // inner bands: a lit rim, then a soft lighter band
   float lightDir = 0.55 + 0.45 * n.y;
   if (d < 7.0) col = mix(col, mix(rock, rim, 0.5), (1.0 - d / 7.0) * 0.42 * lightDir);
@@ -143,7 +169,8 @@ void main(){
   }
   if (masonry > 0.0) {   // brick courses: 7px rows, 15px stones, staggered, each stone a slightly different value
     float row = floor(p.y / 7.0); float sx = p.x + mod(row, 2.0) * 7.0; float joint = (mod(p.y, 7.0) < 1.0 || mod(sx, 15.0) < 1.0) ? 1.0 : 0.0;
-    float sv = lh(vec2(floor(sx / 15.0), row)); col *= 1.0 - joint * 0.22 * masonry + (sv - 0.5) * 0.12 * masonry + (mod(p.y, 7.0) > 5.0 ? 0.05 : 0.0) * masonry;
+    float mk = smoothstep(0.38, 0.62, lvn(p * 0.011 + 3.7)) * masonry;   // brick only shows in organic patches, never a pasted panel
+    float sv = lh(vec2(floor(sx / 15.0), row)); col *= 1.0 - joint * 0.22 * mk + (sv - 0.5) * 0.12 * mk + (mod(p.y, 7.0) > 5.0 ? 0.05 : 0.0) * mk;
   }
   col *= dim;
   vec3 hz = mix(haze, cool, coolAmt);
@@ -215,6 +242,7 @@ void main(){
   float lum = max(max(L.r, L.g), L.b) + 1e-4;
   float q = mix(lum, floor(lum * 16.0 + bayer4(np) * 0.9) / 16.0, step(0.5, litK));
   vec3 col = alb * L * (q / lum);
+  if (litK > 1.5) col = alb;                      // unlit albedo (crisp effects)
   // light shafts from above, drifting
   if (rays > 0.0) {
     float x = (wp.x * 0.9 + wp.y * 0.35) * 0.011;
@@ -225,7 +253,7 @@ void main(){
   // drifting fog banks, lit by the lights
   float f = fbm(wp * 0.0045 + vec2(time * 0.012, time * 0.004));
   float f2 = fbm(wp * 0.013 - vec2(time * 0.025, -time * 0.008));
-  float bank = smoothstep(0.42, 0.85, f * 0.72 + f2 * 0.42) * fogAmt * (1.0 - 0.72 * litK);
+  float bank = smoothstep(0.42, 0.85, f * 0.72 + f2 * 0.42) * fogAmt * (1.0 - 0.72 * min(litK, 1.0));
   col = mix(col, fogCol * (0.5 + ambient * 0.5) + acc * fogCol * 1.4, clamp(bank, 0.0, 0.7));
   // emissive + bloom
   vec3 bl = texture2D(tB1, vUv).rgb * 0.9 + texture2D(tB2, vUv).rgb * 0.8;
@@ -316,7 +344,8 @@ export class Renderer {
   sprite(sheet, opt = {}) {
     const u = {
       map: { value: sheet.tex }, uvr: { value: new THREE.Vector4(0, 0, 1, 1) }, flip: { value: 0 }, tint: { value: new THREE.Vector3(1, 1, 1) },
-      flash: { value: 0 }, flashCol: { value: new THREE.Vector3(1, 1, 1) }, alpha: { value: opt.alpha ?? 1 }, mode: { value: 0 }, dissolve: { value: 0 }, glowMul: { value: opt.glowMul ?? 1 },
+      flash: { value: 0 }, flashCol: { value: new THREE.Vector3(1, 1, 1) }, alpha: { value: opt.alpha ?? 1 }, mode: { value: 0 }, dissolve: { value: 0 }, glowMul: { value: opt.glowMul ?? 1 }, lit: { value: opt.lit ?? 1 },
+      rimDir: { value: new THREE.Vector2(0, 1) }, rimCol: { value: new THREE.Vector3(1, 1, 1) }, rimAmt: { value: 0 }, fpx: { value: new THREE.Vector2(1 / sheet.fw, 1 / sheet.fh) },
     };
     const glow = !!opt.glow;
     const mat = new THREE.ShaderMaterial({ vertexShader: spriteVS, fragmentShader: spriteFS, uniforms: u, transparent: glow, depthWrite: !glow, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending });
@@ -339,7 +368,7 @@ export class Renderer {
       const fx = (i % cols) * sh.fw, fy = Math.floor(i / cols) * sh.fh; const W = sh.tex.image.width, H = sh.tex.image.height;
       u.uvr.value.set(fx / W, 1 - (fy + sh.fh) / H, sh.fw / W, sh.fh / H);
     };
-    s.setSheet = (sh) => { s.sheet = sh; u.map.value = sh.tex; m.scale.set(sh.fw / 2, sh.fh / 2, 1); if (occ) occ.scale.copy(m.scale); s.frame = -1; };
+    s.setSheet = (sh) => { s.sheet = sh; u.map.value = sh.tex; u.fpx.value.set(1 / sh.fw, 1 / sh.fh); m.scale.set(sh.fw / 2, sh.fh / 2, 1); if (occ) occ.scale.copy(m.scale); s.frame = -1; };
     s.place = (x, y, flip) => {     // x,y = world px of the anchor point (y up)
       const sh = s.sheet; s.x = x; s.y = y; s.flipX = !!flip;
       const ax = flip ? sh.fw - sh.ax : sh.ax;
@@ -369,7 +398,18 @@ export class Renderer {
   }
   // ---------- procedural terrain ----------
   terrainMesh(cells, W, H, opt) {
-    const tex = new THREE.DataTexture(cells, W, H, THREE.RedFormat, THREE.UnsignedByteType);
+    // R = solid, G = chamfer distance to open air (tiles x 28), so interiors can fade smoothly far from any edge
+    const data = new Uint8Array(W * H * 2);
+    const fill = () => {
+      const dist = new Float32Array(W * H); const INF = 1e6;
+      for (let i = 0; i < W * H; i++) dist[i] = cells[i] > 127 ? INF : 0;
+      const relax = (x, y, nx, ny, w) => { if (nx < 0 || ny < 0 || nx >= W || ny >= H) return; const v = dist[ny * W + nx] + w; if (v < dist[y * W + x]) dist[y * W + x] = v; };
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { relax(x, y, x - 1, y, 1); relax(x, y, x, y - 1, 1); relax(x, y, x - 1, y - 1, 1.414); relax(x, y, x + 1, y - 1, 1.414); }
+      for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { relax(x, y, x + 1, y, 1); relax(x, y, x, y + 1, 1); relax(x, y, x + 1, y + 1, 1.414); relax(x, y, x - 1, y + 1, 1.414); }
+      for (let i = 0; i < W * H; i++) { data[i * 2] = cells[i]; data[i * 2 + 1] = Math.min(255, Math.round((dist[i] >= INF ? 9 : dist[i]) * 28)); }
+    };
+    fill();
+    const tex = new THREE.DataTexture(data, W, H, THREE.RGFormat, THREE.UnsignedByteType); tex.unpackAlignment = 1;
     tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true; tex.flipY = false;
     const T = opt.T; const pad = 24 * T;
     const geo = new THREE.PlaneGeometry(W * T + pad * 2, H * T + pad * 2); geo.translate(W * T / 2, H * T / 2, opt.z || 0);
@@ -381,7 +421,7 @@ export class Renderer {
       const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: terrVS, fragmentShader: terrFS, uniforms: u })); m.frustumCulled = false; return m;
     };
     const a = mk(0), e = mk(1);
-    return { a, e, geo, tex, dispose: () => { geo.dispose(); tex.dispose(); a.material.dispose(); e.material.dispose(); } };
+    return { a, e, geo, tex, refresh: () => { fill(); tex.needsUpdate = true; }, dispose: () => { geo.dispose(); tex.dispose(); a.material.dispose(); e.material.dispose(); } };
   }
   // ---------- parallax layer ----------
   layer(tex, opt) {

@@ -6,38 +6,44 @@ import { hex } from '../core/util.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 
-// --- slash crescent sheet: 4 frames x side/up/down, drawn as a bright leading edge over a coloured body ---
+// --- slash crescent sheet: hand-stepped pixel crescents (white edge, pale cyan, sky, deep blue), tapered at
+// both tips and held in front of the hero. Rows: side (sweeps down), side (sweeps up, combo), up, down. ---
 function slashSheet() {
-  const FW = 160, FH = 160, PX = 80, PY = 80; const frames = [];
-  const shape = (k) => {   // k: frame 0..3
+  const FW = 168, FH = 168, PX = 84, PY = 84; const frames = [];
+  const RAMP = [[255, 255, 255, 255], [200, 238, 255, 255], [112, 176, 238, 255], [50, 84, 172, 255]];
+  const draw = (dirRot, k, rev) => {
     const R = new Raster(FW, FH);
-    return { R, k };
-  };
-  const draw = (dirRot, k) => {
-    const { R } = shape(k);
-    const thin = [1, 1, 0.62, 0.32][k]; const yClip = [[-60, 14], [-60, 60], [-26, 60], [0, 60]][k];
+    const rx = 62, ry = 44, cx = -6, cy = -4, TM = 1.1;          // ellipse in the canonical right-facing frame (y down)
+    const head = [0.62, 1.0, 1.0, 1.0][k], tail = [0.0, 0.0, 0.28, 0.58][k];
+    const thick = [0.3, 0.36, 0.24, 0.12][k], shift = [0, 0, 1, 2][k];
     for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
-      // inverse-rotate into the canonical right-facing frame
       let dx = x + 0.5 - PX, dy = y + 0.5 - PY;
       if (dirRot === 1) { const t = dx; dx = -dy; dy = t; }        // up
       else if (dirRot === 2) { const t = dx; dx = dy; dy = -t; }   // down
-      if (dx < -10) continue; if (dy < yClip[0] || dy > yClip[1]) continue;
-      const a = ((dx + 8) / 70) ** 2 + (dy / 50) ** 2; if (a > 1) continue;
-      const bx = -26 + (1 - thin) * 40, b = ((dx - bx) / 66) ** 2 + ((dy - 4) / 46) ** 2; if (b < 1) continue;
-      const edge = 1 - a;
-      // speed streaks: thin radial bands, inner ones broken into dashes with a jagged trailing end
-      const band = Math.floor(edge * 22); const hb = ((band * 73 + dirRot * 11) % 17) / 17;
-      const trail = dy < yClip[0] + 10 + hb * 26 + k * 6;
-      if (edge > 0.2 && (band % 3 === 2)) continue;
-      if (edge > 0.34 && (trail || ((Math.floor((dy + 60) / (5 + hb * 6)) + band) % 4 === 0))) continue;
-      if (k >= 2 && edge > 0.12 && ((x + y + band) % (k === 2 ? 3 : 2) === 0)) continue;
-      if (k === 3 && ((x + y) & 1)) continue;
-      const col = edge < 0.07 ? [255, 255, 255, 255] : edge < 0.16 ? [214, 240, 255, 255] : edge < 0.3 ? [120, 180, 228, 255] : [52, 92, 160, 255];
-      R.px(x, y, col, 1);
+      const ex = (dx - cx) / rx, ey = (dy - cy) / ry; if (ex <= 0) continue;
+      const r = Math.hypot(ex, ey); if (r > 1) continue;
+      const th = Math.atan2(ey, ex); if (Math.abs(th) > TM) continue;
+      let sw = (th + TM) / (2 * TM); if (rev) sw = 1 - sw;          // 0 = where the sweep starts
+      if (sw < tail || sw > head) continue;
+      const span = (sw - tail) / (head - tail);
+      const prof = Math.pow(Math.sin(Math.PI * Math.min(1, span * (k === 0 ? 0.62 : 1) + (k === 0 ? 0.38 : 0))), 0.75) * Math.pow(Math.min(1, span * 3.5), 0.6);
+      const t = thick * prof; if (t < 0.018) continue;
+      const u = (1 - r) / t; if (u > 1) {
+        // two broken wind lines trailing inside the crescent
+        if (k === 1 || k === 2) { const w = (1 - r - t); const lane = Math.round(w / 0.055); if (lane >= 1 && lane <= 2 && Math.abs(w - lane * 0.055) < 0.012 && span > 0.25 + lane * 0.12 && ((Math.floor(span * 26) + lane) % 4 !== 0)) R.px(x, y, RAMP[Math.min(3, 2 + lane - 1 + shift)], 1); }
+        continue;
+      }
+      let band = u < 0.24 ? 0 : u < 0.46 ? 1 : u < 0.72 ? 2 : 3;
+      band = Math.min(3, band + shift);
+      if (k === 3 && ((x + y) & 1) && band === 3) continue;
+      R.px(x, y, RAMP[band], 1);
     }
     frames.push(R);
   };
-  for (const d of [0, 1, 2]) for (let k = 0; k < 4; k++) draw(d, k);
+  for (let k = 0; k < 4; k++) draw(0, k, false);
+  for (let k = 0; k < 4; k++) draw(0, k, true);
+  for (let k = 0; k < 4; k++) draw(1, k, false);
+  for (let k = 0; k < 4; k++) draw(2, k, false);
   const s = sheetOf(frames, 4); return { ...s, ax: PX, ay: PY };
 }
 
@@ -48,7 +54,7 @@ export class FX {
     this.G.p.position.z = 160; this.M.p.position.z = 150;
     this.parts = [];
     const sl = slashSheet(); this.slashSheet = { ...sl, tex: R.tex(sl.canvas, 'slash') };
-    this.slashPool = []; for (let i = 0; i < 6; i++) { const s = R.sprite(this.slashSheet, { glow: true, z: 210, glowMul: 0.85 }); s.show(false); s.t = 1; this.slashPool.push(s); }
+    this.slashPool = []; for (let i = 0; i < 6; i++) { const s = R.sprite(this.slashSheet, { z: 210, lit: 2, occlude: false }); s.g = R.sprite(this.slashSheet, { glow: true, z: 210, glowMul: 0.32 }); s.show(false); s.g.show(false); s.t = 1; this.slashPool.push(s); }
     this.ghosts = []; this.ambient = []; this.ambT = 0;
   }
   setHero(heroSheetGlow) {
@@ -58,10 +64,8 @@ export class FX {
   add(p) { if (this.parts.length > 9000) return; p.t = 0; p.max = p.life; p.size ??= 2; p.grav ??= 0; p.drag ??= 0; this.parts.push(p); return p; }
   // ---------- presets ----------
   slash(x, y, dir, face, combo) {   // x,y = hero pivot px
-    const s = this.slashPool.find((q) => q.t >= 0.2) || this.slashPool[0];
-    s.t = 0; s.dir = dir; s.face = face; s.x = x; s.y = y; s.combo = combo; s.show(true);
-    const off = dir === 'up' ? 4 : dir === 'down' ? 8 : 0; s.base = off;
-    s.u.tint.value.set(1, 1, 1); s.u.alpha.value = 1.0;
+    const s = this.slashPool.find((q) => q.t >= 0.19) || this.slashPool[0];
+    s.t = 0; s.dir = dir; s.face = face; s.x = x; s.y = y; s.combo = combo; s.show(true); s.g.show(true);
   }
   ghost(frame, x, y, flip, col = [0.35, 0.8, 1.0], a = 0.7, life = 0.22) {
     const s = this.ghosts.find((q) => q.t <= 0); if (!s) return; s.t = life; s.life = life; s.a = a; s.setFrame(frame); s.place(x, y, flip); s.u.tint.value.set(...col); s.u.alpha.value = a; s.show(true);
@@ -111,7 +115,7 @@ export class FX {
     }
   }
   clearAmbient() { this.ambient.length = 0; }
-  clear() { this.parts.length = 0; this.ambient.length = 0; for (const s of this.slashPool) { s.t = 1; s.show(false); } for (const g of this.ghosts) { g.t = 0; g.show(false); } }
+  clear() { this.parts.length = 0; this.ambient.length = 0; for (const s of this.slashPool) { s.t = 1; s.show(false); s.g.show(false); } for (const g of this.ghosts) { g.t = 0; g.show(false); } }
 
   update(dt) {
     const room = this.g.room; const hero = this.g.player;
@@ -128,13 +132,12 @@ export class FX {
     }
     this.parts = this.parts.filter((p) => p.t < p.max);
     for (const s of this.slashPool) {
-      if (s.t >= 0.2) { if (s.vis) s.show(false); continue; }
-      s.t += dt; const k = Math.min(3, Math.floor(s.t / 0.045)); const base = s.dir === 'up' ? 4 : s.dir === 'down' ? 8 : 0;
-      s.setFrame(base + k); const hx = this.g.player.x * 32, hy = this.g.player.y * 32;
-      const px = s.dir === 'side' ? hx + s.face * 6 : hx, py = s.dir === 'up' ? hy + 40 : s.dir === 'down' ? hy + 24 : hy + 30;
-      s.place(Math.round(px), Math.round(py), s.dir === 'side' ? s.face < 0 : s.face < 0);
-      s.u.alpha.value = s.t > 0.13 ? 0.6 : 1.0;
-      if (s.combo && s.dir === 'side') { s.u.flip.value = s.face < 0 ? 1 : 0; }
+      if (s.t >= 0.19) { if (s.vis) { s.show(false); s.g.show(false); } continue; }
+      s.t += dt; const k = s.t < 0.03 ? 0 : s.t < 0.1 ? 1 : s.t < 0.15 ? 2 : 3; const base = s.dir === 'up' ? 8 : s.dir === 'down' ? 12 : s.combo ? 4 : 0;   // the full crescent holds longest
+      const hx = this.g.player.x * 32, hy = this.g.player.y * 32;
+      const px = s.dir === 'side' ? hx + s.face * 4 : hx, py = s.dir === 'up' ? hy + 34 : s.dir === 'down' ? hy + 18 : hy + 32;
+      for (const q of [s, s.g]) { q.setFrame(base + k); q.place(Math.round(px), Math.round(py), s.face < 0); }
+      s.g.u.alpha.value = k < 2 ? 1 : 0.5;
     }
     for (const g of this.ghosts) { if (g.t <= 0) { if (g.vis) g.show(false); continue; } g.t -= dt; g.u.alpha.value = g.a * Math.max(0, g.t / g.life); if (g.t <= 0) g.show(false); }
   }
@@ -149,10 +152,10 @@ export class FX {
         let s = p.size; if (p.fadeShrink && life < 0.5) s = Math.max(1, s - 1);
         if (!glow && p.fadeShrink && life < 0.25) continue;
         if (p.disc) {   // impact star: a small hot core and four tapered rays (long along the hit, short across it)
-          const r = p.disc * (0.55 + 0.45 * life); const rc = Math.max(2, r * 0.32); const st = 2;
+          const r = p.disc * (0.55 + 0.45 * life); const rc = Math.max(2, r * 0.2); const st = 2;
           for (let yy = -rc; yy <= rc; yy += st) for (let xx = -rc; xx <= rc; xx += st) if (xx * xx + yy * yy <= rc * rc) put(p.x + xx, p.y + yy, p.c, st, a);
-          for (let k = 0; k < 4; k++) { const an = p.rot + k * Math.PI / 2; const L = r * (k % 2 ? 0.9 : 2.0) * (0.6 + 0.4 * life); const cx = Math.cos(an), cy = Math.sin(an);
-            for (let d = rc; d < L; d += 2) { const f = 1 - d / L; put(p.x + cx * d, p.y + cy * d, p.c, f > 0.55 ? 3 : f > 0.2 ? 2 : 1, a); } }
+          for (let k = 0; k < 4; k++) { const an = p.rot + k * Math.PI / 2; const L = r * (k % 2 ? 0.8 : 1.8) * (0.6 + 0.4 * life); const cx = Math.cos(an), cy = Math.sin(an);
+            for (let d = rc; d < L; d += 1) { const f = 1 - d / L; put(Math.round(p.x + cx * d), Math.round(p.y + cy * d), p.c, f > 0.6 ? 2 : 1, a * 0.9); } }
           continue; }
         if (p.ring) { const r = p.ring[0] + (p.ring[1] - p.ring[0]) * (1 - life * life); const nn = Math.max(8, Math.floor(r * 0.9)); for (let i = 0; i < nn; i++) { const an = (i / nn) * Math.PI * 2; put(p.x + Math.cos(an) * r, p.y + Math.sin(an) * r, p.c, p.size, a); } continue; }
         if (p.streak || p.trail) { const L = p.sl || 2; const sp = Math.hypot(p.vx, p.vy) || 1; const steps = Math.min(8, Math.ceil(sp * 0.012 * L)); for (let i = 0; i <= steps; i++) put(p.x - p.vx / sp * i * 2, p.y - p.vy / sp * i * 2, p.c, Math.max(1, s - (i > steps / 2 ? 1 : 0)), a * (1 - i / (steps + 1))); continue; }

@@ -66,6 +66,12 @@ r = await ev(() => {
 });
 check('death returns to bench and leaves a shade', r.masks > 0 && !!r.shade, r);
 
+// slashes in every direction (and the combo row) render without errors and hit an enemy
+r = await page.evaluate(() => { try { const g = __game; g.loadRoom('mossbound_08', {}); __sim(5); const e = g.enemies[0]; const p = g.player; p.x = e.x - 1.8; p.y = e.y; p.face = 1; p.invul = 99; const hp0 = e.hp;
+  for (const held of [[], [], ['up'], []]) { __sim(1, held, ['attack']); __sim(22, held); }
+  p.y += 3; p.vy = 0; __sim(1, ['down'], ['attack']); __sim(20); return { ok: true, hit: e.hp < hp0 || e.dead }; } catch (err) { return { ok: false, err: String(err) }; } });
+check('slashes render and connect', r.ok && r.hit, r);
+
 check('no page errors', errs.length === 0, errs.slice(0, 5));
 await browser.close();
 process.exit(fail ? 1 : 0);

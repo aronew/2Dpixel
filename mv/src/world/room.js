@@ -116,7 +116,7 @@ export class Room {
     for (const gr of this.groups[BRK]) gr.open = !!save.flags[gr.key];
     for (const t of [SEAL, LGATE, BRK]) for (const gr of this.groups[t]) for (const [x, y] of gr.cells) this.grid[y * this.W + x] = gr.open ? AIR : t;
   }
-  openGroup(gr) { gr.open = true; for (const [x, y] of gr.cells) { this.grid[y * this.W + x] = AIR; if (this.terrCells) this.terrCells[y * this.W + x] = 0; } if (this.terrTex) this.terrTex.needsUpdate = true; }
+  openGroup(gr) { gr.open = true; for (const [x, y] of gr.cells) { this.grid[y * this.W + x] = AIR; if (this.terrCells) this.terrCells[y * this.W + x] = 0; } if (this.terrRefresh) this.terrRefresh(); }
 
   // ---------- art ----------
   build(R) {
@@ -126,7 +126,7 @@ export class Room {
     for (let i = 0; i < W * H; i++) { const c = this.grid[i]; cells[i] = c === ROCK || c === SPIKE || c === BRK ? 255 : 0; }
     const st = this.style; const rk = meta.rockPx ? meta.rockPx.slice(0, 3) : hex(meta.rock);
     const tm = R.terrainMesh(cells, W, H, { T, z: 0, seed: (hashStr(this.id) % 997) * 0.013, rock: rk, rim: mixc(hex(meta.rim), hex(st.leafL), 0.25), moss: hex(st.leaf), mossL: hex(st.leafL), deep: mixc(rk, [0, 0, 0], 0.45), drip: st.drip ?? 0.42, blades: st.blades ?? 0.3, glow: hex(st.glow), gemAmt: st.gems ?? 0.05 });
-    R.sceneA.add(tm.a); R.sceneE.add(tm.e); this.meshes.push(tm.a, tm.e); this.disposers.push(tm.dispose); this.terrCells = cells; this.terrTex = tm.tex;
+    R.sceneA.add(tm.a); R.sceneE.add(tm.e); this.meshes.push(tm.a, tm.e); this.disposers.push(tm.dispose); this.terrCells = cells; this.terrTex = tm.tex; this.terrRefresh = tm.refresh;
     this.buildLayers(R); this.buildDecor(R); this.buildLights();
   }
   buildLayers(R) {
