@@ -387,7 +387,7 @@ export class Game {
     if (!e.spec.doNotGiveSilk) this.gainSilk(11);
     sfx(res === 'kill' ? 'kill' : 'hit', clamp((e.x - this.player.x) / 15, -1, 1), res === 'kill');
     this.fx.flash(x, y, res === 'kill' ? 26 : 16, [1, 1, 1], 0.07, ang); this.fx.spark(x, y, ang, res === 'kill' ? 22 : 12, [1, 0.96, 0.85], 380); this.fx.streaks(x, y, res === 'kill' ? 10 : 5, [1, 1, 1], 50, 0.09);
-    this.fx.blood(x, y, ang, res === 'kill' ? 26 : 10, ichor.map((v) => v * 1.2));
+    this.fx.blood(x, y, ang, res === 'kill' ? 26 : 10, ichor.map((v) => v * 1.2)); this.fx.chunks(x + Math.cos(ang) * 6, y, res === 'kill' ? 10 : 4, [colf(P.shL), colf(P.shH), colf(P.sh)], 200, 160, 0.9, [2, 3]);
     this.pulse(x, y, 140, [1, 0.95, 0.85], 1.4, 0.12);
     if (res === 'kill') {
       this.hitstopT = 0.085; this.shake(0.32); this.fx.ring(x, y, 8, 54, acc, 0.3, 2);
@@ -547,7 +547,7 @@ export class Game {
   onLand(p, v) { const k = clamp(v / 30, 0, 1); sfx('land', 0, k); if (k > 0.3) { this.fx.dust(p.x * T, p.y * T, Math.round(4 + k * 10), undefined, 0.6 + k); if (k > 0.75) this.shake(0.12); } }
   onDash(p) { sfx('dash'); this.fx.dust(p.x * T - p.dashDir * 8, p.y * T + 4, 6, undefined, 0.8); this.fx.ring(p.x * T, p.y * T + 30, 4, 24, [0.7, 0.9, 1], 0.15, 1); }
   onClamber() { sfx('step'); }
-  onSlash(p, atk) { sfx('slash', 0); this.fx.slash(p.x * T, p.y * T, atk.dir, atk.face, atk.combo); }
+  onSlash(p, atk) { sfx('slash', 0); this.fx.slash(p.x * T, p.y * T, atk.dir, atk.face, atk.combo); if (this.heroSpr) this.fx.ghost(this.heroSpr.frame, Math.round(p.x * T - atk.face * 7), Math.round(p.y * T), p.face < 0, [0.55, 0.75, 1], 0.4, 0.1); }
   onGrapple(p, a) { sfx('grapple'); setTimeout(() => sfx('grappleGo'), 70); }
   onGrappleMiss(p) { sfx('ui'); }
   onGrappleEnd(p) { this.fx.ring(p.x * T, p.y * T + 30, 4, 30, [0.85, 0.65, 1], 0.2, 1); }
@@ -644,11 +644,11 @@ export class Game {
       for (const L of lights) { if (L.self === self || (self === p && L.core === 0.4)) continue; const ddx = L.x - x, ddy = L.y - y; const d = Math.hypot(ddx, ddy); const R1 = L.r * 1.15; if (d > R1 || d < 2) continue;
         const w = L.i * (1 - d / R1) ** 2 * 2.4; dx += ddx / d * w; dy += ddy / d * w; cr += L.c[0] * w; cg += L.c[1] * w; cb += L.c[2] * w; ws += w; }
       const n = Math.hypot(dx, dy) || 1; spr.u.rimDir.value.set(dx / n, dy / n); const m = Math.max(cr, cg, cb) || 1;
-      spr.u.rimCol.value.set(cr / m * 0.75 + 0.25, cg / m * 0.75 + 0.25, cb / m * 0.75 + 0.25); spr.u.rimAmt.value = clamp(0.5 + ws * 0.35, 0.5, 0.9) * amt;
+      spr.u.rimCol.value.set(cr / m * 0.75 + 0.25, cg / m * 0.75 + 0.25, cb / m * 0.75 + 0.25); spr.u.rimAmt.value = clamp(0.38 + ws * 0.3, 0.38, 0.72) * amt;
     };
     rimOf(this.heroSpr, p.x * T, p.y * T + 30, p);
     for (const e of this.enemies) if (e.spr && !e.dead) rimOf(e.spr, e.x * T, e.cy * T, e, e.ai === 'wallcrawler' ? 0 : 1);
-    if (b && b.spr && !b.dead) rimOf(b.spr, b.x * T, b.cy * T, b, 0.85);
+    if (b && b.spr && !b.dead) rimOf(b.spr, b.x * T, b.cy * T, b, 0.5);
     R.setLights(lights);
     this.fx.draw();
     // HUD

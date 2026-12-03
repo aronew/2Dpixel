@@ -30,13 +30,13 @@ void main(){
   float rim = 0.0;
   if (rimAmt > 0.0) {
     vec2 d = rimDir; if (flip > 0.5) d.x = -d.x;
-    vec2 sd = vec2(d.x > 0.3 ? 1.0 : d.x < -0.3 ? -1.0 : 0.0, d.y > 0.3 ? 1.0 : d.y < -0.3 ? -1.0 : 0.0);
+    vec2 sd = vec2(d.x > 0.45 ? 1.0 : d.x < -0.45 ? -1.0 : 0.0, d.y > 0.45 ? 1.0 : d.y < -0.45 ? -1.0 : 0.0);
     float ex = (sd.x != 0.0 && aAt(uv + vec2(sd.x * fpx.x, 0.0)) < 0.5) ? abs(d.x) : 0.0;
     float ey = (sd.y != 0.0 && aAt(uv + vec2(0.0, sd.y * fpx.y)) < 0.5) ? abs(d.y) : 0.0;
     float ed = (sd.x != 0.0 && sd.y != 0.0 && aAt(uv + sd * fpx) < 0.5) ? 0.8 : 0.0;
-    rim = clamp(max(max(ex, ey), ed) * 1.25, 0.0, 1.0);
+    rim = clamp(max(max(ex, ey), ed * 0.8), 0.0, 1.0);
   }
-  if (mode > 0.5) { gl_FragColor = vec4(flashCol * flash * 0.08 + rimCol * rim * rimAmt * 0.5, 1.0); return; }   // occluder in emissive scene
+  if (mode > 0.5) { gl_FragColor = vec4(flashCol * flash * 0.08 + rimCol * rim * rimAmt * 0.18, 1.0); return; }   // occluder in emissive scene
   vec3 col = mix(c.rgb * tint, flashCol, flash * 0.6);
   col = mix(col, rimCol, rim * rimAmt);
   gl_FragColor = vec4(col, lit);
@@ -63,7 +63,7 @@ float F(vec2 p){ return texture2D(grid, p / (T * gsize)).r; }
 float DF(vec2 p){ return (texture2D(grid, p / (T * gsize)).g * 255.0 / 28.0 - 0.5) * T; }
 // voronoi stones: x = distance to the seam (cell units), y = stone id
 vec2 vor(vec2 p, float sc){ vec2 g = floor(p / sc), f = fract(p / sc); float d1 = 8.0, d2 = 8.0, id = 0.0;
-  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)); vec2 r = o + vec2(h2(g + o), h2(g + o + 19.7)) * 0.8 + 0.1 - f; r.y *= 1.35; float dd = dot(r, r);
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)); vec2 r = o + vec2(h2(g + o), h2(g + o + 19.7)) * 0.8 + 0.1 - f; r.y *= 2.1; float dd = dot(r, r);
     if (dd < d1) { d2 = d1; d1 = dd; id = h2(g + o + 3.1); } else if (dd < d2) d2 = dd; }
   return vec2((sqrt(d2) - sqrt(d1)) * sc, id); }
 // stone shade: per-stone value, a lit top edge, a dark seam (y is up)
@@ -109,7 +109,7 @@ void main(){
   vec3 col = rock;
   // near the edge: irregular fitted stones; deeper in: big dim stones and the odd root, never a flat void
   float sp = h2(floor(p / 2.0));
-  float st1 = stoneAt(p, 17.0);
+  float st1 = stoneAt(p, 21.0);
   col = rock + (rim - rock) * (0.2 + 0.17 * st1 + (sp > 0.95 ? 0.08 : 0.0)) * smoothstep(1.5, 5.0, d);
   float st2 = stoneAt(p + 400.0, 36.0);
   float root = abs(sin(p.x * 0.045 + vn(p * 0.02) * 6.0) * 30.0 - mod(p.y, 60.0) + 30.0) < 1.2 && vn(p * 0.013 + 5.0) > 0.55 ? 1.0 : 0.0;
@@ -126,6 +126,29 @@ void main(){
       float knob = min(length(rel - ax * 7.5), length(rel + ax * 7.5)); if (dist < 1.2 || knob < 2.0) fos = 1.0; }
   }
   if (fos > 0.0) col = mix(col, mix(rock, vec3(0.66, 0.61, 0.52), 0.5) * (fos > 0.5 ? 1.0 : 0.4), 0.8);
+  // roots hanging into the soil under a floor (the point dz above is open air)
+  if (dz > 3.0 && dz < 58.0 && F(p + vec2(0.0, dz + 7.0)) < 0.5) {
+    float rc = floor(p.x / 29.0); float rx = rc * 29.0 + 4.0 + h2(vec2(rc, 7.0)) * 20.0 + sin(p.y * 0.09 + rc) * 2.5 + sin(p.y * 0.23) * 1.0;
+    float rl = 14.0 + h2(vec2(rc, 3.0)) * 44.0; float w = 1.4 - dz / rl;
+    if (h2(vec2(rc, 9.0)) > 0.35 && dz < rl && abs(p.x - rx) < max(0.5, w)) col = mix(col, rock * 0.45, 0.85);
+    if (h2(vec2(rc, 9.0)) > 0.35 && dz < rl && abs(p.x - rx - max(0.5, w) - 0.5) < 0.5) col = mix(col, rim, 0.25);
+  }
+  // a buried course of masonry here and there
+  vec2 mc = floor(p / 96.0); if (h2(mc + 21.7) > 0.8 && dz > 10.0 && dz < 70.0) {
+    // a collapsed fragment of wall: a ragged blob, courses that sag, stones missing, worn toward the edge
+    vec2 mo = mc * 96.0 + 18.0 + vec2(h2(mc + 1.1), h2(mc + 2.3)) * 30.0; vec2 ml = p - mo;
+    vec2 hs = vec2(22.0 + h2(mc + 3.1) * 14.0, 10.0 + h2(mc + 4.7) * 7.0);
+    float blob = length((ml - hs) / hs) + (vn(p * 0.09 + mc) - 0.5) * 0.9 + (vn(p * 0.33) - 0.5) * 0.3;
+    if (blob < 1.0) {
+      float yy = floor(ml.y + sin(ml.x * 0.06 + h2(mc) * 6.0) * 2.0 * h2(mc + 5.5));
+      float row = floor(yy / 7.0); float sx = floor(ml.x) + mod(row, 2.0) * 7.0 + h2(vec2(row, 3.0) + mc) * 5.0;
+      float sv = h2(vec2(floor(sx / 14.0), row) + mc); float wear = smoothstep(0.55, 1.0, blob);
+      if (sv > 0.16 + wear * 0.5) {
+        bool jt = mod(yy, 7.0) < 1.0 || mod(sx, 14.0) < 1.0;
+        col = jt ? rock * 0.5 : mix(rock, rim, (0.16 + sv * 0.14 + (mod(yy, 7.0) > 5.0 ? 0.09 : 0.0)) * (1.0 - wear * 0.6));
+      }
+    }
+  }
   // inner bands: a lit rim, then a soft lighter band
   float lightDir = 0.55 + 0.45 * n.y;
   if (d < 7.0) col = mix(col, mix(rock, rim, 0.5), (1.0 - d / 7.0) * 0.42 * lightDir);
@@ -253,7 +276,7 @@ void main(){
   // drifting fog banks, lit by the lights
   float f = fbm(wp * 0.0045 + vec2(time * 0.012, time * 0.004));
   float f2 = fbm(wp * 0.013 - vec2(time * 0.025, -time * 0.008));
-  float bank = smoothstep(0.42, 0.85, f * 0.72 + f2 * 0.42) * fogAmt * (1.0 - 0.72 * min(litK, 1.0));
+  float bank = smoothstep(0.42, 0.85, f * 0.72 + f2 * 0.42) * fogAmt * pow(1.0 - min(litK, 1.0), 1.6);
   col = mix(col, fogCol * (0.5 + ambient * 0.5) + acc * fogCol * 1.4, clamp(bank, 0.0, 0.7));
   // emissive + bloom
   vec3 bl = texture2D(tB1, vUv).rgb * 0.9 + texture2D(tB2, vUv).rgb * 0.8;

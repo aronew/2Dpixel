@@ -17,6 +17,7 @@ The loop stops when the critic picks our frame as better or tied on all four pai
 | 3 | **won 1/4** (exploration, slightly); lost combat and boss clearly, catacombs overwhelmingly | 5.6 / 5.6 / 5.0 / 4.0 | 4.9 / 7.0 / 6.8 / 7.9 |
 | 4 | **won 2/4** (exploration clearly, boss clearly); combat lost slightly, catacombs clearly | 6.1 / 7.1 / 7.5 / 4.9 | 4.9 / 7.4 / 5.9 / 7.5 |
 | 5 | **won 1/4** (exploration slightly); combat and catacombs lost clearly, boss slightly | 6.3 / 6.1 / 6.4 / 5.6 | 5.9 / 7.8 / 7.3 / 7.5 |
+| 6 | **won 1/4** (exploration slightly); combat lost clearly, boss and catacombs only slightly | 5.8 / 6.0 / 6.6 / 6.1 | 5.9 / 7.6 / 6.9 / 6.6 |
 
 ## Round 1
 - **Verdict:** every reference won.
@@ -110,3 +111,22 @@ The loop stops when the critic picks our frame as better or tied on all four pai
   - **Impact star:** smaller and crisper. Boss hits land at the slash front, not on the hero.
   - **Set dressing:** vine curtains vary in spacing, length, leaves and root tangles. Masonry shows only in organic
     patches. The mossbound background gains a broken tower and a great tree.
+
+## Round 6 (same references)
+- **Verdict:**
+  - Exploration won again: "real depth, layered ruins, chandelier, haze".
+  - The catacombs gap closed from clearly to slightly, and the boss pair stayed a slight loss.
+  - Combat still lost clearly. The reference has dense hand-crafted masonry and storytelling props.
+- **Remaining complaints:**
+  - The boss mixes styles: the hammer and horn look flat or smooth, the banded belly reads as a "barrel or burger", and
+    a white rim surrounds it like a selection outline. One leg stood over a gap.
+  - The ground band below the floor is a uniform crack texture.
+  - Fog sits on the gameplay plane, and every frame is one midtone hue.
+  - Enemies are small and brown on olive; the hero lacks costume detail.
+  - Hit VFX are thin, and the slash has one shape.
+- **Top fixes:**
+  1. Fog only on background layers; a lighter, less saturated background; a darker play layer; one complementary accent.
+  2. Hand-placed stones, strata, roots and buried masonry in the ground band.
+  3. Enemies 1.5–2× with contrasting hues; a hero with a cape or pauldron and a longer scarf.
+  4. Rebuild the boss in one style (plates or ribs, outlined, shaded hammer and horn), grounded, with a contact shadow.
+  5. Layer hit VFX: contact star, enemy flash, hero smear, debris chips, wall light pulse; vary the slash per combo hit.

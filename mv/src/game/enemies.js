@@ -10,6 +10,7 @@ export const NEEDLE = [5, 9, 13, 17, 21];
 export const SCALING = { none: [1, 1, 1, 1, 1], early125: [1.25, 1, 1, 1, 1], flat80: [1, 0.8, 0.8, 0.8, 0.8], early140: [1.4, 1.2, 1, 1, 1], early150: [1.5, 1.2, 1, 1, 1], late70: [1, 0.9, 0.9, 0.7, 0.7], steep: [1, 0.8, 0.75, 0.6, 0.6] };
 export const needleDamage = (lvl, scaling) => Math.max(1, Math.round(NEEDLE[lvl] * (SCALING[scaling] || SCALING.none)[lvl]));
 
+import { ESCALE } from '../gfx/enemyArt.js';
 const SIZE = { crawler: [1.3, 0.8], wallcrawler: [0.9, 0.9], flyer: [0.9, 0.8], hopper: [1.0, 0.95], spitter: [1.0, 1.25], charger: [1.6, 1.15], knight: [0.9, 1.75], thrower: [0.9, 1.4], caster: [0.9, 1.5] };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -17,7 +18,7 @@ export class Enemy {
   constructor(game, spec, x, y, opt = {}) {
     this.g = game; this.spec = spec; this.ai = spec.ai; this.name = spec.name;
     this.maxHp = spec.hp; this.hp = spec.hp; this.contact = spec.contact || 1; this.scaling = spec.scaling || 'none';
-    [this.w, this.h] = (SIZE[this.ai] || [1, 1]).map((v) => v * 1.4);
+    [this.w, this.h] = (SIZE[this.ai] || [1, 1]).map((v) => v * 1.4 * (ESCALE[this.ai] || 1));
     this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.face = Math.random() < 0.5 ? -1 : 1; this.ground = false;
     this.state = 'idle'; this.t = rnd(0, 1); this.st = 0; this.anim = 'idle'; this.animT = 0; this.flash = 0; this.stun = 0; this.dead = false;
     this.home = { x, y }; this.aggro = false; this.cd = rnd(0.5, 1.5); this.kb = 0; this.arena = opt.arena || false; this.spawnT = opt.spawnIn ? 0.6 : 0;

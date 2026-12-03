@@ -29,6 +29,7 @@ function slashSheet() {
       const prof = Math.pow(Math.sin(Math.PI * Math.min(1, span * (k === 0 ? 0.62 : 1) + (k === 0 ? 0.38 : 0))), 0.75) * Math.pow(Math.min(1, span * 3.5), 0.6);
       const t = thick * prof; if (t < 0.018) continue;
       const u = (1 - r) / t; if (u > 1) {
+        if (u < 1.35 && k < 3 && ((x + y) & 1) === 0) { R.px(x, y, RAMP[3], 1); continue; }   // dithered trailing fringe
         // two broken wind lines trailing inside the crescent
         if (k === 1 || k === 2) { const w = (1 - r - t); const lane = Math.round(w / 0.055); if (lane >= 1 && lane <= 2 && Math.abs(w - lane * 0.055) < 0.012 && span > 0.25 + lane * 0.12 && ((Math.floor(span * 26) + lane) % 4 !== 0)) R.px(x, y, RAMP[Math.min(3, 2 + lane - 1 + shift)], 1); }
         continue;

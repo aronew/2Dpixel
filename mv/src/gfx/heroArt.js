@@ -20,9 +20,10 @@ function drawHero(p) {
   const hipY = fy - 20 + bob, hipX = cx;
   const shY = fy - 42 + bob + (p.crouch ? p.crouch * 0.3 : 0), shX = cx + lean;
   // --- scarf tail (behind everything) ---
-  const sw = p.scarf || 0; const sl = p.scarfLen ?? 18;
+  const sw = p.scarf || 0; const sl = (p.scarfLen ?? 18) + 7;
   const tail = [[shX - 1, shY + 1], [shX - 6, shY + 2 + Math.sin(sw) * 1.5 + (p.scarfLift || 0) * -3], [shX - 11, shY + 3 + Math.sin(sw + 1.2) * 2.5 + (p.scarfLift || 0) * -5], [shX - sl, shY + 4 + Math.sin(sw + 2.3) * 3 + (p.scarfLift || 0) * -7]];
-  R.stroke(tail, 4, 2, P.scarfD, 3);
+  R.stroke(tail, 4, 2, P.scarfD, 3); R.stroke(tail.slice(0, 3).map(([x, y]) => [x, y - 1]), 2, 1, P.scarf, 3);
+  { const [ex, ey] = tail[3]; const ls = p.scarfLift || 0; R.stroke([[ex + 2, ey], [ex - 4, ey - 2 - ls * 2 + Math.sin(sw + 3) * 1.5]], 2, 1, P.scarfD, 3); R.stroke([[ex + 2, ey + 1], [ex - 3, ey + 3 - ls + Math.sin(sw + 3.6) * 1.5]], 2, 1, P.scarfD, 3); }   // forked, frayed tip
   // --- back leg ---
   const leg = (a, k, col, colL, tag) => {
     const kx = hipX + Math.sin(rad(a)) * 11, ky = hipY + Math.cos(rad(a)) * 11;
@@ -41,8 +42,13 @@ function drawHero(p) {
   const hemB = [shX - 10 - fl * 9, fy - 12 - fl * 5 - lift * 9], hemF = [shX + 6 - fl * 2, fy - 13 - lift * 4];
   const body = [[shX - 4, shY - 1], [shX + 4, shY - 1], [shX + 7, shY + 6], hemF, [shX + 2, fy - 11 - lift * 3], [shX - 3, fy - 10 - fl * 3 - lift * 6], hemB, [shX - 8, shY + 8]];
   R.poly(body, P.cloak, 2);
+  for (const t of [0.12, 0.38, 0.62]) {   // tattered hem points
+    const x = hemB[0] + (hemF[0] - hemB[0]) * t, y = hemB[1] + (hemF[1] - hemB[1]) * t;
+    R.poly([[x - 2, y - 1], [x + 2, y - 1], [x - 1 - fl * 2, y + 3 + (t < 0.3 ? 1 : 0)]], P.cloak, 2); }
+  R.line(shX + 4, shY - 1, shX + 7, shY + 6, P.cloakL, 1, 2); R.line(shX + 7, shY + 6, hemF[0], hemF[1] - 1, P.cloakL, 1, 2);   // front trim
   // cloak folds
-  R.line(shX - 3, shY + 6, hemB[0] + 3, hemB[1] - 1, P.cloakD, 1, 2); R.line(shX + 1, shY + 8, shX - 1 - fl * 3, fy - 11 - lift * 4, P.cloakD, 1, 2);
+  R.line(shX - 3, shY + 6, hemB[0] + 3, hemB[1] - 1, P.cloakD, 1, 2); R.line(shX + 1, shY + 8, shX - 1 - fl * 3, fy - 11 - lift * 4, P.cloakD, 1, 2); R.line(shX - 6, shY + 7, hemB[0] + 6, hemB[1] + 1, P.cloakD, 1, 2);
+  R.line(shX - 6, hipY - 7, shX + 6, hipY - 8, P.leg, 2, 4); R.rect(Math.round(shX + 2), Math.round(hipY - 9), 2, 2, P.hilt, 10);   // belt and buckle
   // --- front leg ---
   leg(p.legF?.[0] ?? 4, p.legF?.[1] ?? 4, P.legL, P.legL, 4);
   // --- head: pointed hood + face-plate ---
@@ -63,7 +69,8 @@ function drawHero(p) {
     const ba = rad(p.blade ?? 160); const bl = p.bladeLen ?? 22;
     const tx = hx2 + Math.sin(ba) * bl, ty = hy2 + Math.cos(ba) * bl;
     R.line(hx2 - Math.sin(ba) * 3, hy2 - Math.cos(ba) * 3, hx2, hy2, P.hilt, 2, 10);
-    R.line(hx2, hy2, tx, ty, P.bladeD, 2, 11); R.line(hx2, hy2, tx, ty, P.blade, 1, 11);
+    R.line(hx2, hy2, tx, ty, P.bladeD, 2.4, 11); R.line(hx2, hy2, tx - Math.sin(ba) * 2, ty - Math.cos(ba) * 2, P.blade, 1, 11);
+    R.line(hx2 - Math.cos(ba) * 3, hy2 + Math.sin(ba) * 3, hx2 + Math.cos(ba) * 3, hy2 - Math.sin(ba) * 3, P.hilt, 1.6, 10);   // crossguard
   }
   if (p.bow) {   // bow held forward
     const bx = hx2 + 2, by = hy2;
@@ -72,6 +79,7 @@ function drawHero(p) {
   }
   R.stroke([[shX + 3, shY + 2], [ex, ey]], 4, 3, P.cloakL, 2);
   R.stroke([[ex, ey], [hx2, hy2]], 3, 3, P.leg, 4);
+  R.ellipse(shX + 3, shY + 2.5, 4.6, 3.2, P.maskS, 10); R.ellipse(shX + 2.4, shY + 1.6, 3.2, 1.7, P.mask, 10); R.line(shX - 1, shY + 5, shX + 7, shY + 5, P.hilt, 1, 10);   // bone pauldron, brass rim
   if (p.castGlow) { E.ellipse(hx2 + 2, hy2, 3, 3, '#a8f0ff', 13); R.ellipse(hx2 + 2, hy2, 2, 2, '#e6fbff', 13); }
   SR.inner.form({ reachS: 6, reachR: 3, skip: [0, 6, 10, 11, 12, 13], bands: [0.6, 0.78, 1.0, 1.2, 1.42] });
   SR.inner.shade(1.28, 0.86, (t) => t === 2 || t === 3 || t === 4);   // crisp 1px rim where the light catches the silhouette

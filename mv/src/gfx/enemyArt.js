@@ -6,11 +6,11 @@ import { hex, mixc, toHex } from '../core/util.js';
 
 const OL = '#0b0a10';
 export const PAL = {   // shells in the complement of each biome's haze (plum on olive, teal on violet), bone masks, glowing eyes
-  'mossbound-ruins': { sh: '#30222b', shL: '#4b3442', shH: '#a07a8c', shD: '#150e13', belly: '#ece0c4', eye: '#ffb048', acc: '#ffc060' },
+  'mossbound-ruins': { sh: '#3b1d36', shL: '#62305a', shH: '#c483b4', shD: '#1a0c18', belly: '#ece0c4', eye: '#ffb048', acc: '#ffc060' },
   'fungal-grotto': { sh: '#33271f', shL: '#4f3c2f', shH: '#a88a6c', shD: '#170f0b', belly: '#f0e3d0', eye: '#6dffd0', acc: '#8dffe0' },
   'drowned-cistern': { sh: '#36261f', shL: '#553a2c', shH: '#b08068', shD: '#170e0a', belly: '#e8ddcb', eye: '#ffc85a', acc: '#ffd27a' },
   'frozen-archive': { sh: '#36202a', shL: '#563243', shH: '#b47a90', shD: '#170c12', belly: '#f2ede3', eye: '#ff7d5a', acc: '#ff9a7a' },
-  'violet-catacombs': { sh: '#1c2b2a', shL: '#2c4543', shH: '#79aaa2', shD: '#0b1413', belly: '#ede4d0', eye: '#b4ff6a', acc: '#c8ff8a' },
+  'violet-catacombs': { sh: '#1e3a34', shL: '#2f5a4e', shH: '#86c9b0', shD: '#0c1a17', belly: '#ede4d0', eye: '#b4ff6a', acc: '#c8ff8a' },
   'amber-foundry': { sh: '#1f2735', shL: '#323f55', shH: '#7d93b8', shD: '#0d111a', belly: '#eae0cd', eye: '#6fe2ff', acc: '#8ff0ff' },
 };
 // bioluminescent spots along the top of a shell (the one bright accent every bug carries)
@@ -53,6 +53,18 @@ function platedChest(R, cx, cy, rx, ry, C, tag = 6) {   // lamellar plates: crow
     I.px(Math.round(x * k), Math.round(y * k), C[0], tag); I.px(Math.round(x * k) + 1, Math.round(y * k), C[3], tag); I.px(Math.round(x * k), Math.round(y * k) + 1, C[4], tag);
   }
 }
+function ribCage(R, cx, cy, rx, ry, C, tag = 6) {   // bone ribs over a dark carapace: crown light, bone, shadow; a sternum ridge
+  const k = R.k || 1, I = R.inner || R; const gap = 10;
+  for (let Y = Math.floor((cy - ry) * k); Y <= Math.ceil((cy + ry) * k); Y++) for (let X = Math.floor((cx - rx) * k); X <= Math.ceil((cx + rx) * k); X++) {
+    const x = (X + 0.5) / k, y = (Y + 0.5) / k; const nx = (x - cx) / rx, ny = (y - cy) / ry; if (nx * nx + ny * ny > 1) continue;
+    let c = nx < -0.4 ? 5 : nx > 0.5 ? 7 : 6;   // carapace under the ribs
+    const yy = y - (cy - ry + 5) - nx * nx * 7; const i = Math.floor(yy / gap); const w = yy - i * gap; const half = 1 - i * 0.12;
+    if (i >= 0 && i < 4 && Math.abs(nx) < half && w < 4.2) { c = w < 1 ? 0 : w < 3.2 ? 1 : 2; if (nx > 0.45 && c < 2) c++; if (Math.abs(nx) > half - 0.12) c = 2; }
+    if (Math.abs(x - cx - 1) < 1.6 && ny > -0.75 && ny < 0.6) c = Math.abs(x - cx - 1) < 0.6 ? 0 : 1;   // sternum
+    if (c === 1 && hsh(X, Y) > 0.93) c = 2;
+    I.px(X, Y, C[c], tag);
+  }
+}
 function ironHead(R, ex, ey, ux, uy, hh, hw, C, moss, tag = 6) {   // beveled maul head: striking caps, banded and riveted, moss on the crown
   const k = R.k || 1, I = R.inner || R; const px = -uy, py = ux; const ext = hh + hw + 2;
   const L = [-0.6, -0.8];
@@ -60,7 +72,8 @@ function ironHead(R, ex, ey, ux, uy, hh, hw, C, moss, tag = 6) {   // beveled ma
     const x = (X + 0.5) / k - ex, y = (Y + 0.5) / k - ey; const u = x * ux + y * uy, v = x * px + y * py;
     if (Math.abs(u) > hh || Math.abs(v) > hw) continue; if (Math.abs(u) + Math.abs(v) > hh + hw - 3) continue;   // chamfered corners
     const du = hh - Math.abs(u), dv = hw - Math.abs(v); const cap = dv < 6;
-    let n = null; if (du < 2 && du < dv) n = [ux * Math.sign(u), uy * Math.sign(u)]; else if (dv < 2) n = [px * Math.sign(v), py * Math.sign(v)];
+    if (du < 0.7 || dv < 0.7 || Math.abs(u) + Math.abs(v) > hh + hw - 3.7) { I.px(X, Y, '#0b0a10', tag); continue; }
+    let n = null; if (du < 2.6 && du < dv) n = [ux * Math.sign(u), uy * Math.sign(u)]; else if (dv < 2.6) n = [px * Math.sign(v), py * Math.sign(v)];
     let c = cap ? 2 : 1;
     if (n) { const lit = -(n[0] * L[0] + n[1] * L[1]); c = lit > 0.35 ? 0 : lit < -0.35 ? 4 : 3; }
     else if (cap && dv < 6 && dv > 5) c = 4;   // seam between cap and core
@@ -209,8 +222,9 @@ const ARCH = {
 };
 
 export const ENEMY_K = 1.5, BOSS_K = 1.8;
+export const ESCALE = { crawler: 1.35, hopper: 1.3, charger: 1.25, spitter: 1.25, knight: 1.15, thrower: 1.15, caster: 1.15, flyer: 1.2, wallcrawler: 1 };
 export function buildEnemy(ai, biome) {
-  const A = ARCH[ai] || ARCH.crawler; const P = PAL[biome] || PAL['mossbound-ruins']; K = ENEMY_K;
+  const A = ARCH[ai] || ARCH.crawler; const P = PAL[biome] || PAL['mossbound-ruins']; K = ENEMY_K * (ESCALE[ai] || 1);
   const frames = [], glows = [], anims = {};
   for (const [name, [pose, n, fps]] of Object.entries(A.anims)) {
     anims[name] = { start: frames.length, n, fps, loop: n > 1 };
@@ -249,13 +263,13 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   platedChest(R, hipX + 17 + sw, hipY + 16, 6, 5, ['#d8955c', '#a9592d', '#7c3b20', '#55271a', '#2b1418']);   // knee guard
   // rust armour: plated chest and belly segments
   const tx = hipX + 18 + lean * 0.6, ty = hipY - 22;
-  platedChest(R, tx, ty, 19, 24, ['#d8955c', '#a9592d', '#7c3b20', '#55271a', '#2b1418']);
+  ribCage(R, tx, ty, 19, 24, ['#fbf2dc', '#d8ccad', '#8d8069', '', '', '#2c3a33', '#1d2622', '#121815']);
   // head: a bone skull mask with deep sockets and burning eyes, a great swept horn, mandibles
   const hx = tx + 20 + lean * 0.5, hy = ty - 24 + cr * 0.4 + (pose === 'stagger' ? 8 : 0);
-  R.poly([[hx - 9, hy - 8], [hx - 6, hy - 26], [hx + 4, hy - 40], [hx + 16, hy - 46], [hx + 10, hy - 38], [hx + 4, hy - 26], [hx + 4, hy - 9]], boneD, 7);   // rhino horn, curling forward
-  R.poly([[hx - 7, hy - 9], [hx - 4, hy - 26], [hx + 5, hy - 38], [hx + 14, hy - 44], [hx + 8, hy - 36], [hx + 2, hy - 25], [hx + 2, hy - 9]], bone, 7);
-  for (let k = 0; k < 3; k++) R.line(hx - 6 + k, hy - 14 - k * 8, hx + 2 + k, hy - 14 - k * 8, boneD, 1, 7);
-  R.ellipse(hx, hy, 14, 13, bone, 2); R.ellipse(hx + 3, hy + 7, 9, 6, boneD, 2);
+  R.poly([[hx - 9, hy - 8], [hx - 6, hy - 26], [hx + 4, hy - 40], [hx + 16, hy - 46], [hx + 10, hy - 38], [hx + 4, hy - 26], [hx + 4, hy - 9]], boneD, 6);   // rhino horn, curling forward
+  R.poly([[hx - 7, hy - 9], [hx - 4, hy - 26], [hx + 5, hy - 38], [hx + 14, hy - 44], [hx + 8, hy - 36], [hx + 2, hy - 25], [hx + 2, hy - 9]], bone, 6); R.stroke([[hx - 5, hy - 10], [hx - 2.5, hy - 26], [hx + 6, hy - 37], [hx + 12, hy - 42]], 1.6, 1, '#fbf2dc', 6);
+  for (let k = 0; k < 3; k++) R.line(hx - 6 + k, hy - 14 - k * 8, hx + 2 + k, hy - 14 - k * 8, boneD, 1, 6);
+  R.ellipse(hx, hy, 14, 13, boneD, 6); R.ellipse(hx - 1.2, hy - 1.2, 12.6, 11.6, bone, 6); R.ellipse(hx - 4.5, hy - 5, 6.5, 4.2, '#fbf2dc', 6); R.ellipse(hx + 3, hy + 7, 9, 6, boneD, 6); R.line(hx - 6, hy + 4, hx + 8, hy + 5, boneD, 1, 6);
   R.stroke([[hx + 6, hy + 9], [hx + 13, hy + 14], [hx + 10, hy + 18]], 3, 1, boneD, 7); R.stroke([[hx - 2, hy + 10], [hx + 3, hy + 17], [hx, hy + 20]], 3, 1, boneD, 7);
   R.ellipse(hx + 2, hy - 1, 4, 4, socket, 6); R.ellipse(hx + 11, hy, 3, 3.5, socket, 6);
   const eyeOn = pose !== 'stagger' || S(ph * 6) > 0;
@@ -265,7 +279,7 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   const sx = tx + 6, sy = ty - 12; const L = 60; const ux = Cc(rad(a)), uy = S(rad(a)); const ex = sx + ux * L, ey = sy + uy * L;
   R.stroke([[sx, sy], [sx + ux * 16, sy + uy * 16]], 11, 9, carapL, 4);
   R.line(sx + ux * 12, sy + uy * 12, ex, ey, wood, 4, 4);
-  ironHead(R, ex, ey, ux, uy, 13, 21, ['#9c9aa8', '#5a5966', '#45444f', '#2a2932', '#17161c'], [moss, mossL]);
+  ironHead(R, ex, ey, ux, uy, 13, 21, ['#d2d0da', '#77757f', '#55535e', '#302e38', '#16151b'], [moss, mossL]);
   platedChest(R, sx + 2, sy - 2, 11, 9, ['#d8955c', '#a9592d', '#7c3b20', '#55271a', '#2b1418']);   // pauldron
   R.stroke([[sx + ux * 14, sy + uy * 14], [sx + ux * 20, sy + uy * 20]], 8, 8, carap, 4);   // gauntlet
   if (pose === 'stagger') { for (let i = 0; i < 4; i++) E.px(hx - 6 + i * 5, hy - 30 - (i % 2) * 3, P.acc); }
