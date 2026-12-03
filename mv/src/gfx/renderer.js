@@ -74,7 +74,7 @@ void main(){
   float up = smoothstep(0.6, 0.92, n.y), down = smoothstep(0.45, 0.9, -n.y);
   float nz = vn(q * 0.09) * 0.65 + vn(q * 0.27 + 17.0) * 0.35 - 0.5;
   float big = vn(p * vec2(0.018, 0.03) + 41.0) - 0.5;
-  float s = f + nz * mix(0.11, 0.012, up) + big * mix(0.34, 0.0, up) * (1.0 - 0.4 * down);
+  float s = f + nz * mix(0.11, 0.012, up) + big * mix(0.58, 0.0, up) * (1.0 - 0.3 * down);
   s += down * drips(floor(p.x / 2.0) * 2.0 + floor(p.y / 64.0) * 13.0) * drip;
   // grass blades on floors: single-pixel columns of varying height
   float bh = hash(floor(p.x) + floor(p.y / 32.0) * 91.0); float bl = bh > 0.62 ? (bh - 0.62) * blades : 0.0;
@@ -95,10 +95,10 @@ void main(){
   // near the edge: irregular fitted stones; deeper in: big dim stones and the odd root, never a flat void
   float sp = h2(floor(p / 2.0));
   float st1 = stoneAt(p, 17.0);
-  col = rock + (rim - rock) * (0.16 + 0.13 * st1 + (sp > 0.95 ? 0.08 : 0.0)) * smoothstep(1.5, 5.0, d);
+  col = rock + (rim - rock) * (0.2 + 0.17 * st1 + (sp > 0.95 ? 0.08 : 0.0)) * smoothstep(1.5, 5.0, d);
   float st2 = stoneAt(p + 400.0, 36.0);
   float root = abs(sin(p.x * 0.045 + vn(p * 0.02) * 6.0) * 30.0 - mod(p.y, 60.0) + 30.0) < 1.2 && vn(p * 0.013 + 5.0) > 0.55 ? 1.0 : 0.0;
-  vec3 inner = rock * 0.88 + (rim - rock) * (0.09 + 0.07 * st2 + 0.1 * root);
+  vec3 inner = rock * 0.88 + (rim - rock) * (0.12 + 0.1 * st2 + 0.12 * root);
   col = mix(col, inner, smoothstep(12.0, 34.0, d));
   // inner bands: a lit rim, then a soft lighter band
   float lightDir = 0.55 + 0.45 * n.y;
@@ -114,7 +114,7 @@ void main(){
 const layerVS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const layerFS = `
 uniform sampler2D map; uniform vec2 lsize; uniform vec2 off; uniform vec3 haze; uniform float hazeAmt; uniform float scale; uniform float mode; uniform float litK;
-uniform vec2 nres; uniform float rimAmt; uniform vec3 cool; uniform float coolAmt; uniform float dim; uniform float texAmt; varying vec2 vUv;
+uniform vec2 nres; uniform float rimAmt; uniform vec3 cool; uniform float coolAmt; uniform float dim; uniform float texAmt; uniform float masonry; varying vec2 vUv;
 float lh(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 float lvn(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(lh(i), lh(i + vec2(1.0, 0.0)), f.x), mix(lh(i + vec2(0.0, 1.0)), lh(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main(){
@@ -140,6 +140,10 @@ void main(){
   if (texAmt > 0.0) {   // mottling in 3px chunks so big silhouettes read as foliage / masonry, not flat fills
     vec2 tq = floor(p / 3.0); float m = lvn(tq * 0.22) * 0.6 + lvn(tq * 0.61 + 7.0) * 0.4;
     col *= 1.0 + (floor(m * 4.0) / 4.0 - 0.45) * texAmt;
+  }
+  if (masonry > 0.0) {   // brick courses: 7px rows, 15px stones, staggered, each stone a slightly different value
+    float row = floor(p.y / 7.0); float sx = p.x + mod(row, 2.0) * 7.0; float joint = (mod(p.y, 7.0) < 1.0 || mod(sx, 15.0) < 1.0) ? 1.0 : 0.0;
+    float sv = lh(vec2(floor(sx / 15.0), row)); col *= 1.0 - joint * 0.22 * masonry + (sv - 0.5) * 0.12 * masonry + (mod(p.y, 7.0) > 5.0 ? 0.05 : 0.0) * masonry;
   }
   col *= dim;
   vec3 hz = mix(haze, cool, coolAmt);
@@ -381,7 +385,7 @@ export class Renderer {
   }
   // ---------- parallax layer ----------
   layer(tex, opt) {
-    const u = { map: { value: tex }, lsize: { value: new THREE.Vector2(tex.image.width, tex.image.height) }, off: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector3(...(opt.haze || [0, 0, 0])) }, hazeAmt: { value: opt.hazeAmt || 0 }, scale: { value: opt.scale || 1 }, nres: { value: new THREE.Vector2(NW, NH) }, mode: { value: 0 }, litK: { value: opt.litK ?? 1 }, rimAmt: { value: opt.rimAmt || 0 }, dim: { value: opt.dim ?? 1 }, texAmt: { value: opt.texAmt || 0 }, cool: { value: new THREE.Vector3(...(opt.cool || [0, 0, 0])) }, coolAmt: { value: opt.coolAmt || 0 } };
+    const u = { map: { value: tex }, lsize: { value: new THREE.Vector2(tex.image.width, tex.image.height) }, off: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector3(...(opt.haze || [0, 0, 0])) }, hazeAmt: { value: opt.hazeAmt || 0 }, scale: { value: opt.scale || 1 }, nres: { value: new THREE.Vector2(NW, NH) }, mode: { value: 0 }, litK: { value: opt.litK ?? 1 }, rimAmt: { value: opt.rimAmt || 0 }, dim: { value: opt.dim ?? 1 }, texAmt: { value: opt.texAmt || 0 }, masonry: { value: opt.masonry || 0 }, cool: { value: new THREE.Vector3(...(opt.cool || [0, 0, 0])) }, coolAmt: { value: opt.coolAmt || 0 } };
     const mat = new THREE.ShaderMaterial({ vertexShader: layerVS, fragmentShader: layerFS, uniforms: u, depthTest: false, depthWrite: false });
     const m = new THREE.Mesh(this.quad, mat); m.frustumCulled = false; m.renderOrder = opt.order || 0;
     this.bgA.add(m);

@@ -15,6 +15,7 @@ The loop stops when the critic picks our frame as better or tied on all four pai
 | 1 | lost 4/4 (overwhelmingly or clearly) | ~3–5 | 8–9 |
 | 2 | lost 4/4 (clearly or overwhelmingly) | ~4–5 | 8–9 |
 | 3 | **won 1/4** (exploration, slightly); lost combat and boss clearly, catacombs overwhelmingly | 5.6 / 5.6 / 5.0 / 4.0 | 4.9 / 7.0 / 6.8 / 7.9 |
+| 4 | **won 2/4** (exploration clearly, boss clearly); combat lost slightly, catacombs clearly | 6.1 / 7.1 / 7.5 / 4.9 | 4.9 / 7.4 / 5.9 / 7.5 |
 
 ## Round 1
 - **Verdict:** every reference won.
@@ -57,3 +58,25 @@ The loop stops when the critic picks our frame as better or tied on all four pai
 - **Done:** see the round 3 commit: form shading for every creature, the new Warden, complementary enemy palettes
   with glowing spots, Voronoi stones, split-tone grading, depth darkening, foreground pillars/vines/chains,
   candle clusters with warm lights, the thorn-vine arena seal, rubble breakables, chromatic fringe only on hurt.
+
+## Round 4 (same references as round 3)
+- **Verdict:** the new Warden won the boss pair clearly (7.5 vs 5.9); exploration won clearly; combat lost only
+  slightly (7.1 vs 7.4). The catacombs frame still lost clearly: empty purple haze, flat black ceiling masses,
+  a square-cut cobble patch (the old breakable tile), two figures standing still.
+- **Top fixes:**
+  1. Fill dead space; give dark masses material and lit rims; background silhouette layers at 25–40% value.
+  2. HUD safe area (ours was fine; the reference was cropped).
+  3. Make light fall off and land on things; rim-light characters in a light.
+  4. Characters read: brighter hero with a backlight edge, ~20% larger; enemies with faces and limbs.
+  5. Show action in every hero shot.
+- **Done:**
+  - Breakable walls are drawn by the terrain shader (seamless with the rock) with a crack overlay; the
+    terrain texture updates when they shatter.
+  - Organic wall and ceiling silhouettes (larger noise displacement); stronger stone texture.
+  - Dark rooms are less crushed (ambient ×0.6, background light 0.56).
+  - Hero ×1.5 (was ×1.35) with brighter cloak values; crawler redrawn with a bone face mask and glowing eyes.
+  - The catacombs detail layer is an ossuary nave: uneven pointed arches, collapsed bays, skull-stacked piers,
+    a great window under a gable, faceted crystals, hanging chains.
+  - The detail layer sits at mid value with brick-course masonry, so architecture reads as stone.
+  - Ceiling vine curtains hang in front of the play layer; the free-standing foreground pillars were removed.
+  - Chandeliers throw more light; the catacombs shot now shows a strike.

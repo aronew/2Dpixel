@@ -31,18 +31,13 @@ export function buildSpecial(biome, meta) {
   put(SP.ZAP, (r, e) => { r.rect(10, 20, 12, 12, mixc(rim, [60, 60, 80], 0.5), 2); r.rect(13, 12, 6, 9, [140, 140, 170], 2); r.ellipse(16, 10, 5, 4, [200, 230, 255], 2); e.ellipse(16, 10, 5, 4, [140, 200, 255]); e.px(16, 10, [255, 255, 255]); r.shade(1.3, 0.7); });
   put(SP.SEAL, (r, e) => { r.rect(0, 0, 32, 32, mixc(rock, [40, 34, 50], 0.5), 2); for (let y = 0; y < 32; y += 8) r.rect(0, y, 32, 1, mixc(rock, rim, 0.5), 2); for (let x = 0; x < 32; x += 16) r.rect(x + (0), 0, 1, 32, mixc(rock, rim, 0.4), 2);
     const rune = [[16, 6], [22, 16], [16, 26], [10, 16]]; for (let i = 0; i < 4; i++) { const [a, b] = rune[i], [c, d] = rune[(i + 1) % 4]; r.line(a, b, c, d, acc, 1, 2); e.line(a, b, c, d, scalec(acc, 0.9)); } r.px(16, 16, [255, 255, 255], 2); e.px(16, 16, [255, 255, 255]); });
-  // breakable rubble: a packed wall of irregular rounded stones, lit from above, with dark gaps and chips
-  const STONES = [[1, 1, 13, 9], [15, 0, 16, 8], [0, 11, 9, 9], [10, 10, 12, 11], [23, 9, 9, 10], [2, 21, 15, 11], [18, 21, 13, 11]];
-  const rubble = (r, y0) => {
-    const gap = mixc(rock, [0, 0, 0], 0.6), st = mixc(rock, rim, 0.5), st2 = mixc(rock, rim, 0.38), hi = mixc(rock, rim, 0.85), sh = mixc(rock, [0, 0, 0], 0.25);
-    r.rect(0, y0, 32, 32 - y0, gap, 2);
-    STONES.forEach(([x, y, w, h], k) => { if (y + h <= y0) return; const yy = Math.max(y, y0); const hh = y + h - yy; const c = k % 3 === 1 ? st2 : st;
-      r.ellipse(x + w / 2, yy + hh / 2, w / 2, hh / 2, c, 2); r.ellipse(x + w / 2 - 1, yy + hh / 2 - 1, w / 2 - 2, hh / 2 - 2.5, mixc(c, hi, 0.25), 2);
-      r.line(x + 3, yy + 1, x + w - 4, yy + 1, hi, 1, 2); r.line(x + 3, yy + hh - 1, x + w - 3, yy + hh - 1, sh, 1, 2);
-      if (k % 2 === 0) r.line(x + w * 0.4, yy + 2, x + w * 0.55, yy + hh - 3, gap, 1, 2); });
-  };
-  put(SP.BRK, (r) => rubble(r, 0));
-  put(SP.BRK_TOP, (r) => { rubble(r, 4); for (let x = 2; x < 30; x += 7) r.ellipse(x + 2, 4, 2.5, 1.5, mixc(rock, rim, 0.6), 2); });
+  // breakable rock: the terrain draws the stone; this overlay adds a fork of deep cracks with lit lips and a few loose chips
+  const cracks = (r, e) => { const cr = mixc(rock, [0, 0, 0], 0.7), lip = mixc(rock, rim, 1.15), chip = mixc(rock, rim, 0.7);
+    const paths = [[[2, 3], [9, 9], [8, 15], [14, 19], [22, 21], [30, 29]], [[14, 19], [17, 27], [15, 31]], [[9, 9], [17, 6], [24, 1]], [[22, 21], [28, 15]]];
+    for (const P of paths) for (let k = 0; k < P.length - 1; k++) { const [a, b] = P[k], [c, d] = P[k + 1]; r.line(a, b, c, d, cr, 1, 2); r.line(a, b - 1, c, d - 1, lip, 1, 2); }
+    for (const [x, y] of [[5, 22], [25, 9], [11, 27]]) { r.rect(x, y, 2, 2, chip, 2); r.px(x, y + 2, cr, 2); } };
+  put(SP.BRK, (r, e) => cracks(r, e));
+  put(SP.BRK_TOP, (r, e) => cracks(r, e));
   put(SP.LGATE, (r, e) => { const iron = [70, 66, 74], ironL = [130, 124, 136]; for (let x = 3; x < 32; x += 9) { r.rect(x, 0, 4, 32, iron, 2); r.rect(x, 0, 1, 32, ironL, 2); } r.rect(0, 12, 32, 3, iron, 2); r.rect(0, 12, 32, 1, ironL, 2); for (let x = 3; x < 32; x += 9) r.px(x + 2, 13, [200, 180, 120], 2); });
   { const r0 = new Raster(32, 32), e0 = new Raster(32, 32); ((r, e) => { const iron = [70, 66, 74], ironL = [130, 124, 136]; for (let x = 3; x < 32; x += 9) { r.rect(x, 0, 4, 32, iron, 2); r.rect(x, 0, 1, 32, ironL, 2); } r.rect(0, 12, 32, 3, iron, 2); r.rect(0, 12, 32, 1, ironL, 2); for (let x = 3; x < 32; x += 9) r.px(x + 2, 13, [200, 180, 120], 2); })(r0, e0); put(SP.LGATE_H, (r, e) => { r.blit(rotate(r0, 1), 0, 0); e.blit(rotate(e0, 1), 0, 0); }); }
   // arena seal: two black thorn vines twisting around each other, bone-tipped thorns, a faint glowing core thread

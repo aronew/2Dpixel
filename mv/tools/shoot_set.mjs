@@ -12,7 +12,7 @@ await page.waitForTimeout(800);
 const frame = async (fn, file, arg) => {
   await page.evaluate(() => { window.__freeze = false; });
   await page.evaluate(fn, arg);
-  await page.evaluate(() => { __game.card = null; __game.toast = null; __game.player.hurtT = 0; __game.player.invul = 0; window.__freeze = true; });
+  await page.evaluate(() => { __game.card = null; __game.toast = null; __game.player.hurtT = 0; __game.player.invul = 0; for (const e of __game.enemies) e.flash = 0; if (__game.boss) __game.boss.flash = 0; window.__freeze = true; });
   await page.waitForTimeout(900);
   await page.screenshot({ path: file });
 };
@@ -39,6 +39,7 @@ await frame(() => {
 await frame((s) => {
   const g = __game; g.loadRoom(s.room || 'catacombs_20', {}); __sim(5);
   const e = g.enemies[0]; const p = g.player; if (e) { p.x = e.x - 6; p.y = e.y; } __sim(30); g.snapCamera(); __sim(8, ['right']);
+  if (e) { p.x = e.x - 2.3; p.y = e.y; p.face = 1; p.invul = 0; __sim(2); __sim(1, [], ['attack']); __sim(3); }
 }, prefix + '_4.png', S.biome || {});
 console.log(errs.length ? errs.slice(0, 5) : 'ok');
 await browser.close();

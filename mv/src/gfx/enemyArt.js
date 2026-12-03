@@ -38,15 +38,21 @@ function rot90(r, k) {   // rotate a square raster by k * 90 degrees clockwise
 function legs(R, pts, col, w = 2) { for (const p of pts) R.stroke(p, w, Math.max(1, w - 1), col, 4); }
 
 // ---------- regular archetypes ----------
-function crawler(P, t, pose) {   // low shelled grub, faces right. 44x28, anchor bottom centre
-  const f = frame(44, 28); const { R, E } = f; const b = pose === 'hurt' ? 2 : Math.round(S(t * Math.PI * 2) * 0.6);
-  const ph = t * Math.PI * 2; const base = 26;
-  for (let i = 0; i < 3; i++) { const x = 14 + i * 8, sw = S(ph + i * 2.1) * 3; legs(R, [[[x, base - 6], [x + sw - 2, base - 2], [x + sw - 3, base]]], P.shD, 2); }
-  R.ellipse(22, base - 9 + b, 15, 8.5, P.sh, 2); R.ellipse(22, base - 11 + b, 12, 6, P.shL, 2);
-  for (let i = 0; i < 4; i++) R.line(13 + i * 6, base - 16 + b, 11 + i * 6, base - 4 + b, P.shD);
-  R.ellipse(18, base - 14 + b, 6, 2, P.shH, 2); spots(R, E, 22, base - 9 + b, 13, 7, 4, P);
-  R.ellipse(35, base - 6 + b, 5.5, 4.5, P.belly, 2); R.rect(37, base - 8 + b, 2, 3, P.eye, 6); E.rect(37, base - 8 + b, 2, 3, P.eye); E.px(39, base - 7 + b, P.eye);
-  R.line(39, base - 9 + b, 43, base - 13 + b, P.shD); R.line(38, base - 10 + b, 41, base - 15 + b, P.shD);
+function crawler(P, t, pose) {   // plated grub with a bone face mask, faces right. 52x32, anchor bottom centre
+  const f = frame(52, 32); const { R, E } = f; const b = pose === 'hurt' ? 2 : Math.round(S(t * Math.PI * 2) * 0.6);
+  const ph = t * Math.PI * 2; const base = 30;
+  for (let i = 0; i < 4; i++) { const x = 12 + i * 7, sw = S(ph + i * 1.9) * 3; legs(R, [[[x, base - 7], [x + sw - 3, base - 3], [x + sw - 1, base]]], P.shD, 3); }
+  // plated, segmented shell: each plate lit on its crown
+  R.ellipse(24, base - 11 + b, 17, 10, P.sh, 2);
+  for (let k = 0; k < 4; k++) { const x = 13 + k * 7; R.ellipse(x, base - 13 + b - (k === 1 || k === 2 ? 1 : 0), 5, 7.5, P.shL, 2); R.line(x + 4, base - 19 + b, x + 4, base - 5 + b, P.shD, 1, 2); R.rect(x - 2, base - 19 + b - (k === 1 || k === 2 ? 1 : 0), 3, 1, P.shH, 2); }
+  spots(R, E, 24, base - 11 + b, 15, 8, 4, P);
+  // bone face mask: brow ridge, two sockets with burning eyes, a pair of curved mandibles
+  const fx = 41, fy = base - 9 + b;
+  R.stroke([[fx + 3, fy + 4], [fx + 10, fy + 6], [fx + 9, fy + 9]], 2, 1, P.shD, 4); R.stroke([[fx + 2, fy + 6], [fx + 7, fy + 9], [fx + 5, fy + 11]], 2, 1, P.shD, 4);
+  R.ellipse(fx, fy, 8, 7, P.belly, 2); R.ellipse(fx + 1, fy - 5, 6, 2, P.belly, 2);
+  R.ellipse(fx + 1, fy - 1, 2.5, 2.5, '#140f0c', 6); R.ellipse(fx + 6, fy, 2, 2.5, '#140f0c', 6);
+  R.rect(fx, fy - 2, 2, 2, P.eye, 6); R.rect(fx + 5, fy - 1, 2, 2, P.eye, 6); E.rect(fx, fy - 2, 2, 2, P.eye); E.rect(fx + 5, fy - 1, 2, 2, P.eye); E.px(fx + 1, fy - 3, P.acc);
+  R.line(fx - 3, fy - 6, fx - 6, fy - 12, P.shD, 1, 4); R.line(fx + 2, fy - 7, fx + 1, fy - 13, P.shD, 1, 4);
   return finish(f);
 }
 function wallcrawler(P, t, pose) {   // spiked crawler, square frame so it can be rotated onto walls/ceilings

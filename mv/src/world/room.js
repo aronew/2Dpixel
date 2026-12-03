@@ -116,17 +116,17 @@ export class Room {
     for (const gr of this.groups[BRK]) gr.open = !!save.flags[gr.key];
     for (const t of [SEAL, LGATE, BRK]) for (const gr of this.groups[t]) for (const [x, y] of gr.cells) this.grid[y * this.W + x] = gr.open ? AIR : t;
   }
-  openGroup(gr) { gr.open = true; for (const [x, y] of gr.cells) this.grid[y * this.W + x] = AIR; }
+  openGroup(gr) { gr.open = true; for (const [x, y] of gr.cells) { this.grid[y * this.W + x] = AIR; if (this.terrCells) this.terrCells[y * this.W + x] = 0; } if (this.terrTex) this.terrTex.needsUpdate = true; }
 
   // ---------- art ----------
   build(R) {
     const { W, H } = this; const meta = this.meta; const kitTiles = this.g.assets.kit[this.biome];
     // procedural terrain from the collision grid (rock, spikes and floating islands)
     const cells = new Uint8Array(W * H);
-    for (let i = 0; i < W * H; i++) { const c = this.grid[i]; cells[i] = c === ROCK || c === SPIKE ? 255 : 0; }
+    for (let i = 0; i < W * H; i++) { const c = this.grid[i]; cells[i] = c === ROCK || c === SPIKE || c === BRK ? 255 : 0; }
     const st = this.style; const rk = meta.rockPx ? meta.rockPx.slice(0, 3) : hex(meta.rock);
     const tm = R.terrainMesh(cells, W, H, { T, z: 0, seed: (hashStr(this.id) % 997) * 0.013, rock: rk, rim: mixc(hex(meta.rim), hex(st.leafL), 0.25), moss: hex(st.leaf), mossL: hex(st.leafL), deep: mixc(rk, [0, 0, 0], 0.45), drip: st.drip ?? 0.42, blades: st.blades ?? 0.3, glow: hex(st.glow), gemAmt: st.gems ?? 0.05 });
-    R.sceneA.add(tm.a); R.sceneE.add(tm.e); this.meshes.push(tm.a, tm.e); this.disposers.push(tm.dispose);
+    R.sceneA.add(tm.a); R.sceneE.add(tm.e); this.meshes.push(tm.a, tm.e); this.disposers.push(tm.dispose); this.terrCells = cells; this.terrTex = tm.tex;
     this.buildLayers(R); this.buildDecor(R); this.buildLights();
   }
   buildLayers(R) {
@@ -144,7 +144,7 @@ export class Room {
     mk(kit.mid, meta.layers.mid ?? 0.35, 2, 0.12);
     if (kit.detail) {   // procedural silhouettes between the kit's mid and near layers
       const cool = (this.style.cool ? hex(this.style.cool) : [120, 140, 170]).map((v) => v / 255);
-      const L = R.layer(kit.detail, { order: 2.5, haze: sky[1], hazeAmt: 0.1, scale: 1, occlude: false, litK: 0.22, rimAmt: 0.3, cool, coolAmt: 0.15, dim: 0.8, texAmt: 0.16 });
+      const L = R.layer(kit.detail, { order: 2.5, haze: sky[1], hazeAmt: 0.1, scale: 1, occlude: false, litK: 0.22, rimAmt: 0.35, cool, coolAmt: 0.12, dim: 0.9, texAmt: 0.1, masonry: ['ruin', 'crystal', 'pipe', 'icicle'].includes(this.style.feature) ? 1 : 0 });
       L.f = 0.5; L.ox = Math.floor(R0() * 1500); this.layers.push(L); this.disposers.push(L.dispose);
     }
     mk(kit.near, meta.layers.near ?? 0.65, 3, 0.0);
@@ -225,8 +225,8 @@ export class Room {
       const floor = this.cell(x, y - 1) === ROCK && this.cell(x - 1, y - 1) === ROCK && this.cell(x + 1, y - 1) === ROCK;
       const ceil = this.cell(x, y + 1) === ROCK && this.cell(x - 1, y + 1) === ROCK && this.cell(x + 1, y + 1) === ROCK;
       const h = (x * 73 + y * 151) % 97 / 97;
-      if (floor && h < 0.07 && far(pickedF, x, y, 22)) { const it = byKind.fgUp.filter((q2) => q2.r.h > 150)[Math.floor(R0() * 3)]; if (it) { fg.push({ it, x: x * T + 16 - it.r.w / 2, y: y * T - 90 }); pickedF.push([x, y]); } }
-      else if (ceil && h > 0.86 && far(pickedF, x, y, 15)) { const big = byKind.fgDown.filter((q2) => q2.r.h > 140); const it = big[Math.floor(R0() * big.length)]; if (it) { fg.push({ it, x: x * T + 16 - it.r.w / 2, y: (y + 1) * T - it.r.h + 10 }); pickedF.push([x, y]); } }
+      if (false && floor && h < 0.07 && far(pickedF, x, y, 22)) { const it = byKind.fgUp.filter((q2) => q2.r.h > 150)[Math.floor(R0() * 3)]; if (it) { fg.push({ it, x: x * T + 16 - it.r.w / 2, y: y * T - 90 }); pickedF.push([x, y]); } }
+      else if (ceil && h > 0.86 && far(pickedF, x, y, 15)) { const big = byKind.fgDown.filter((q2) => q2.r.h > 140); const it = big[Math.floor(R0() * big.length)]; if (it) { q(front, it, x * T + 16 - it.r.w / 2, (y + 1) * T - it.r.h + 16); pickedF.push([x, y]); } }
       if (floor && byKind.candles && !gateNear(x, y) && isAir(x, y + 1) && isAir(x, y + 2) && h > 0.35 && h < 0.43 && far(pickedC, x, y, 13)) {
         const it = byKind.candles[Math.floor(R0() * byKind.candles.length)]; const px = x * T + 16 - it.r.w / 2; q(back, it, px, y * T - 1); q(glow, it, px, y * T - 1); pickedC.push([x, y]);
         this.lights.push({ x: x * T + 16, y: y * T + 16, r: 150, c: [1.0, 0.64, 0.32], i: 1.25, flick: R0() * 6, core: 1.7 });
@@ -250,7 +250,7 @@ export class Room {
       const L = 1 + Math.floor(R0() * Math.min(5, drop - 6)); const cx = x * T + 16; const chain = pick('chain');
       for (let k = 0; k < L * 4; k++) q(back, chain, cx - 1, (y + 1) * T - (k + 1) * 8);
       const it = pick('chand'); const top = (y + 1) * T - L * 32; q(back, it, cx - Math.floor(it.r.w / 2), top - it.r.h); if (it.e) q(glow, it, cx - Math.floor(it.r.w / 2), top - it.r.h);
-      this.lights.push({ x: cx, y: top - it.r.h * 0.5, r: 190 + it.r.w * 2, c: [1.0, 0.7, 0.38], i: 1.25, flick: R0() * 6, core: 1.4 });
+      this.lights.push({ x: cx, y: top - it.r.h * 0.5, r: 240 + it.r.w * 2, c: [1.0, 0.7, 0.38], i: 1.6, flick: R0() * 6, core: 1.5 });
     }
     for (const pr of this.props) {
       const sh = this.g.assets.propSheet(this.biome, pr.p.i);
@@ -260,7 +260,7 @@ export class Room {
     addMesh(front, 300, null, D.tex, 'a');
     addMesh(glow, 0, null, D.gtex, 'glow');
     // foreground silhouettes with parallax 1.15 (positions pre-scaled; the mesh offset follows the camera)
-    this.fgF = 1.4; const fq = [];
+    this.fgF = 1.2; const fq = [];
     for (const f of fg) q(fq, f.it, f.x * this.fgF, f.y * this.fgF);
     this.fgMesh = addMesh(fq, 500, null, D.tex, 'a');
   }

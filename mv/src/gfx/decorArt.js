@@ -115,7 +115,7 @@ export function buildDecor(biome, meta, seed = 1) {
   }
   for (let v = 0; v < 3; v++) {   // vine curtains
     const w = 70 + v * 22, h = 210 + v * 50; const r = new Raster(w, h); const n = 5 + v * 2;
-    r.ellipse(w / 2, 0, w / 2, 14, fgc, 1);
+    r.rect(0, 0, w, 16, fgc, 1); for (let x = 0; x < w; x += 6) r.ellipse(x + 3, 16, 5 + (x * 7) % 4, 5 + (x * 13) % 7, fgc, 1);   // a lumpy overhang the strands hang from
     for (let i = 0; i < n; i++) { const x0 = 4 + (i / (n - 1)) * (w - 8); const L = h * (0.45 + R0() * 0.55); const amp = 2 + R0() * 4;
       const pts = []; for (let y = 0; y <= L; y += 6) pts.push([x0 + Math.sin(y * 0.05 + i) * amp, y]); r.stroke(pts, 3, 1.5, fgc, 1);
       for (let y = 10; y < L - 6; y += 9 + Math.floor(R0() * 6)) { const xx = x0 + Math.sin(y * 0.05 + i) * amp; const sd = (y / 9) % 2 ? 1 : -1; r.ellipse(xx + sd * 3, y, 3.5, 2, leafC, 1); } }

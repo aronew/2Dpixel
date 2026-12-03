@@ -2,11 +2,11 @@
 // ember eye slit, ember scarf, a slim blade and a hip lantern whose glow is the room kit's "hero light".
 // Every frame is posed from a handful of parameters, then outlined and shaded as pixel art.
 import { Raster, SRaster, sheetOf } from './raster.js';
-export const HERO_K = 1.35;
+export const HERO_K = 1.5;
 
 const FW = 72, FH = 80, AX = 36, AY = 76;   // frame size, anchor at the feet
 const P = {
-  ol: '#0a0910', cloakD: '#10131d', cloak: '#1e2436', cloakL: '#343f5c', cloakH: '#6f86b0',
+  ol: '#0a0910', cloakD: '#161b29', cloak: '#29324c', cloakL: '#465476', cloakH: '#8aa3cf',
   mask: '#ebe4d2', maskS: '#b9ae97', eye: '#ffd27a', scarf: '#d8462a', scarfL: '#ff8040', scarfD: '#8e2a1a',
   leg: '#26222e', legL: '#3b3646', boot: '#191620', blade: '#d9e3ea', bladeD: '#8a98a6', hilt: '#c79a4a',
   lantern: '#c79a4a', lanternG: '#ffcf6b', inner: '#0f1c22',

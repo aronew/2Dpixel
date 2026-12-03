@@ -50,12 +50,12 @@ export class Game {
     this.save.room = id; const firstVisit = !this.save.visited[id]; this.save.visited[id] = 1;
     // look
     const L = rd.look || {}; const st = BIOME_STYLE[room.biome]; const meta = room.meta;
-    const amb = hex(L.ambient || '#9fa0ae').map((v) => v / 255); const inten = (L.intensity ?? 0.75) * (rd.dark ? 0.42 : 1);
+    const amb = hex(L.ambient || '#9fa0ae').map((v) => v / 255); const inten = (L.intensity ?? 0.75) * (rd.dark ? 0.6 : 1);
     const sky = hex(meta.sky[1]).map((v) => v / 255); const gc = L.gradeCurve || { r: [0.25, 0.5, 0.75], g: [0.25, 0.5, 0.75], b: [0.25, 0.5, 0.75] };
     this.look = {
       ambient: amb.map((v) => v * inten * 0.95), fogCol: mixc(sky, [1, 1, 1], 0.1), fog: rd.dark ? 0.16 : 0.26, sat: Math.min(1.1, (L.saturation ?? 0.8) * 1.12),
       gr: gc.r, gg: gc.g, gb: gc.b, vign: rd.dark ? 1.25 : 0.95, rays: ({ 'mossbound-ruins': 0.2, 'frozen-archive': 0.16, 'amber-foundry': 0.1, 'drowned-cistern': 0.12, 'fungal-grotto': 0.1, 'violet-catacombs': 0.22 })[room.biome] * (rd.dark ? 0.2 : 1),
-      rayCol: st.light.map((v) => v * 0.16), bloom: 1.0, clear: 0x000000, bgLight: rd.dark ? [0.42, 0.42, 0.46] : [0.92, 0.92, 0.92],
+      rayCol: st.light.map((v) => v * 0.16), bloom: 1.0, clear: 0x000000, bgLight: rd.dark ? [0.56, 0.56, 0.62] : [0.92, 0.92, 0.92],
       heroCol: hex(L.heroLight || '#d6d6d6').map((v) => v / 255), heroA: L.heroLightAlpha ?? 0.6,
       split: (() => { const c = hex(st.cool || '#8aa0c8'); const l = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) || 1; return c.map((v) => 1 + (v / l - 1) * 2.2); })(), splitAmt: 0.55,
     };

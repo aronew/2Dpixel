@@ -47,12 +47,33 @@ export function buildDetail(biome, feature, tone, seed) {
       r.rect(cx - w / 2 - 10, y - 10, w + 20, 12, c0, 1);
       for (let x = cx - w / 2; x < cx + w / 2; x += 2) { const L = 20 + Math.abs(Math.sin(x * 0.07 + i)) * 90 + R() * 30; r.rect(x, y, 2, L, c0, 1); if (R() < 0.15) r.ellipse(x, y + L, 2, 3, c0, 1); }
     }
-  } else if (feature === 'crystal') {
-    const y0 = 300; r.rect(0, y0, W, H - y0, c0, 1);
-    for (let x = 60; x < W; x += 180) { archOpening(x + 60, y0 + 50, 110, H, true); column(x - 30, y0 + 20, H, 26); for (let row = 0; row < 6; row++) for (let k = 0; k < 2; k++) { const nx = x - 6 + k * 14 + (row % 2) * 7 - 30, ny = y0 + 80 + row * 22; r.ellipse(nx + 30, ny, 4, 5, dk, 2); r.px(nx + 29, ny - 1, lit, 2); } }
-    r.poly([[0, y0], [W, y0], [W, y0 - 30], [0, y0 - 30]], c0, 1); for (let x = 0; x < W; x += 40) r.poly([[x, y0 - 30], [x + 20, y0 - 70 - R() * 40], [x + 40, y0 - 30]], c0, 1);
-    for (let i = 0; i < 9; i++) { const cx = 80 + R() * (W - 160), base = H - R() * 60; for (let k = 0; k < 5; k++) crystal(cx + (k - 2) * 24 + R() * 10, base, 70 + R() * 150, (k - 2) * 10); }
-    stalactites(30);
+  } else if (feature === 'crystal') {   // an ossuary nave: uneven pointed arches, skull-stacked piers, one great window, crystal growths
+    const y0 = 300; const bone = [...mixc(tone, [255, 255, 255], 0.22), 255], hole = [...mixc(tone, [0, 0, 0], 0.35), 255];
+    r.rect(0, y0, W, H - y0, c0, 1);
+    r.rect(0, y0 - 12, W, 12, c0, 1); for (let x = 0; x < W; x += 22) { const gone = R() < 0.18; if (!gone) r.rect(x, y0 - 30, 13, 18, c0, 1); else r.rect(x, y0 - 18 - Math.floor(R() * 8), 13, 8, c0, 1); }   // ruined battlement
+    const skulls = (x0, x1, yA, yB) => { for (let y = yA; y < yB; y += 9) for (let x = x0 + ((y / 9) % 2) * 4; x < x1 - 6; x += 9) { r.ellipse(x + 3, y + 3, 3.5, 3, bone, 2); r.rect(x + 1, y + 5, 5, 2, bone, 2); r.px(x + 1, y + 3, hole, 2); r.px(x + 5, y + 3, hole, 2); r.px(x + 3, y + 5, hole, 2); } };
+    const win = 760; let x = 30;
+    while (x < W - 40) {
+      const span = 90 + Math.floor(R() * 80); const cx = x + span / 2;
+      if (Math.abs(cx - win) < 170) { x = win + 160; continue; }
+      if (R() < 0.22) { for (let k = 0; k < 7; k++) clearEll(cx + (R() - 0.5) * span * 0.5, y0 + 70 + R() * 120, 14 + R() * span * 0.25, 18 + R() * 40); r.ellipse(cx, H - 10, span * 0.5, 30, c0, 1); for (let k = 0; k < 5; k++) r.rect(Math.round(cx - span * 0.4 + R() * span * 0.8), H - 40 - Math.floor(R() * 20), 10 + Math.floor(R() * 12), 8, c0, 1); }   // collapsed bay with rubble
+      else { archOpening(cx, y0 + 60 + R() * 40, span - 34, H, true); }
+      skulls(x + span - 22, x + span + 6, y0 + 70, H - 40);
+      column(x + span - 8, y0 + 40, H, 30); x += span + 14;
+    }
+    // the great window: tall pointed opening with circular tracery, the room's focal point
+    r.rect(win - 150, y0 - 160, 300, 200, c0, 1); r.poly([[win - 160, y0 - 160], [win, y0 - 290], [win + 160, y0 - 160]], c0, 1); r.rect(win - 6, y0 - 330, 12, 50, c0, 1); r.rect(win - 20, y0 - 314, 40, 10, c0, 1);   // gable with a cross finial
+    archOpening(win, y0 - 120, 210, H - 140, true); r.rect(win - 120, H - 140, 240, 140, c0, 1);
+    r.rect(win - 2, y0 - 60, 4, H - 140 - (y0 - 60), c0, 1); r.rect(win - 100, y0 + 120, 200, 4, c0, 1);
+    for (const [ox, oy, rr] of [[0, y0 - 40, 34], [-50, y0 + 40, 22], [50, y0 + 40, 22]]) { for (let a = 0; a < 64; a++) { const an = a / 64 * Math.PI * 2; r.rect(Math.round(win + ox + Math.cos(an) * rr), Math.round(oy + Math.sin(an) * rr), 3, 3, c0, 1); } }
+    skulls(win - 118, win - 84, H - 130, H - 20); skulls(win + 84, win + 118, H - 130, H - 20);
+    // crystal growths with a lit face
+    const lit2 = [...mixc(tone, [255, 255, 255], 0.3), 255];
+    for (let i = 0; i < 6; i++) { const cx = 60 + R() * (W - 120), base = H - R() * 30; for (let k = 0; k < 4; k++) { const xx = cx + (k - 1.5) * 20 + R() * 8, hh = 60 + R() * 120, lean = (k - 1.5) * 9, w = hh * 0.2;
+      r.poly([[xx - w, base], [xx - w * 0.8 + lean, base - hh * 0.8], [xx + lean, base - hh], [xx + w * 0.8 + lean, base - hh * 0.8], [xx + w, base]], c0, 1);
+      r.poly([[xx - w * 0.8 + lean, base - hh * 0.8], [xx + lean, base - hh], [xx + lean * 0.5, base - hh * 0.2], [xx - w * 0.6, base]], lit2, 2); } }
+    for (let i = 0; i < 7; i++) { const cx = 40 + R() * (W - 80); const L = 60 + R() * 200; for (let y = 0; y < L; y += 6) r.rect(cx - 1 + ((y / 6) % 2), y, 2 + ((y / 6) % 2), 5, c0, 1); }   // hanging chains
+    stalactites(22);
   } else if (feature === 'mushroom') {
     for (let i = 0; i < 9; i++) {
       const x = 80 + i * 180 + R() * 60, h = 260 + R() * 420, bend = (R() - 0.5) * 120, capW = 70 + R() * 110; const top = H - h;

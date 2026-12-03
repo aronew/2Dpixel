@@ -10,7 +10,7 @@ export const NEEDLE = [5, 9, 13, 17, 21];
 export const SCALING = { none: [1, 1, 1, 1, 1], early125: [1.25, 1, 1, 1, 1], flat80: [1, 0.8, 0.8, 0.8, 0.8], early140: [1.4, 1.2, 1, 1, 1], early150: [1.5, 1.2, 1, 1, 1], late70: [1, 0.9, 0.9, 0.7, 0.7], steep: [1, 0.8, 0.75, 0.6, 0.6] };
 export const needleDamage = (lvl, scaling) => Math.max(1, Math.round(NEEDLE[lvl] * (SCALING[scaling] || SCALING.none)[lvl]));
 
-const SIZE = { crawler: [1.1, 0.7], wallcrawler: [0.9, 0.9], flyer: [0.9, 0.8], hopper: [1.0, 0.95], spitter: [1.0, 1.25], charger: [1.6, 1.15], knight: [0.9, 1.75], thrower: [0.9, 1.4], caster: [0.9, 1.5] };
+const SIZE = { crawler: [1.3, 0.8], wallcrawler: [0.9, 0.9], flyer: [0.9, 0.8], hopper: [1.0, 0.95], spitter: [1.0, 1.25], charger: [1.6, 1.15], knight: [0.9, 1.75], thrower: [0.9, 1.4], caster: [0.9, 1.5] };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 export class Enemy {
