@@ -5,8 +5,8 @@ import { Raster, sheetOf } from './raster.js';
 
 const FW = 72, FH = 80, AX = 36, AY = 76;   // frame size, anchor at the feet
 const P = {
-  ol: '#0a0910', cloakD: '#142a33', cloak: '#1f4450', cloakL: '#2f6a70', cloakH: '#4b9590',
-  mask: '#ebe4d2', maskS: '#b9ae97', eye: '#ffd27a', scarf: '#b8432a', scarfL: '#e0703a', scarfD: '#7c2a1e',
+  ol: '#0a0910', cloakD: '#10131d', cloak: '#1e2436', cloakL: '#343f5c', cloakH: '#6f86b0',
+  mask: '#ebe4d2', maskS: '#b9ae97', eye: '#ffd27a', scarf: '#d8462a', scarfL: '#ff8040', scarfD: '#8e2a1a',
   leg: '#26222e', legL: '#3b3646', boot: '#191620', blade: '#d9e3ea', bladeD: '#8a98a6', hilt: '#c79a4a',
   lantern: '#c79a4a', lanternG: '#ffcf6b', inner: '#0f1c22',
 };
@@ -19,7 +19,7 @@ function drawHero(p) {
   const hipY = fy - 20 + bob, hipX = cx;
   const shY = fy - 42 + bob + (p.crouch ? p.crouch * 0.3 : 0), shX = cx + lean;
   // --- scarf tail (behind everything) ---
-  const sw = p.scarf || 0; const sl = p.scarfLen ?? 14;
+  const sw = p.scarf || 0; const sl = p.scarfLen ?? 18;
   const tail = [[shX - 1, shY + 1], [shX - 6, shY + 2 + Math.sin(sw) * 1.5 + (p.scarfLift || 0) * -3], [shX - 11, shY + 3 + Math.sin(sw + 1.2) * 2.5 + (p.scarfLift || 0) * -5], [shX - sl, shY + 4 + Math.sin(sw + 2.3) * 3 + (p.scarfLift || 0) * -7]];
   R.stroke(tail, 4, 2, P.scarfD, 3);
   // --- back leg ---

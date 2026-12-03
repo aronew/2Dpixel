@@ -24,8 +24,8 @@ void main(){
   }
   if (c.a < 0.5) discard;
   if (dissolve > 0.0 && h21(floor(gl_FragCoord.xy)) < dissolve) discard;
-  if (mode > 0.5) { gl_FragColor = vec4(flashCol * flash * 0.16, 1.0); return; }   // occluder in emissive scene
-  vec3 col = mix(c.rgb * tint, flashCol, flash);
+  if (mode > 0.5) { gl_FragColor = vec4(flashCol * flash * 0.08, 1.0); return; }   // occluder in emissive scene
+  vec3 col = mix(c.rgb * tint, flashCol, flash * 0.6);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -33,11 +33,79 @@ const tileFS = `
 uniform sampler2D map; uniform float mode; uniform vec3 tint; varying vec2 vUv;
 void main(){ vec4 c = texture2D(map, vUv); if (c.a < 0.5) discard; gl_FragColor = mode > 0.5 ? vec4(0.0,0.0,0.0,1.0) : vec4(c.rgb * tint, 1.0); }`;
 
+// procedural terrain: one quad per room. The collision grid is sampled bilinearly (rounded corners), its
+// edge displaced by 2px-chunky noise (walls), stalactite clusters (ceilings) and grass blades (floors, kept
+// within ~1px of the walk line); bands inside the edge give a lit rim, a moss lip on floors and a faint
+// stone texture in the near-black interior. mode 1 draws the same shape black into the emissive buffer.
+const terrVS = `varying vec2 vW; void main(){ vW = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
+const terrFS = `
+uniform sampler2D grid; uniform vec2 gsize; uniform float T; uniform float mode; uniform float seed;
+uniform vec3 rock; uniform vec3 rim; uniform vec3 moss; uniform vec3 mossL; uniform vec3 deep; uniform float drip; uniform float blades; uniform vec3 glowCol; uniform float gemAmt;
+varying vec2 vW;
+float hash(float n){ return fract(sin(n * 12.9898 + seed) * 43758.5453); }
+float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)) + seed) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+float F(vec2 p){ return texture2D(grid, p / (T * gsize)).r; }
+// stalactite cluster profile along x (0..1 of the max length)
+float drips(float x){
+  float c = floor(x / 11.0); float cx = c * 11.0 + 3.0 + hash(c) * 5.0; float w = 2.0 + hash(c + 7.1) * 4.0;
+  float t = clamp(1.0 - abs(x - cx) / w, 0.0, 1.0); float L = pow(hash(c + 3.3), 2.0);
+  float c2 = floor((x + 5.0) / 6.0); float cx2 = c2 * 6.0 - 5.0 + 3.0; float t2 = clamp(1.0 - abs(x - cx2) / 1.6, 0.0, 1.0);
+  return max(L * pow(t, 1.3), 0.25 * hash(c2 + 9.0) * t2);
+}
+void main(){
+  vec2 p = floor(vW) + 0.5;
+  float f = F(p);
+  if (f < 0.015) discard;
+  vec2 q = floor(p / 2.0) * 2.0;
+  float e = 5.0;
+  vec2 g = vec2(F(p + vec2(e, 0.0)) - F(p - vec2(e, 0.0)), F(p + vec2(0.0, e)) - F(p - vec2(0.0, e))) / (2.0 * e);
+  float gl = length(g);
+  vec2 n = gl > 1e-5 ? -g / gl : vec2(0.0, 1.0);
+  float up = smoothstep(0.6, 0.92, n.y), down = smoothstep(0.45, 0.9, -n.y);
+  float nz = vn(q * 0.09) * 0.65 + vn(q * 0.27 + 17.0) * 0.35 - 0.5;
+  float big = vn(p * vec2(0.018, 0.03) + 41.0) - 0.5;
+  float s = f + nz * mix(0.11, 0.012, up) + big * mix(0.34, 0.0, up) * (1.0 - 0.4 * down);
+  s += down * drips(floor(p.x / 2.0) * 2.0 + floor(p.y / 64.0) * 13.0) * drip;
+  // grass blades on floors: single-pixel columns of varying height
+  float bh = hash(floor(p.x) + floor(p.y / 32.0) * 91.0); float bl = bh > 0.62 ? (bh - 0.62) * blades : 0.0;
+  s += up * bl;
+  if (s < 0.5) discard;
+  float d = (s - 0.5) / max(gl, 0.004);               // px inside the edge
+  // embedded glowing crystals / spores near the edge
+  vec2 gc = floor(p / 26.0); float gh = h2(gc + 5.7);
+  float gem = 0.0;
+  if (gh > 1.0 - gemAmt && d > 2.0 && d < 16.0) {
+    vec2 gp = gc * 26.0 + 6.0 + vec2(h2(gc + 1.3), h2(gc + 2.9)) * 14.0; vec2 dd = abs(p - gp);
+    float r = 2.0 + floor(h2(gc + 8.1) * 3.0);
+    if (dd.x + dd.y * 0.6 < r) gem = (dd.x + dd.y * 0.6 < r - 1.5) ? 1.0 : 0.6;
+  }
+  if (mode > 0.5) { gl_FragColor = vec4(glowCol * gem * 0.9, 1.0); return; }
+  float bladePx = up * bl / max(gl, 0.004);
+  vec3 col = rock;
+  // interior: faint stone blocks and speckle at a few % luminance
+  vec2 bp = vec2(p.x + floor(p.y / 14.0) * 9.0, p.y); vec2 bc = floor(bp / vec2(22.0, 14.0)); vec2 bf = fract(bp / vec2(22.0, 14.0));
+  float seam = (bf.x < 0.05 || bf.y < 0.08) ? 1.0 : 0.0;
+  float sp = h2(floor(p / 2.0));
+  float tex = 1.0 + (h2(bc) - 0.5) * 1.2 + (sp > 0.94 ? 1.0 : 0.0) - seam * 0.9;
+  col = rock + (rim - rock) * 0.22 * tex * smoothstep(2.0, 6.0, d);
+  col = mix(col, deep, smoothstep(14.0, 56.0, d) * 0.85);
+  // inner bands: a lit rim, then a soft lighter band
+  float lightDir = 0.55 + 0.45 * n.y;
+  if (d < 8.0) col = mix(col, mix(rock, rim, 0.6), (1.0 - d / 8.0) * 0.5 * lightDir);
+  if (d < 2.5) col = mix(rock, rim * 1.7, 0.3 + 0.7 * lightDir);
+  // moss lip on floors and grass blades
+  if (up > 0.3 && d < 4.0 + bladePx) { float m = vn(q * 0.2 + 3.0); col = mix(col, (m > 0.5 ? mossL : moss) * (d < 2.2 + bladePx ? 1.25 : 0.8), up * (d < 2.2 + bladePx ? 1.0 : 0.6)); }
+  if (gem > 0.0) col = mix(col, glowCol, gem);
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
 // parallax layer: full-screen quad; UV = (screen px + camera offset) / layer size, mirrored in x
 const layerVS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const layerFS = `
 uniform sampler2D map; uniform vec2 lsize; uniform vec2 off; uniform vec3 haze; uniform float hazeAmt; uniform float scale; uniform float mode; uniform float litK;
-uniform vec2 nres; varying vec2 vUv;
+uniform vec2 nres; uniform float rimAmt; uniform vec3 cool; uniform float coolAmt; varying vec2 vUv;
 void main(){
   vec2 sp = floor(vUv * nres);
   vec2 p = (sp + off) / scale;
@@ -47,7 +115,19 @@ void main(){
   vec4 c = texture2D(map, vec2(fu, v));
   if (c.a < 0.5) discard;
   if (mode > 0.5) { gl_FragColor = vec4(0.0,0.0,0.0,1.0); return; }
-  gl_FragColor = vec4(mix(c.rgb, haze, hazeAmt), litK);
+  vec3 col = c.rgb;
+  if (rimAmt > 0.0) {
+    float px = 1.0 / lsize.y, pxx = 1.0 / lsize.x;
+    float a1 = texture2D(map, vec2(fu, v + px)).a, a2 = texture2D(map, vec2(fu, v + px * 2.0)).a, a3 = texture2D(map, vec2(fu, v + px * 3.0)).a;
+    float sl = texture2D(map, vec2(fu - pxx, v)).a, sr = texture2D(map, vec2(fu + pxx, v)).a, dn = texture2D(map, vec2(fu, v - px)).a;
+    float top = a1 < 0.5 ? 1.0 : (a2 < 0.5 ? 0.55 : (a3 < 0.5 ? 0.25 : 0.0));
+    float side = (sl < 0.5 || sr < 0.5) ? 0.35 : 0.0; float bot = dn < 0.5 ? 1.0 : 0.0;
+    col = col * (1.0 + rimAmt * max(top, side)) - col * bot * 0.18;
+    vec2 tp = floor(p / 2.0); float n = fract(sin(dot(tp, vec2(12.99, 78.23))) * 43758.5); float n2 = fract(sin(dot(floor(p / vec2(9.0, 5.0)), vec2(41.3, 17.9))) * 9631.7);
+    col *= 1.0 + (n2 - 0.5) * 0.07 + (n > 0.97 ? 0.08 : 0.0);
+  }
+  vec3 hz = mix(haze, cool, coolAmt);
+  gl_FragColor = vec4(mix(col, hz, hazeAmt), litK);
 }`;
 
 const pointsVS = `
@@ -113,7 +193,7 @@ void main(){
   L = L / (1.0 + max(vec3(0.0), L - 1.15) * 0.7);
   // quantise light into soft bands with an ordered dither (pixel-art lighting)
   float lum = max(max(L.r, L.g), L.b) + 1e-4;
-  float q = floor(lum * 14.0 + bayer4(np) * 0.9) / 14.0;
+  float q = mix(lum, floor(lum * 16.0 + bayer4(np) * 0.9) / 16.0, step(0.5, litK));
   vec3 col = alb * L * (q / lum);
   // light shafts from above, drifting
   if (rays > 0.0) {
@@ -126,7 +206,6 @@ void main(){
   float f = fbm(wp * 0.0045 + vec2(time * 0.012, time * 0.004));
   float f2 = fbm(wp * 0.013 - vec2(time * 0.025, -time * 0.008));
   float bank = smoothstep(0.42, 0.85, f * 0.72 + f2 * 0.42) * fogAmt * (1.0 - 0.72 * litK);
-  bank = floor(bank * 8.0 + bayer4(np + 3.0)) / 8.0;
   col = mix(col, fogCol * (0.5 + ambient * 0.5) + acc * fogCol * 1.4, clamp(bank, 0.0, 0.7));
   // emissive + bloom
   vec3 bl = texture2D(tB1, vUv).rgb * 0.9 + texture2D(tB2, vUv).rgb * 0.8;
@@ -265,9 +344,25 @@ export class Renderer {
     const a = mk(0), e = mk(1);
     return { a, e, geo: g };
   }
+  // ---------- procedural terrain ----------
+  terrainMesh(cells, W, H, opt) {
+    const tex = new THREE.DataTexture(cells, W, H, THREE.RedFormat, THREE.UnsignedByteType);
+    tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.generateMipmaps = false; tex.needsUpdate = true; tex.flipY = false;
+    const T = opt.T; const pad = 24 * T;
+    const geo = new THREE.PlaneGeometry(W * T + pad * 2, H * T + pad * 2); geo.translate(W * T / 2, H * T / 2, opt.z || 0);
+    const v3 = (c) => new THREE.Vector3(c[0] / 255, c[1] / 255, c[2] / 255);
+    const mk = (mode) => {
+      const u = { grid: { value: tex }, gsize: { value: new THREE.Vector2(W, H) }, T: { value: T }, mode: { value: mode }, seed: { value: opt.seed || 0 },
+        rock: { value: v3(opt.rock) }, rim: { value: v3(opt.rim) }, moss: { value: v3(opt.moss) }, mossL: { value: v3(opt.mossL) }, deep: { value: v3(opt.deep) },
+        drip: { value: opt.drip ?? 0.42 }, blades: { value: opt.blades ?? 0.3 }, glowCol: { value: v3(opt.glow || [0, 0, 0]) }, gemAmt: { value: opt.gemAmt ?? 0.05 } };
+      const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: terrVS, fragmentShader: terrFS, uniforms: u })); m.frustumCulled = false; return m;
+    };
+    const a = mk(0), e = mk(1);
+    return { a, e, geo, tex, dispose: () => { geo.dispose(); tex.dispose(); a.material.dispose(); e.material.dispose(); } };
+  }
   // ---------- parallax layer ----------
   layer(tex, opt) {
-    const u = { map: { value: tex }, lsize: { value: new THREE.Vector2(tex.image.width, tex.image.height) }, off: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector3(...(opt.haze || [0, 0, 0])) }, hazeAmt: { value: opt.hazeAmt || 0 }, scale: { value: opt.scale || 1 }, nres: { value: new THREE.Vector2(NW, NH) }, mode: { value: 0 }, litK: { value: opt.litK ?? 1 } };
+    const u = { map: { value: tex }, lsize: { value: new THREE.Vector2(tex.image.width, tex.image.height) }, off: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector3(...(opt.haze || [0, 0, 0])) }, hazeAmt: { value: opt.hazeAmt || 0 }, scale: { value: opt.scale || 1 }, nres: { value: new THREE.Vector2(NW, NH) }, mode: { value: 0 }, litK: { value: opt.litK ?? 1 }, rimAmt: { value: opt.rimAmt || 0 }, cool: { value: new THREE.Vector3(...(opt.cool || [0, 0, 0])) }, coolAmt: { value: opt.coolAmt || 0 } };
     const mat = new THREE.ShaderMaterial({ vertexShader: layerVS, fragmentShader: layerFS, uniforms: u, depthTest: false, depthWrite: false });
     const m = new THREE.Mesh(this.quad, mat); m.frustumCulled = false; m.renderOrder = opt.order || 0;
     this.bgA.add(m);

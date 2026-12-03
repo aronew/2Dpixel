@@ -6,12 +6,12 @@ import { Raster } from './raster.js';
 import { hex, mixc, scalec, rng } from '../core/util.js';
 
 export const BIOME_STYLE = {
-  'mossbound-ruins': { accent: '#c8e07a', glow: '#d9ff9a', leaf: '#5d7a3a', leafL: '#8fae55', feature: 'ruin', particle: 'firefly', light: [1.0, 0.86, 0.6], hang: 'moss' },
-  'fungal-grotto': { accent: '#f2a7c3', glow: '#ff9fd0', leaf: '#8a4a63', leafL: '#c97a98', feature: 'mushroom', particle: 'spore', light: [1.0, 0.6, 0.85], hang: 'mycel' },
-  'drowned-cistern': { accent: '#9fe0d0', glow: '#8ff7e8', leaf: '#2f5e57', leafL: '#4f8d80', feature: 'pipe', particle: 'drip', light: [0.6, 1.0, 0.92], hang: 'chain' },
-  'frozen-archive': { accent: '#d7f1ff', glow: '#bfe8ff', leaf: '#6f8fa3', leafL: '#a9c9da', feature: 'icicle', particle: 'snow', light: [0.75, 0.9, 1.0], hang: 'icicle' },
-  'violet-catacombs': { accent: '#c79cf0', glow: '#d59bff', leaf: '#5a3f70', leafL: '#8b64aa', feature: 'crystal', particle: 'mote', light: [0.85, 0.6, 1.0], hang: 'root' },
-  'amber-foundry': { accent: '#ffc46b', glow: '#ffb347', leaf: '#6a4a24', leafL: '#a8763a', feature: 'pipeworks', particle: 'ember', light: [1.0, 0.7, 0.35], hang: 'chain' },
+  'mossbound-ruins': { gems: 0.04, cool: '#8fa3b0', accent: '#c8e07a', glow: '#d9ff9a', leaf: '#5d7a3a', leafL: '#8fae55', feature: 'ruin', particle: 'firefly', light: [1.0, 0.86, 0.6], hang: 'moss' },
+  'fungal-grotto': { gems: 0.09, cool: '#7f86b8', accent: '#f2a7c3', glow: '#ff9fd0', leaf: '#8a4a63', leafL: '#c97a98', feature: 'mushroom', particle: 'spore', light: [1.0, 0.6, 0.85], hang: 'mycel' },
+  'drowned-cistern': { gems: 0.05, cool: '#8aa0c8', accent: '#9fe0d0', glow: '#8ff7e8', leaf: '#2f5e57', leafL: '#4f8d80', feature: 'pipe', particle: 'drip', light: [0.6, 1.0, 0.92], hang: 'chain' },
+  'frozen-archive': { gems: 0.07, cool: '#b8c4e8', accent: '#d7f1ff', glow: '#bfe8ff', leaf: '#6f8fa3', leafL: '#a9c9da', feature: 'icicle', particle: 'snow', light: [0.75, 0.9, 1.0], hang: 'icicle' },
+  'violet-catacombs': { gems: 0.12, cool: '#6f8fb8', accent: '#c79cf0', glow: '#d59bff', leaf: '#5a3f70', leafL: '#8b64aa', feature: 'crystal', particle: 'mote', light: [0.85, 0.6, 1.0], hang: 'root' },
+  'amber-foundry': { gems: 0.06, cool: '#8a7aa0', accent: '#ffc46b', glow: '#ffb347', leaf: '#6a4a24', leafL: '#a8763a', feature: 'pipeworks', particle: 'ember', light: [1.0, 0.7, 0.35], hang: 'chain' },
 };
 
 function pack(items, W = 512) {
@@ -139,7 +139,7 @@ export function buildDecor(biome, meta, seed = 1) {
   for (let v = 0; v < 3; v++) {
     const w = 24 + v * 10, h = 22 + v * 8; const r = new Raster(w, h); const e = new Raster(w, h); const c = mixc(rk, rim, 0.25), cl = mixc(rk, rim, 0.55); const cx = w / 2;
     r.rect(Math.floor(cx) - 1, 0, 2, 5, c, 1);
-    const tiers = 2 + v; for (let t = 0; t < tiers; t++) { const ty = 5 + t * Math.floor((h - 10) / tiers); const tw = (w / 2 - 2) * (1 - t * 0.18); r.ellipse(cx, ty + 3, tw, 2.5, c, 1); r.rect(Math.round(cx - tw), ty + 2, Math.round(tw * 2), 1, cl, 2); for (let k = -tw + 2; k <= tw - 2; k += 4) { r.rect(Math.round(cx + k), ty - 1, 1, 3, mixc(c, [255, 255, 255], 0.35), 2); r.px(Math.round(cx + k), ty - 2, glow, 2); e.px(Math.round(cx + k), ty - 2, glow); e.px(Math.round(cx + k), ty - 3, scalec(glow, 0.5)); } }
+    const tiers = 2 + v; for (let t = 0; t < tiers; t++) { const ty = 5 + t * Math.floor((h - 10) / tiers); const tw = (w / 2 - 2) * (1 - t * 0.18); r.ellipse(cx, ty + 3, tw, 2.5, c, 1); r.rect(Math.round(cx - tw), ty + 2, Math.round(tw * 2), 1, cl, 2); for (let k = -tw + 2; k <= tw - 2; k += 4) { const fx = Math.round(cx + k); r.rect(fx, ty - 1, 1, 3, [214, 200, 170, 255], 2); r.px(fx, ty - 2, [255, 236, 170, 255], 2); r.px(fx, ty - 3, [255, 170, 70, 255], 2); e.px(fx, ty - 2, [255, 240, 190]); e.px(fx, ty - 3, [255, 160, 60]); e.px(fx, ty - 4, [120, 50, 10]); } }
     r.poly([[cx - 3, h - 6], [cx, h], [cx + 3, h - 6]], c, 1);
     push('chand', r, e);
   }

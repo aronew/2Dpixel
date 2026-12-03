@@ -5,13 +5,13 @@ import { Raster, sheetOf } from './raster.js';
 import { hex, mixc, toHex } from '../core/util.js';
 
 const OL = '#0b0a10';
-export const PAL = {
-  'mossbound-ruins': { sh: '#56622f', shL: '#86944a', shH: '#bccb70', shD: '#2c3519', belly: '#cbbb8c', eye: '#efff9e', acc: '#d9ff9a' },
-  'fungal-grotto': { sh: '#8d4a66', shL: '#c77b99', shH: '#f4b0c9', shD: '#4c2338', belly: '#ead6c2', eye: '#ffc0e4', acc: '#ff9fd0' },
-  'drowned-cistern': { sh: '#2f6159', shL: '#4f9083', shH: '#93d4c4', shD: '#173531', belly: '#b9cbb2', eye: '#9ffbee', acc: '#8ff7e8' },
-  'frozen-archive': { sh: '#6c8ca1', shL: '#a6c6d8', shH: '#e4f4fc', shD: '#394e5e', belly: '#d9e5eb', eye: '#c8f0ff', acc: '#bfe8ff' },
-  'violet-catacombs': { sh: '#4c3663', shL: '#7c5c9d', shH: '#b892e2', shD: '#25193b', belly: '#d8cdb6', eye: '#e2a8ff', acc: '#d59bff' },
-  'amber-foundry': { sh: '#6c4b25', shL: '#a9773b', shH: '#e2a85a', shD: '#3b2713', belly: '#cba97b', eye: '#ffc15a', acc: '#ffb347' },
+export const PAL = {   // dark shells with bone masks and eyes in a hue that complements the biome's haze
+  'mossbound-ruins': { sh: '#2b3029', shL: '#434d3e', shH: '#8a9a72', shD: '#121612', belly: '#e8dcc0', eye: '#ffa040', acc: '#ffb35a' },
+  'fungal-grotto': { sh: '#2c2534', shL: '#463b54', shH: '#9184ab', shD: '#140f19', belly: '#f0e3d0', eye: '#6dffd0', acc: '#8dffe0' },
+  'drowned-cistern': { sh: '#272b34', shL: '#3b4252', shH: '#808da6', shD: '#11131a', belly: '#e8ddcb', eye: '#ffc85a', acc: '#ffd27a' },
+  'frozen-archive': { sh: '#2d2b34', shL: '#474354', shH: '#938ea9', shD: '#141219', belly: '#f2ede3', eye: '#ff7d5a', acc: '#ff9a7a' },
+  'violet-catacombs': { sh: '#27262b', shL: '#3e3c46', shH: '#888296', shD: '#111014', belly: '#ede4d0', eye: '#b4ff6a', acc: '#c8ff8a' },
+  'amber-foundry': { sh: '#24272c', shL: '#3a404a', shH: '#828d9c', shD: '#101216', belly: '#eae0cd', eye: '#6fe2ff', acc: '#8ff0ff' },
 };
 const rad = (d) => (d * Math.PI) / 180;
 const S = Math.sin, Cc = Math.cos;

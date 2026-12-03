@@ -73,7 +73,7 @@ const boot = document.getElementById('boot');
       if (input.hit('down')) { menu.sel = (menu.sel + 1) % menu.items.length; sfx('ui'); }
       if (input.hit('up')) { menu.sel = (menu.sel + menu.items.length - 1) % menu.items.length; sfx('ui'); }
       if (input.hit('confirm') || input.hit('jump') || input.hit('attack')) { unlockAudio(); sfx('uiOk'); const it = menu.items[menu.sel]; start(it !== 'CONTINUE'); }
-    } else game.update(dt);
+    } else if (!window.__freeze) game.update(dt);
     game.render(dt);
     input.endFrame();
     requestAnimationFrame(frame);

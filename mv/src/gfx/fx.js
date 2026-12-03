@@ -25,8 +25,15 @@ function slashSheet() {
       const a = ((dx + 8) / 70) ** 2 + (dy / 50) ** 2; if (a > 1) continue;
       const bx = -26 + (1 - thin) * 40, b = ((dx - bx) / 66) ** 2 + ((dy - 4) / 46) ** 2; if (b < 1) continue;
       const edge = 1 - a;
+      // speed streaks: thin radial bands, inner ones broken into dashes with a jagged trailing end
+      const band = Math.floor(edge * 22); const hb = ((band * 73 + dirRot * 11) % 17) / 17;
+      const trail = dy < yClip[0] + 10 + hb * 26 + k * 6;
+      if (edge > 0.2 && (band % 3 === 2)) continue;
+      if (edge > 0.34 && (trail || ((Math.floor((dy + 60) / (5 + hb * 6)) + band) % 4 === 0))) continue;
+      if (k >= 2 && edge > 0.12 && ((x + y + band) % (k === 2 ? 3 : 2) === 0)) continue;
       if (k === 3 && ((x + y) & 1)) continue;
-      R.px(x, y, edge < 0.16 ? [255, 255, 255, 255] : edge < 0.3 ? [235, 244, 255, 255] : [150, 190, 230, 255], 1);
+      const col = edge < 0.07 ? [255, 255, 255, 255] : edge < 0.16 ? [214, 240, 255, 255] : edge < 0.3 ? [120, 180, 228, 255] : [52, 92, 160, 255];
+      R.px(x, y, col, 1);
     }
     frames.push(R);
   };
@@ -41,7 +48,7 @@ export class FX {
     this.G.p.position.z = 160; this.M.p.position.z = 150;
     this.parts = [];
     const sl = slashSheet(); this.slashSheet = { ...sl, tex: R.tex(sl.canvas, 'slash') };
-    this.slashPool = []; for (let i = 0; i < 6; i++) { const s = R.sprite(this.slashSheet, { glow: true, z: 210 }); s.show(false); s.t = 1; this.slashPool.push(s); }
+    this.slashPool = []; for (let i = 0; i < 6; i++) { const s = R.sprite(this.slashSheet, { glow: true, z: 210, glowMul: 0.85 }); s.show(false); s.t = 1; this.slashPool.push(s); }
     this.ghosts = []; this.ambient = []; this.ambT = 0;
   }
   setHero(heroSheetGlow) {

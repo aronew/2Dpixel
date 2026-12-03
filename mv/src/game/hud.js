@@ -14,30 +14,55 @@ export class HUD {
     const g = this.g; c.clearRect(0, 0, 960, 540); this.bump = Math.max(0, this.bump - dt); this.hurtT = Math.max(0, this.hurtT - dt);
     if (g.titleMode) { g.titleDraw && g.titleDraw(c, dt); return; }
     const sv = g.save;
-    // ---- silk spool ----
-    const sx = 40, sy = 44, R = 22; const mx = sv.silkMax || 99; this.silkShow += (sv.silk - this.silkShow) * Math.min(1, dt * 10);
-    c.fillStyle = '#07060a'; this.disc(c, sx, sy, R + 3); c.fillStyle = '#e8e2d2'; this.ring(c, sx, sy, R + 2, 2);
-    c.fillStyle = '#15121c'; this.disc(c, sx, sy, R);
+    // ---- silk vessel: bone frame with a crown and hooks, liquid silk with a glass glint ----
+    const sx = 46, sy = 48, R = 24; const mx = sv.silkMax || 99; this.silkShow += (sv.silk - this.silkShow) * Math.min(1, dt * 10);
+    const full = sv.silk >= 33; const BONE = '#ece4d0', BONED = '#9c937f', INK = '#07060a';
+    // arm under the masks
+    c.fillStyle = INK; c.fillRect(sx + R - 2, 31, 118 + sv.maxMasks * 4, 6); c.fillStyle = BONED; c.fillRect(sx + R, 33, 114 + sv.maxMasks * 4, 2); c.fillStyle = BONE; c.fillRect(sx + R, 33, 114 + sv.maxMasks * 4, 1);
+    const armEnd = sx + R + 114 + sv.maxMasks * 4; c.fillStyle = INK; c.fillRect(armEnd - 1, 29, 7, 10); c.fillStyle = BONE; c.fillRect(armEnd, 30, 5, 8); c.fillStyle = INK; c.fillRect(armEnd + 1, 32, 3, 4);
+    // frame
+    c.fillStyle = INK; this.disc(c, sx, sy, R + 6);
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const hx = sx + dx * (R + 3), hy = sy + dy * (R + 3); c.fillStyle = INK; c.fillRect(hx - 3, hy - 3, 7, 7); c.fillStyle = BONE; c.fillRect(hx - 2, hy - 2, 5, 5); c.fillStyle = INK; c.fillRect(hx - 1 + dx, hy - 1 + dy, 2, 2); }
+    // crown spikes
+    c.fillStyle = INK; for (const [ox, h] of [[-8, 7], [0, 11], [8, 7]]) for (let k = 0; k < h + 2; k++) { const w = Math.max(1, Math.round((h + 2 - k) / 2.2)); c.fillRect(sx + ox - w, sy - R - 4 - k, w * 2 + 1, 1); }
+    c.fillStyle = BONE; for (const [ox, h] of [[-8, 7], [0, 11], [8, 7]]) for (let k = 0; k < h; k++) { const w = Math.max(0, Math.round((h - k) / 2.6)); c.fillRect(sx + ox - w, sy - R - 4 - k, w * 2 + 1, 1); }
+    c.fillStyle = full ? '#ffffff' : '#c9c0e6'; c.fillRect(sx - 1, sy - R - 10, 3, 3);
+    // hanging needle tip
+    c.fillStyle = INK; for (let k = 0; k < 12; k++) { const w = Math.max(1, Math.round((12 - k) / 3)); c.fillRect(sx - w, sy + R + 3 + k, w * 2 + 1, 1); }
+    c.fillStyle = BONE; for (let k = 0; k < 10; k++) { const w = Math.max(0, Math.round((10 - k) / 4)); c.fillRect(sx - w, sy + R + 4 + k, w * 2 + 1, 1); }
+    c.fillStyle = BONED; this.ring(c, sx, sy, R + 3, 2); c.fillStyle = BONE; this.ring(c, sx, sy, R + 3, 1);
+    c.fillStyle = INK; this.ring(c, sx, sy, R + 1, 1);
+    c.fillStyle = '#120f19'; this.disc(c, sx, sy, R);
+    // liquid silk
     const lvl = this.silkShow / mx; const top = sy + R - lvl * 2 * R;
-    for (let y = Math.ceil(sy - R); y <= sy + R; y++) { if (y < top) continue; const w = Math.floor(Math.sqrt(Math.max(0, R * R - (y - sy) * (y - sy)))); const wave = Math.sin(y * 0.6 + g.time * 3) > 0.6 && y < top + 2; c.fillStyle = sv.silk >= 33 ? (y < top + 3 ? '#ffffff' : '#d9d2f0') : (y < top + 3 ? '#cfc8e0' : '#8f88a8'); c.fillRect(sx - w, y, w * 2 + (wave ? 1 : 0), 1); }
-    for (let k = 1; k < 3; k++) { const yy = Math.round(sy + R - (33 * k / mx) * 2 * R); c.fillStyle = '#07060a'; c.fillRect(sx - R, yy, 5, 1); c.fillRect(sx + R - 5, yy, 5, 1); }
-    // spool spokes
-    c.fillStyle = '#07060a'; c.fillRect(sx - 1, sy - R - 6, 3, 6); c.fillStyle = '#e8e2d2'; c.fillRect(sx, sy - R - 5, 1, 4);
-    if (sv.silk >= 33) { c.fillStyle = 'rgba(255,255,255,' + (0.25 + 0.2 * Math.sin(g.time * 6)) + ')'; this.ring(c, sx, sy, R + 5, 1); }
-    // ---- masks ----
-    for (let i = 0; i < sv.maxMasks; i++) { const x = 74 + i * 19, y = 22; const full = i < sv.masks; this.mask(c, x, y, full, this.hurtT > 0 && i === sv.masks); }
+    for (let y = Math.ceil(sy - R); y <= sy + R; y++) {
+      const w = Math.floor(Math.sqrt(Math.max(0, R * R - (y - sy) * (y - sy)))); if (w <= 0) continue;
+      for (let x = sx - w; x <= sx + w; x++) {
+        const surf = top + Math.sin(x * 0.45 + g.time * 3.2) * 1.2; if (y < surf) continue;
+        const depth = (y - surf) / (2 * R); const swirl = Math.sin((x - sx) * 0.35 + (y - sy) * 0.25 + g.time * 1.5) > 0.86;
+        let col = full ? (depth < 0.06 ? '#ffffff' : depth < 0.3 ? '#e6e0fa' : '#b7acdf') : (depth < 0.06 ? '#d8d2ec' : depth < 0.3 ? '#9d94c0' : '#6f6694');
+        if (swirl && depth > 0.08) col = full ? '#ffffff' : '#beb6dc';
+        c.fillStyle = col; c.fillRect(x, y, 1, 1);
+      }
+    }
+    for (let k = 1; k < 3; k++) { const yy = Math.round(sy + R - (33 * k / mx) * 2 * R); c.fillStyle = INK; c.fillRect(sx - R, yy, 4, 1); c.fillRect(sx + R - 3, yy, 4, 1); }
+    // glass glint
+    c.fillStyle = 'rgba(255,255,255,0.55)'; for (let a = 200; a < 250; a += 4) { const xx = Math.round(sx + Math.cos(a * Math.PI / 180) * (R - 4)), yy = Math.round(sy + Math.sin(a * Math.PI / 180) * (R - 4)); c.fillRect(xx, yy, 1, 1); }
+    c.fillRect(sx - 14, sy - 10, 2, 2);
+    if (full) { c.fillStyle = 'rgba(255,255,255,' + (0.3 + 0.25 * Math.sin(g.time * 6)) + ')'; this.ring(c, sx, sy, R + 8, 1); }
+    // ---- masks on the arm ----
+    for (let i = 0; i < sv.maxMasks; i++) { const x = sx + R + 12 + i * 21, y = 14; const fullM = i < sv.masks; this.mask(c, x, y, fullM, this.hurtT > 0 && i === sv.masks); }
     // ---- rosaries + shards ----
-    const ry = 52; this.bead(c, 78, ry + 3); text(c, String(sv.rosaries), 88, ry, { sc: 1, col: this.bump > 0 ? '#ffffff' : '#f0d9a0', shadow: '#000000' });
-    const sx2 = 88 + textWidth(String(sv.rosaries)) + 14; c.fillStyle = '#c8d8e8'; c.fillRect(sx2, ry + 1, 2, 5); c.fillRect(sx2 - 1, ry + 2, 4, 3); text(c, String(sv.shards), sx2 + 6, ry, { col: '#c8d8e8', shadow: '#000000' });
-    // ability glyphs
+    const ry = 46; const rx = sx + R + 14;
+    this.bead(c, rx, ry + 4); text(c, String(sv.rosaries), rx + 9, ry, { sc: 2, col: this.bump > 0 ? '#ffffff' : '#f2dca4', outline: INK });
+    const sx2 = rx + 14 + textWidth(String(sv.rosaries)) * 2 + 12; this.shard(c, sx2, ry + 4); text(c, String(sv.shards), sx2 + 8, ry, { sc: 2, col: '#cfe0f0', outline: INK });
+    // ability glyphs: small bone diamonds with a coloured core
     const ab = ['dash', 'walljump', 'doublejump', 'grapple', 'bow', 'spell']; const ac = { dash: '#7fd4ff', walljump: '#c8f08a', doublejump: '#f0f0ff', grapple: '#c79cf0', bow: '#ffc46b', spell: '#8ff7e8' };
-    let ax = 78; for (const a of ab) { if (!sv.abilities[a]) continue; c.fillStyle = '#07060a'; c.fillRect(ax - 1, 66, 9, 9); c.fillStyle = ac[a]; c.fillRect(ax, 67, 7, 7); c.fillStyle = '#07060a'; c.fillRect(ax + 2, 69, 3, 3); ax += 11; }
-    // needle level
-    text(c, 'NEEDLE ' + ['I', 'II', 'III', 'IV', 'V'][sv.needle || 0], 78, 80, { col: '#9a9488', shadow: '#000000' });
+    let ax = rx + 2; for (const a of ab) { if (!sv.abilities[a]) continue; this.diamond(c, ax, 72, 5, INK); this.diamond(c, ax, 72, 4, BONED); this.diamond(c, ax, 72, 3, ac[a]); c.fillStyle = '#ffffff'; c.fillRect(ax - 1, 70, 1, 1); ax += 13; }
     // ---- prompt ----
     if (g.prompt && !g.dialog && !g.shop && !g.cinematic) { const p = g.prompt; const x = p.x * T - g.R.camX, y = 540 - (p.y * T - g.R.camY); this.promptBox(c, x, y, p.label); }
     // ---- boss bar (thin, bottom) ----
-    if (g.boss && !g.boss.dead && g.boss.state !== 'intro') { const b = g.boss; const w = 360, x = 480 - w / 2, y = 510; c.fillStyle = '#07060a'; c.fillRect(x - 2, y - 2, w + 4, 7); c.fillStyle = '#3a2430'; c.fillRect(x, y, w, 3); c.fillStyle = '#e8e2d2'; c.fillRect(x, y, Math.round(w * Math.max(0, b.hp / b.maxHp)), 3); text(c, b.name, 480, y - 12, { align: 'center', col: '#d8d0c0', shadow: '#000000' }); }
+    if (g.boss && !g.boss.dead && g.boss.state !== 'intro') this.bossBar(c, g.boss, dt); else this.trail = null;
     // ---- title cards ----
     if (g.card) this.drawCard(c, g.card);
     if (g.toast) { const t = g.toast; const a = Math.min(1, t.t * 5, (t.dur - t.t) * 3); c.globalAlpha = Math.max(0, a); text(c, t.text, 480, t.big ? 150 : 430, { align: 'center', sc: t.big ? 3 : 2, col: '#f2ead8', outline: '#07060a' }); c.globalAlpha = 1; }
@@ -55,7 +80,21 @@ export class HUD {
     for (let r = 0; r < rows.length; r++) for (let k = 0; k < 8; k++) if (rows[r][k] === '1') { c.fillStyle = full ? (r < 2 ? '#ffffff' : '#ece6d6') : crack ? '#ffffff' : '#2a2632'; c.fillRect(x + k * 2, y + r * 2, 2, 2); }
     if (full) { c.fillStyle = '#c4bca8'; c.fillRect(x + 2, y + 16, 12, 2); }
   }
-  bead(c, x, y) { c.fillStyle = '#07060a'; c.fillRect(x - 3, y - 3, 7, 7); c.fillStyle = '#e8b04a'; c.fillRect(x - 2, y - 2, 5, 5); c.fillStyle = '#fff0b8'; c.fillRect(x - 1, y - 1, 2, 2); }
+  diamond(c, x, y, r, col) { c.fillStyle = col; for (let k = -r; k <= r; k++) { const w = r - Math.abs(k); c.fillRect(x - w, y + k, w * 2 + 1, 1); } }
+  shard(c, x, y) { this.diamond(c, x, y, 5, '#07060a'); c.fillStyle = '#07060a'; c.fillRect(x - 2, y - 7, 5, 14); c.fillStyle = '#7fa6cc'; c.fillRect(x - 1, y - 6, 3, 12); c.fillStyle = '#cfe6ff'; c.fillRect(x - 1, y - 6, 1, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 6, 1, 2); }
+  bossBar(c, b, dt) {
+    const w = 440, x = 480 - w / 2, y = 506, INK = '#07060a', BONE = '#ece4d0', BONED = '#9c937f';
+    const f = Math.max(0, b.hp / b.maxHp); this.trail = this.trail == null ? f : Math.max(f, this.trail - dt * 0.35); if (this.trail > f && this.trailHold > 0) this.trailHold -= dt; if (f < (this.lastF ?? 1)) this.trailHold = 0.45; this.lastF = f; if (this.trailHold > 0) this.trail = Math.max(this.trail, this.trailPrev ?? this.trail); this.trailPrev = this.trail;
+    c.fillStyle = INK; c.fillRect(x - 6, y - 4, w + 12, 13); c.fillStyle = BONED; c.fillRect(x - 4, y - 2, w + 8, 1); c.fillRect(x - 4, y + 6, w + 8, 1); c.fillStyle = BONE; c.fillRect(x - 4, y - 3, w + 8, 1);
+    c.fillStyle = '#2a0f14'; c.fillRect(x, y, w, 5);
+    c.fillStyle = '#f3d6b4'; c.fillRect(x, y, Math.round(w * this.trail), 5);
+    const fw = Math.round(w * f); c.fillStyle = '#9a1e26'; c.fillRect(x, y, fw, 5); c.fillStyle = '#d8333a'; c.fillRect(x, y, fw, 3); c.fillStyle = '#ff7a64'; c.fillRect(x, y, fw, 1);
+    for (const ex of [x - 8, x + w + 8]) { this.diamond(c, ex, y + 2, 7, INK); this.diamond(c, ex, y + 2, 5, BONE); this.diamond(c, ex, y + 2, 2, '#d8333a'); }
+    for (let k = 1; k < 4; k++) { c.fillStyle = INK; c.fillRect(x + Math.round(w * k / 4), y - 1, 1, 7); }
+    const nm = b.name.toUpperCase(); const tw = textWidth(nm) * 2; text(c, nm, 480, y - 20, { align: 'center', sc: 2, col: '#f4ecdc', outline: INK });
+    c.fillStyle = BONE; c.fillRect(480 - tw / 2 - 60, y - 13, 48, 1); c.fillRect(480 + tw / 2 + 12, y - 13, 48, 1); this.diamond(c, 480 - tw / 2 - 8, y - 13, 2, BONE); this.diamond(c, 480 + tw / 2 + 8, y - 13, 2, BONE);
+  }
+  bead(c, x, y) { c.fillStyle = '#07060a'; this.disc(c, x, y, 5); c.fillStyle = '#9a6a22'; this.disc(c, x, y, 4); c.fillStyle = '#e8b04a'; this.disc(c, x - 1, y - 1, 3); c.fillStyle = '#fff0b8'; c.fillRect(x - 2, y - 3, 2, 2); c.fillStyle = '#07060a'; c.fillRect(x - 1, y - 9, 1, 4); c.fillStyle = '#c8b890'; c.fillRect(x, y - 9, 1, 3); }
   promptBox(c, x, y, label) {
     const w = textWidth(label) + 18; const bx = Math.round(x - w / 2), by = Math.round(y - 26);
     c.fillStyle = 'rgba(7,6,10,0.85)'; c.fillRect(bx, by, w, 15); c.fillStyle = '#e8e2d2'; c.fillRect(bx, by, w, 1); c.fillRect(bx, by + 14, w, 1);
@@ -111,7 +150,7 @@ export class HUD {
     const opts = ['RESUME', 'MAP', 'QUIT TO TITLE']; opts.forEach((o, i) => { const sel = i === this.pauseSel; text(c, (sel ? '> ' : '  ') + o, 480, y + 66 + i * 16, { align: 'center', col: sel ? '#ffffff' : '#a8a090' }); });
     const ctl = ['MOVE  ARROWS / WASD', 'JUMP  SPACE / Z', 'ATTACK  J / X   (HOLD UP OR DOWN TO AIM)', 'DASH  K / SHIFT', 'FOCUS (HEAL)  HOLD R / Q', 'SPELL  L / F      BOW  I / V', 'TETHER  E / U      MAP  M / TAB', 'INTERACT  UP'];
     ctl.forEach((l, i) => text(c, l, 480, y + 130 + i * 14, { align: 'center', col: '#8f887a' }));
-    const sv = this.g.save; text(c, 'RELICS ' + Object.keys(sv.tokens).length + '/5    DEATHS ' + sv.deaths + '    TIME ' + Math.floor(sv.time / 60) + 'M', 480, y + h - 20, { align: 'center', col: '#c8c0b0' });
+    const sv = this.g.save; text(c, 'NEEDLE ' + ['I', 'II', 'III', 'IV', 'V'][sv.needle || 0] + '    RELICS ' + Object.keys(sv.tokens).length + '/5    DEATHS ' + sv.deaths + '    TIME ' + Math.floor(sv.time / 60) + 'M', 480, y + h - 20, { align: 'center', col: '#c8c0b0' });
   }
   pauseInput(inp) {
     if (inp.hit('down')) { this.pauseSel = (this.pauseSel + 1) % 3; sfx('ui'); } if (inp.hit('up')) { this.pauseSel = (this.pauseSel + 2) % 3; sfx('ui'); }
