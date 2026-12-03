@@ -7,7 +7,8 @@
 # Output (mv/public/hero/):
 #   body.png  every used frame's body layer in one grid (uniform cell, feet pivot at ax, ay), alpha hardened
 #   fx.png    the slash / grapple effect layers of the frames that have one, soft alpha (drawn additively)
-#   hero.json cell sizes, anchors, the game's animation table (frames + per-frame durations), the fx frame map
+#   vfx.png   the pack's standalone effects (VFX/): dust, double-jump ring, arrow and spell shots, charge, aura, burst
+#   hero.json cell sizes, anchors, the game's animation table (frames + per-frame durations), the fx frame map, the vfx table
 #
 # The pack's painted frames are 8x its source pixel art; the default scale 3/8 puts the hero at 3x source,
 # about 2.3 tiles tall at 32 px per tile, the room kit's 2.08-tile hero plus the hood.
@@ -106,5 +107,30 @@ fx_sheet, fmeta = pack([(im, pv) for _, im, pv in fx_items], 8)
 fmeta['map'] = {str(k): j for j, (k, _, _) in enumerate(fx_items)}
 body_sheet.save(os.path.join(OUT, 'body.png'), optimize=True)
 fx_sheet.save(os.path.join(OUT, 'fx.png'), optimize=True)
-json.dump({'scale': [NUM, DEN], 'body': bmeta, 'fx': fmeta, 'anims': anims}, open(os.path.join(OUT, 'hero.json'), 'w'))
+
+# ---- standalone effects (VFX/Metadata/*.json): dust, double-jump ring, arrow and spell shots, charge, aura, burst ----
+# One atlas, vfx.png: each effect is a row of frames at the same scale as the body, soft alpha kept (drawn as a
+# crisp unlit core plus an additive glow). hero.json lists each effect's cell, anchor, frame time and loop flag.
+vfx = {}
+vdir = os.path.join(PACK, 'VFX', 'Metadata')
+if os.path.isdir(vdir):
+  effs = []
+  for fn in sorted(os.listdir(vdir)):
+    m = json.load(open(os.path.join(vdir, fn))); sh = Image.open(os.path.join(PACK, m['sheet'])).convert('RGBA')
+    fr = [scaled(sh.crop((f['rect']['x'], f['rect']['y'], f['rect']['x'] + f['rect']['w'], f['rect']['y'] + f['rect']['h']))) for f in m['frames']]
+    effs.append((m, fr))
+  effs.sort(key=lambda e: -e[1][0].height)
+  AW = 2048; x = y = rowh = 0; place = []
+  for m, fr in effs:
+    w, h = fr[0].size
+    if x + w * len(fr) > AW: x = 0; y += rowh; rowh = 0
+    place.append((m, fr, x, y)); x += w * len(fr); rowh = max(rowh, h)
+  atlas = Image.new('RGBA', (AW, y + rowh), (0, 0, 0, 0))
+  for m, fr, x, y in place:
+    w, h = fr[0].size
+    for i, im in enumerate(fr): atlas.paste(im, (x + i * w, y))
+    vfx[m['id']] = {'x': x, 'y': y, 'fw': w, 'fh': h, 'n': len(fr), 'ax': round(m['anchor'][0] * NUM / DEN), 'ay': round(m['anchor'][1] * NUM / DEN), 'dt': m['durations_ms'][0] / 1000, 'loop': bool(m['loops'])}
+  atlas.save(os.path.join(OUT, 'vfx.png'), optimize=True)
+  print('vfx', len(vfx), 'effects, atlas', atlas.size)
+json.dump({'scale': [NUM, DEN], 'body': bmeta, 'fx': fmeta, 'anims': anims, 'vfx': vfx}, open(os.path.join(OUT, 'hero.json'), 'w'))
 print('frames', len(frames), 'body cell', bmeta['fw'], 'x', bmeta['fh'], 'sheet', body_sheet.size, '| fx frames', len(fx_items), 'cell', fmeta['fw'], 'x', fmeta['fh'], 'sheet', fx_sheet.size)

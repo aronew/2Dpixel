@@ -15,12 +15,13 @@ const check = (name, ok, info) => { console.log((ok ? 'PASS ' : 'FAIL ') + name 
 const ev = (fn, arg) => page.evaluate(fn, arg);
 const shot = process.env.SHOTS ? (f) => page.screenshot({ path: 'shots/tmp/' + f }) : async () => {};
 
-// 1. hazard: drop the hero into the first hazard box of mossbound_03 -> loses masks, is put back on a marker
+// 1. hazard: drop the hero into the first spike pit of the first zone (not a ceiling strip) -> loses masks, is put back on a marker
 let r = await ev(() => {
-  const g = __game; g.loadRoom('mossbound_03', { gate: 'left1' }); __sim(3);
-  const h = g.room.hazardBoxes[0]; const m0 = g.save.masks;
+  const g = __game; const rd = g.world.data.rooms.find((q) => q.zone === g.world.data.rooms[0].zone && (q.hz || []).some((h) => !h.ceiling && !h.lock));
+  const hz = rd.hz.find((h) => !h.ceiling && !h.lock); g.loadRoom(rd.id, { x: hz.marker[0] + 0.5, y: hz.marker[1] }); g.trans = null; __sim(3);
+  const h = { h: hz.type, b: hz.box }; const m0 = g.save.masks;
   const p = g.player; p.x = (h.b[0] + h.b[2] + 1) / 2; p.y = h.b[3] + 0.6; p.vy = -5; p.invul = 0;
-  __sim(60); return { m0, m1: g.save.masks, x: p.x, y: p.y, h: h.h, b: h.b };
+  __sim(60); return { room: rd.id, m0, m1: g.save.masks, x: p.x, y: p.y, h: h.h, b: h.b };
 });
 check('hazard damages + respawns', r.m1 < r.m0 && !(r.x >= r.b[0] && r.x <= r.b[2] + 1 && r.y <= r.b[3] + 1), r);
 

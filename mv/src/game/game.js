@@ -41,7 +41,7 @@ export class Game {
   constructor(R, A, input, world, save) {
     this.R = R; this.A = A; this.assets = A; this.input = input; this.world = world; this.kit = A.index;
     this.save = save; this.fx = new FX(this, R); this.hud = new HUD(this);
-    this.player = new Player(this); this.room = null; this.enemies = []; this.shots = []; this.arrows = []; this.loot = []; this.hazFx = [];
+    this.player = new Player(this); this.room = null; this.enemies = []; this.shots = []; this.arrows = []; this.loot = []; this.hazFx = []; this.vfxPool = [];
     this.roomSprites = []; this.pulses = []; this.time = 0; this.hitstopT = 0; this.trauma = 0; this.whiteFlash = 0; this.flashCol = [1, 1, 1];
     this.fade = 1; this.trans = null; this.dead = false; this.cam = { x: 0, y: 0, box: null }; this.mode = 'play'; this.dialog = null; this.shop = null; this.toast = null; this.card = null; this.cinematic = null;
     this.enemySheets = new Map(); this.bossSheets = new Map(); this.propSheets = new Map(); this.specialTex = new Map();
@@ -57,7 +57,7 @@ export class Game {
   loadRoom(id, entry = {}) {
     const R = this.R; const rd = this.world.rooms.get(id);
     if (this.room) { this.room.dispose(R); for (const s of this.roomSprites) s.dispose(); this.roomSprites = []; for (const e of this.enemies) this.disposeEnemy(e); if (this.boss) this.disposeEnemy(this.boss); if (this.specMesh) this.disposeSpecial(); }
-    this.enemies = []; this.shots = []; this.arrows = []; this.loot = []; this.boss = null; this.arena = null; this.pulses = []; this.fx.clear();
+    this.enemies = []; this.shots = []; this.arrows = []; this.loot = []; this.boss = null; this.arena = null; this.pulses = []; this.fx.clear(); this.clearVfx();
     const room = new Room(this, rd); this.room = room; room.applyFlags(this.save); room.build(R);
     this.save.room = id; const firstVisit = !this.save.visited[id]; this.save.visited[id] = 1;
     // look
@@ -201,14 +201,14 @@ export class Game {
     // menus
     if (this.mode === 'map') { if (inp.hit('map') || inp.hit('pause') || inp.hit('attack')) this.mode = 'play'; return; }
     if (this.mode === 'pause') { this.hud.pauseInput(inp); return; }
-    if (this.dialog) { this.updateDialog(inp); this.fx.update(dt); this.player.setAnim('idle'); return; }
+    if (this.dialog) { this.updateDialog(inp); this.fx.update(dt); this.updateVfx(dt); this.player.setAnim('idle'); return; }
     if (this.shop) { this.hud.shopInput(inp); return; }
-    if (this.cinematic) { this.updateCinematic(dt); this.fx.update(dt); return; }
+    if (this.cinematic) { this.updateCinematic(dt); this.fx.update(dt); this.updateVfx(dt); return; }
     if (inp.hit('pause')) { this.mode = 'pause'; this.hud.pauseSel = 0; sfx('ui'); return; }
     if (inp.hit('map')) { this.mode = 'map'; sfx('ui'); return; }
     if (this.hitstopT > 0) { this.hitstopT -= dt; return; }
     if (this.slowT > 0) { this.slowT -= dt; dt *= this.slowmo; }
-    if (this.dead) { this.updateDeath(dt); this.fx.update(dt); return; }
+    if (this.dead) { this.updateDeath(dt); this.fx.update(dt); this.updateVfx(dt); return; }
     // hero
     if (this.autoWalk > 0) { this.autoWalk -= dt; p.vx = p.face * MV.RUN; const fake = { held: (k) => (k === 'right' && p.face > 0) || (k === 'left' && p.face < 0), hit: () => false, up: () => false }; p.update(dt, fake); }
     else p.update(dt, inp);
@@ -224,7 +224,7 @@ export class Game {
     this.enemies = this.enemies.filter((e) => { if (e.dead && e.spr) this.disposeEnemy(e); return !e.dead; });
     // hazard ambience
     this.updateHazardFx(dt);
-    this.fx.update(dt);
+    this.fx.update(dt); this.updateVfx(dt);
     const st = BIOME_STYLE[this.room.biome]; const ao = (this.ambOpt ||= {})[this.room.biome] ||= { leaves: { 'mossbound-ruins': 12, 'fungal-grotto': 0, 'amber-foundry': 0 }[this.room.biome] || 0, leafC: colf(st.leaf), leafLC: colf(st.leafL) };
     this.fx.ambientUpdate(dt, st.particle, colf(st.glow), this.R.camX, this.R.camY, this.room, ao); this.heroParticles(dt);
     this.updateCamera(dt);
@@ -269,7 +269,7 @@ export class Game {
   }
   giveAbility(it) {
     const a = it.g.ability; this.save.abilities[a] = true; it.owned = true; it.label = it.g.via === 'npc' ? 'LISTEN' : ''; if (it.spr) { it.spr.a.show(false); it.spr.g.show(false); }
-    this.grantFx(it.x, it.y + 1.5, colf(BIOME_STYLE[this.room.biome].glow));
+    this.grantFx(it.x, it.y + 1.5, colf(BIOME_STYLE[this.room.biome].glow)); this.vfx('Power_Burst', this.player.x * T, this.player.y * T, { glow: 0.4 });
     this.cinematic = { kind: 'grant', t: 0, dur: 3.6, title: ABIL[a].name.toUpperCase(), sub: ABIL[a].desc, key: ABIL[a].key, ability: a };
     this.room.applyFlags(this.save); this.buildSpecialMesh(); writeSave(this.save);
   }
@@ -391,6 +391,7 @@ export class Game {
   onEnemyHit(e, res, dirx, diry, dmg) {
     const P = PAL[this.room.biome]; const ichor = colf(P.sh); const acc = colf(P.acc);
     const ang = Math.atan2(diry, dirx || 1); const kill = res === 'kill';
+    this.vfx(kill ? 'Shot_Basic_Impact' : 'Shot_Rapid_Impact', e.x * T - (dirx || 0) * (e.w || 1) * 10, e.cy * T, { flip: dirx < 0, glow: kill ? 0.3 : 0.22 });   // the hero pack's hit burst: a small one per blow, the larger one on the kill
     // the impact sits on the struck edge, not over the body, so the enemy stays readable under the blow
     const hw = Math.min(16, (e.w || 1) * T * 0.38), hh = Math.min(16, (e.h || 1) * T * 0.38);
     const x = e.x * T - Math.cos(ang) * hw, y = e.cy * T - Math.sin(ang) * hh;
@@ -412,6 +413,7 @@ export class Game {
   }
   onBossHit(b, res, dirx, diry) {
     const x = this.player.x * T + Math.sign(b.x - this.player.x || 1) * 46, y = this.player.y * T + 34; const acc = colf(PAL[this.room.biome].acc);
+    this.vfx(res === 'kill' ? 'Shot_Basic_Impact' : 'Shot_Rapid_Impact', x, y, { flip: dirx < 0, glow: 0.22 });
     this.gainSilk(11); sfx('hit', 0, true); this.fx.flash(x, y, 11, [1, 1, 1], 0.05, Math.atan2(diry, dirx || 1)); this.fx.burst(x, y, Math.atan2(diry, dirx || 1), 8, [1, 0.86, 0.52], 15, 40); this.fx.spark(x, y, Math.atan2(diry, dirx || 1), 14, [1, 0.9, 0.6], 380); this.fx.blood(x, y, Math.atan2(diry, dirx || 1), 12, acc);
     this.hitstopT = 0.05; this.shake(0.16); this.pulse(x, y, 130, [1, 0.86, 0.6], 0.8, 0.1);
     if (res === 'kill') this.bossKilled(b);
@@ -465,28 +467,32 @@ export class Game {
     this.loot = this.loot.filter((l) => !l.dead);
   }
   castSpell(p) {
-    sfx('spell'); this.shake(0.4); this.hitstopT = 0.06; const c = [0.55, 0.95, 1.0];
-    this.arrows.push({ x: p.x + p.face * 0.6, y: p.y + 1.0, vx: p.face * 20, vy: 0, kind: 'tide', life: 0.65, t: 0, dmg: 15 + (this.save.needle || 0) * 6, hit: new Set(), face: p.face });
-    this.fx.flash(p.x * T + p.face * 20, p.y * T + 32, 30, c, 0.12); this.fx.ring(p.x * T, p.y * T + 32, 10, 70, c, 0.3, 2); this.pulse(p.x * T, p.y * T + 32, 260, c, 2, 0.4);
+    sfx('spell'); this.shake(0.4); this.hitstopT = 0.06; const pk = !!(this.A.hero.vfx && this.A.hero.vfx.Shot_Big_Projectile); const c = pk ? [1, 0.38, 0.32] : [0.55, 0.95, 1.0];
+    const a = { x: p.x + p.face * 0.6, y: p.y + 1.0, vx: p.face * 20, vy: 0, kind: 'tide', life: 0.65, t: 0, dmg: 15 + (this.save.needle || 0) * 6, hit: new Set(), face: p.face, c }; this.arrows.push(a);
+    if (pk) { this.vfx('Shot_Big_Muzzle', p.x * T + p.face * 30, p.y * T + 36, { flip: p.face < 0, glow: 0.2 }); a.v = this.vfx('Shot_Big_Projectile', a.x * T, a.y * T, { flip: p.face < 0, loop: true, glow: 0.2 }); }   // the hero pack's own cast: muzzle burst at the hand, the big shot riding the projectile
+    if (!pk) this.fx.flash(p.x * T + p.face * 20, p.y * T + 32, 30, c, 0.12); this.fx.ring(p.x * T, p.y * T + 32, 10, 70, c, 0.3, 2); this.pulse(p.x * T, p.y * T + 32, 260, c, pk ? 1.1 : 2, 0.4);
   }
   fireArrow(p, up) {
     sfx('bow'); const vx = up ? p.face * 6 : p.face * 30, vy = up ? 28 : 0;
-    this.arrows.push({ x: p.x + p.face * 0.5, y: p.y + 1.15, vx, vy, kind: 'arrow', life: 1.2, t: 0, dmg: Math.max(3, Math.round(NEEDLE[this.save.needle || 0] * 0.7)), hit: new Set(), face: p.face });
+    const a = { x: p.x + p.face * 0.5, y: p.y + 1.15, vx, vy, kind: 'arrow', life: 1.2, t: 0, dmg: Math.max(3, Math.round(NEEDLE[this.save.needle || 0] * 0.7)), hit: new Set(), face: p.face }; this.arrows.push(a);
+    if (this.vfx('Shot_Arrow_Release', p.x * T + p.face * 24, p.y * T + 39, { flip: p.face < 0 }) && !up) a.v = this.vfx('Shot_Arrow_Projectile', a.x * T, a.y * T, { flip: p.face < 0, loop: true, glow: 0.22 });   // the pack's release flash at the bow hand and its arrow on a level shot
     this.fx.spark(p.x * T + p.face * 18, p.y * T + 36, up ? Math.PI / 2 : p.face > 0 ? 0 : Math.PI, 5, [1, 0.9, 0.7], 160, 0.12);
   }
   updateArrows(dt) {
     const r = this.room;
     for (const a of this.arrows) {
       a.t += dt; if (a.kind === 'arrow') a.vy -= 14 * dt; a.x += a.vx * dt; a.y += a.vy * dt;
-      if (a.kind === 'tide') { if (Math.random() < 0.9) this.fx.add({ x: a.x * T, y: a.y * T + rnd(-22, 22), vx: -a.face * rnd(40, 160), vy: rnd(-30, 60), life: 0.35, size: Math.random() < 0.4 ? 3 : 2, c: [0.5, 0.95, 1], glow: true, drag: 3 }); }
-      if (r.solid(Math.floor(a.x), Math.floor(a.y)) && a.kind === 'arrow') { a.dead = true; sfx('arrowHit', 0); this.fx.spark(a.x * T, a.y * T, a.vx > 0 ? Math.PI : 0, 6, [1, 0.9, 0.7], 180, 0.15); continue; }
+      if (a.kind === 'tide') { if (Math.random() < (a.v ? 0.5 : 0.9)) this.fx.add({ x: a.x * T, y: a.y * T + rnd(-22, 22), vx: -a.face * rnd(40, 160), vy: rnd(-30, 60), life: 0.35, size: Math.random() < 0.4 ? 3 : 2, c: a.c || [0.5, 0.95, 1], glow: true, drag: 3 }); }
+      if (a.v) { a.v.x = a.x * T; a.v.y = a.y * T; }
+      if (r.solid(Math.floor(a.x), Math.floor(a.y)) && a.kind === 'arrow') { a.dead = true; sfx('arrowHit', 0); this.vfx('Shot_Arrow_Impact', a.x * T, a.y * T, { flip: a.vx < 0 }); this.fx.spark(a.x * T, a.y * T, a.vx > 0 ? Math.PI : 0, 6, [1, 0.9, 0.7], 180, 0.15); continue; }
       if (a.t > a.life) { a.dead = true; continue; }
       const hb = a.kind === 'tide' ? [a.x - 0.9, a.y - 1.0, a.x + 0.9, a.y + 1.0] : [a.x - 0.3, a.y - 0.25, a.x + 0.3, a.y + 0.25];
       const ov = (q) => q[0] < hb[2] && q[2] > hb[0] && q[1] < hb[3] && q[3] > hb[1];
-      for (const e of this.enemies) { if (e.dead || a.hit.has(e) || !ov(e.box())) continue; a.hit.add(e); const res = e.hurt(a.dmg, sign(a.vx) || 1, 0, a.kind); if (res && res !== 'block') this.onEnemyHit(e, res, sign(a.vx), 0, a.dmg); if (a.kind === 'arrow') { a.dead = true; break; } }
-      if (this.boss && !this.boss.dead && !a.hit.has(this.boss) && ov(this.boss.box())) { a.hit.add(this.boss); const res = this.boss.hurt(a.dmg, sign(a.vx)); if (res) this.onBossHit(this.boss, res, sign(a.vx), 0); if (a.kind === 'arrow') a.dead = true; }
+      for (const e of this.enemies) { if (e.dead || a.hit.has(e) || !ov(e.box())) continue; a.hit.add(e); const res = e.hurt(a.dmg, sign(a.vx) || 1, 0, a.kind); if (res && res !== 'block') this.onEnemyHit(e, res, sign(a.vx), 0, a.dmg); this.vfx(a.kind === 'arrow' ? 'Shot_Arrow_Impact' : 'Shot_Big_Impact', e.x * T, e.cy * T, { flip: a.vx < 0, glow: 0.3 }); if (a.kind === 'arrow') { a.dead = true; break; } }
+      if (this.boss && !this.boss.dead && !a.hit.has(this.boss) && ov(this.boss.box())) { a.hit.add(this.boss); const res = this.boss.hurt(a.dmg, sign(a.vx)); if (res) this.onBossHit(this.boss, res, sign(a.vx), 0); this.vfx(a.kind === 'arrow' ? 'Shot_Arrow_Impact' : 'Shot_Big_Impact', a.x * T, a.y * T, { flip: a.vx < 0, glow: 0.4 }); if (a.kind === 'arrow') a.dead = true; }
       if (a.kind === 'tide') { for (let ty = Math.floor(hb[1]); ty <= Math.floor(hb[3]); ty++) for (let tx = Math.floor(hb[0]); tx <= Math.floor(hb[2]); tx++) if (r.cell(tx, ty) === BRK) for (const gr of r.groups[BRK]) if (!gr.open && !a.hit.has(gr) && gr.cells.some(([cx, cy]) => cx === tx && cy === ty)) { a.hit.add(gr); this.hitBreakable(gr, sign(a.vx), 0); } }
     }
+    for (const a of this.arrows) if (a.dead && a.v) { this.killVfx(a.v); if (a.kind === 'tide' && !a.hit.size) this.vfx('Shot_Big_Impact', a.x * T, a.y * T, { flip: a.vx < 0, glow: 0.4 }); }   // a spent shot bursts where it ends
     this.arrows = this.arrows.filter((a) => !a.dead);
   }
   // enemy projectiles and attack objects
@@ -532,7 +538,7 @@ export class Game {
     if (glow) {
       for (const a of this.arrows) {
         const x = a.x * T, y = a.y * T;
-        if (a.kind === 'arrow') { const sp = Math.hypot(a.vx, a.vy) || 1; for (let i = 0; i < 9; i++) put(x - a.vx / sp * i * 2, y - a.vy / sp * i * 2, i < 2 ? [1, 1, 1] : [1, 0.85, 0.55], 2, 1 - i / 10); }
+        if (a.v) continue; if (a.kind === 'arrow') { const sp = Math.hypot(a.vx, a.vy) || 1; for (let i = 0; i < 9; i++) put(x - a.vx / sp * i * 2, y - a.vy / sp * i * 2, i < 2 ? [1, 1, 1] : [1, 0.85, 0.55], 2, 1 - i / 10); }
         else { const k = 1 - a.t / a.life; for (let yy = -34; yy <= 34; yy += 2) { const w = (1 - Math.abs(yy) / 36) * 22; for (let xx = -w; xx <= 4; xx += 2) put(x + xx * a.face, y + yy, xx > -4 ? [1, 1, 1] : [0.45, 0.9, 1], 2, k); } }
       }
       // grapple tether
@@ -543,7 +549,7 @@ export class Game {
       if (this.shade) { const s = this.shade; for (let i = 0; i < 10; i++) { const a = this.time * 2 + i * 0.63; put(s.x * T + Math.cos(a) * 12, s.y * T + Math.sin(a * 1.3) * 16, [0.6, 0.5, 1], 2, 0.8); } }
     } else {
       for (const l of this.loot) { const c = l.kind === 's' ? [0.75, 0.8, 0.9] : [0.95, 0.75, 0.3]; put(l.x * T, l.y * T, c, l.kind === 'R' ? 4 : 3, 1); }
-      for (const a of this.arrows) if (a.kind === 'arrow') { const sp = Math.hypot(a.vx, a.vy) || 1; for (let i = 0; i < 12; i++) put(a.x * T - a.vx / sp * i * 2, a.y * T - a.vy / sp * i * 2, i < 2 ? [0.8, 0.8, 0.85] : [0.55, 0.38, 0.22], 2, 1); }
+      for (const a of this.arrows) if (a.kind === 'arrow' && !a.v) { const sp = Math.hypot(a.vx, a.vy) || 1; for (let i = 0; i < 12; i++) put(a.x * T - a.vx / sp * i * 2, a.y * T - a.vy / sp * i * 2, i < 2 ? [0.8, 0.8, 0.85] : [0.55, 0.38, 0.22], 2, 1); }
       if (this.shade) { const s = this.shade; for (let yy = -14; yy <= 14; yy += 2) for (let xx = -8; xx <= 8; xx += 2) if ((xx * xx) / 64 + (yy * yy) / 196 <= 1) put(s.x * T + xx, s.y * T + yy + Math.sin(this.time * 2) * 3, [0.08, 0.06, 0.12], 2, 1); }
     }
   }
@@ -563,18 +569,33 @@ export class Game {
 
   // ---------------- hero events ----------------
   onJump(p, kind) {
-    if (kind === 'double') { sfx('dj'); const c = [0.85, 0.9, 1]; this.fx.ring(p.x * T, p.y * T + 4, 4, 26, c, 0.22, 1); for (let i = 0; i < 10; i++) { const a = Math.PI * (1.15 + 0.7 * i / 9); this.fx.add({ x: p.x * T, y: p.y * T, vx: Math.cos(a) * 140, vy: Math.sin(a) * 90, life: 0.3, size: 2, c, glow: true, drag: 4 }); } }
+    if (kind === 'double') { sfx('dj'); if (this.vfx('AirJump_Ring', p.x * T, p.y * T, { z: 117, glow: 0.35 })) return; const c = [0.85, 0.9, 1]; this.fx.ring(p.x * T, p.y * T + 4, 4, 26, c, 0.22, 1); for (let i = 0; i < 10; i++) { const a = Math.PI * (1.15 + 0.7 * i / 9); this.fx.add({ x: p.x * T, y: p.y * T, vx: Math.cos(a) * 140, vy: Math.sin(a) * 90, life: 0.3, size: 2, c, glow: true, drag: 4 }); } }
     else if (kind === 'wall') { sfx('wall'); this.fx.dust(p.x * T - p.face * -10, p.y * T + 20, 5, undefined, 0.6); }
-    else { sfx('jump'); this.fx.dust(p.x * T, p.y * T, 4, undefined, 0.6, 0.5); }
+    else { sfx('jump'); if (!this.vfx('Dust_Jump', p.x * T, p.y * T, { z: 117, lit: 1, glow: 0 })) this.fx.dust(p.x * T, p.y * T, 4, undefined, 0.6, 0.5); }
   }
-  onLand(p, v) { const k = clamp(v / 30, 0, 1); sfx('land', 0, k); if (k > 0.3) { this.fx.dust(p.x * T, p.y * T, Math.round(4 + k * 10), undefined, 0.6 + k); if (k > 0.75) this.shake(0.12); } }
-  onDash(p) { sfx('dash'); this.fx.dust(p.x * T - p.dashDir * 8, p.y * T + 4, 6, undefined, 0.8); this.fx.ring(p.x * T, p.y * T + 30, 4, 24, [0.7, 0.9, 1], 0.15, 1); }
+  onLand(p, v) { const k = clamp(v / 30, 0, 1); sfx('land', 0, k); if (k > 0.3) { if (!this.vfx('Dust_Land', p.x * T, p.y * T, { z: 117, lit: 1, glow: 0 }) || k > 0.75) this.fx.dust(p.x * T, p.y * T, Math.round(4 + k * 10), undefined, 0.6 + k); if (k > 0.75) this.shake(0.12); } }
+  onDash(p) { sfx('dash'); if (!(p.ground && this.vfx('Dust_Dash', p.x * T, p.y * T, { z: 117, lit: 1, glow: 0, flip: p.dashDir < 0 }))) this.fx.dust(p.x * T - p.dashDir * 8, p.y * T + 4, 6, undefined, 0.8); this.fx.ring(p.x * T, p.y * T + 30, 4, 24, [0.7, 0.9, 1], 0.15, 1); }
   onClamber() { sfx('step'); }
+  // The hero pack's standalone effects (hero.json vfx): pooled sprite pairs, a crisp core in the albedo pass plus the painted glow added on top.
+  vfx(name, x, y, o = {}) {   // x, y: world px of the effect's anchor. Returns the instance (move it by setting .x/.y), or null without the pack
+    const V = this.A.hero.vfx, sh = V && V[name]; if (!sh) return null;
+    let q = this.vfxPool.find((s) => !s.on);
+    if (!q) { if (this.vfxPool.length >= 20) return null; q = { a: this.R.sprite(sh, { z: 123, lit: 2, occlude: false }), g: this.R.sprite(sh, { glow: true, z: 213, glowMul: 0.3 }) }; this.vfxPool.push(q); }
+    q.a.setSheet(sh); q.g.setSheet(sh); q.a.z = o.z ?? 123; q.a.u.lit.value = o.lit ?? 2; q.g.u.glowMul.value = q.glow = o.glow ?? 0.3;
+    q.on = true; q.sh = sh; q.t = 0; q.f = 0; q.x = x; q.y = y; q.flip = !!o.flip; q.loop = o.loop ?? sh.loop; return q;
+  }
+  killVfx(q) { q.on = false; q.a.show(false); q.g.show(false); }
+  clearVfx() { for (const q of this.vfxPool) this.killVfx(q); this.focA = null; this.focN = false; }
+  updateVfx(dt) { for (const q of this.vfxPool) { if (!q.on) continue; q.t += dt; let f = Math.floor(q.t / q.sh.dt); if (f >= q.sh.n) { if (q.loop) f %= q.sh.n; else { this.killVfx(q); continue; } } q.f = f; } }
+  drawVfx() { for (const q of this.vfxPool) { if (!q.on) continue; q.a.setFrame(q.f); q.a.place(Math.round(q.x), Math.round(q.y), q.flip); q.a.show(true); if (q.glow > 0) { q.g.setFrame(q.f); q.g.place(Math.round(q.x), Math.round(q.y), q.flip); q.g.show(true); } else q.g.show(false); } }
   heroParticles(dt) {   // the hero's own particles: footfall dust, dash embers, wall-slide grit, a faint ember now and then off the cloak
     const p = this.player; if (this.dead || !p) return; const X = p.x * T, Y = p.y * T; const red = [1, 0.32, 0.26];
     if (p.ground && Math.abs(p.vx) > 4 && !(p.dashT > 0)) { this.stepT = (this.stepT ?? 0) - dt; if (this.stepT <= 0) { this.stepT = 0.25; this.fx.dust(X - p.face * 4, Y + 1, 2, undefined, 0.35, 0.35); } } else this.stepT = 0.05;
     if (p.dashT > 0) for (let i = 0; i < 2; i++) this.fx.add({ x: X - p.dashDir * rnd(4, 14), y: Y + rnd(14, 46), vx: -p.dashDir * rnd(40, 120), vy: rnd(-10, 30), life: rnd(0.25, 0.5), size: Math.random() < 0.3 ? 2 : 1, c: red, glow: true, drag: 3 });
     if (p.wall && p.vy < -2) { this.wallT = (this.wallT ?? 0) - dt; if (this.wallT <= 0) { this.wallT = 0.07; this.fx.add({ x: X + p.wall * 9, y: Y + rnd(30, 44), vx: -p.wall * rnd(10, 40), vy: rnd(10, 40), life: rnd(0.3, 0.5), size: 1, c: [0.75, 0.7, 0.62], grav: 200, drag: 2 }); } }
+    const foc = p.focusT > 0;   // focusing (heal): the pack's aura rises around the hero; the burst plays when the mask comes back (onHeal)
+    if (foc) { if (!this.focA || !this.focA.on) this.focA = this.vfx('Aura_Loop', X, Y, { z: 117, loop: true, glow: 0.55 }); this.focN = true; if (this.focA) { this.focA.x = X; this.focA.y = Y; } }
+    else if (this.focN) { this.focN = false; if (this.focA) this.killVfx(this.focA); this.focA = null; }
     this.cloakT = (this.cloakT ?? 0.4) - dt; if (this.cloakT <= 0) { this.cloakT = rnd(0.35, 0.8); this.fx.add({ x: X + rnd(-8, 8), y: Y + rnd(10, 50), vx: rnd(-6, 6) - p.vx * 3, vy: rnd(12, 26), life: rnd(0.8, 1.5), size: 1, c: red, glow: true, drag: 0.5 }); }
   }
   onSlash(p, atk) { sfx('slash', 0); const pk = this.A.hero.pack; if (!pk) this.fx.slash(p.x * T, p.y * T, atk.dir, atk.face, atk.combo); if (this.heroSpr) this.fx.ghost(this.heroSpr.frame, Math.round(p.x * T - atk.face * 7), Math.round(p.y * T), p.face < 0, pk ? [1, 0.45, 0.4] : [0.55, 0.75, 1], 0.4, 0.1); }   // the hero pack draws its own arcs
@@ -582,7 +603,7 @@ export class Game {
   onGrappleMiss(p) { sfx('ui'); }
   onGrappleEnd(p) { this.fx.ring(p.x * T, p.y * T + 30, 4, 30, [0.85, 0.65, 1], 0.2, 1); }
   onStand() {}
-  onHeal() { sfx('heal'); this.fx.ring(this.player.x * T, this.player.y * T + 30, 6, 60, [1, 0.95, 0.75], 0.4, 2); this.whiteFlash = 0.15; this.flashCol = [1, 0.95, 0.8]; this.pulse(this.player.x * T, this.player.y * T + 30, 200, [1, 0.9, 0.7], 1.5, 0.5); }
+  onHeal() { sfx('heal'); this.vfx('Power_Burst', this.player.x * T, this.player.y * T, { glow: 0.4 }); this.vfx('Charge_Release', this.player.x * T + this.player.face * 6, this.player.y * T + 34, { glow: 0.35 }); this.fx.ring(this.player.x * T, this.player.y * T + 30, 6, 60, [1, 0.95, 0.75], 0.4, 2); this.whiteFlash = 0.15; this.flashCol = [1, 0.95, 0.8]; this.pulse(this.player.x * T, this.player.y * T + 30, 200, [1, 0.9, 0.7], 1.5, 0.5); }
   onNotice(e) { if (Math.random() < 0.7) sfx(e.flying ? 'screech' : 'growl', clamp((e.x - this.player.x) / 15, -1, 1), e.ai === 'knight' ? 0.7 : 1.3); e.noticeT = 0.6; }
   onBlock(e) { sfx('parry'); this.fx.spark(e.x * T + e.face * 14, e.cy * T + 6, e.face > 0 ? 0 : Math.PI, 14, [1, 0.95, 0.75], 300, 0.2); this.player.vx = -e.face * -1 * 0; this.player.vx = sign(this.player.x - e.x) * 9; this.hitstopT = 0.07; this.shake(0.2); }
   onHazard(p) {
@@ -642,6 +663,7 @@ export class Game {
     const fr = p.frame(A.hero.anims); this.heroSpr.setFrame(fr); this.heroGlow.setFrame(fr); this.heroBloom.setFrame(fr); this.heroBloom.show(this.heroSpr.vis);
     const hx = Math.round(p.x * T), hy = Math.round(p.y * T); this.heroSpr.place(hx, hy, p.face < 0); this.heroGlow.place(hx, hy, p.face < 0); this.heroBloom.place(hx, hy, p.face < 0);
     if (this.heroFxA) { const fm = this.dead ? null : A.hero.fx.map[fr]; for (const q of [this.heroFxA, this.heroFxG]) { if (fm == null) { if (q.vis) q.show(false); continue; } q.setFrame(fm); q.place(hx, hy, p.face < 0); q.show(true); } }
+    this.drawVfx();
     { let fy = Math.floor(p.y + 0.01); for (let k = 0; k < 5 && fy > 0 && !room.solid(Math.floor(p.x), fy - 1); k++) fy--; const hgt = p.y - fy;   // shadow on the floor below, shrinking with height
       if (hgt < 4 && !this.dead && room.solid(Math.floor(p.x), fy - 1)) { this.heroShadow.setFrame(hgt < 0.3 ? 0 : hgt < 2 ? 1 : 2); this.heroShadow.place(hx, fy * T + 1, false); this.heroShadow.show(true); } else this.heroShadow.show(false); }
     const blink = p.invul > 0 && !this.dead && Math.floor(this.time * 20) % 2 === 0; this.heroSpr.u.dissolve.value = blink ? 0.6 : 0; this.heroSpr.u.flash.value = p.hurtT > 0.45 ? 1 : 0; this.heroSpr.u.flashCol.value.set(1, 1, 1);
@@ -668,7 +690,7 @@ export class Game {
     this.pulses = this.pulses.filter((q) => q.t < q.life);
     for (const e of this.enemies) if (!e.dead) lights.push({ x: e.x * T, y: e.cy * T, r: 60, c: colf(PAL[room.biome].eye), i: 0.25, core: 0.2, self: e });
     for (const s of this.shots) if (s.delay <= 0 && (s.kind === 'orb' || s.kind === 'glob' || s.kind === 'bolt' || s.kind === 'shard')) lights.push({ x: s.x * T, y: s.y * T, r: 70, c: this.shotCol(s), i: 0.7, core: 0.5 });
-    for (const a of this.arrows) if (a.kind === 'tide') lights.push({ x: a.x * T, y: a.y * T, r: 200, c: [0.5, 0.9, 1], i: 1.6, core: 0.6 });
+    for (const a of this.arrows) if (a.kind === 'tide') lights.push({ x: a.x * T, y: a.y * T, r: 200, c: a.c || [0.5, 0.9, 1], i: a.v ? 0.8 : 1.6, core: a.v ? 0.3 : 0.6 });
     if (b && !b.dead) lights.push({ x: b.x * T, y: b.cy * T + 20, r: 160, c: colf(PAL[room.biome].acc), i: 0.4, core: 0.3, self: b });
     if (b && !b.dead) lights.push({ x: b.x * T - b.face * 80, y: b.y * T + 230, r: 300, c: [1, 0.8, 0.5], i: 0.5, core: 0.15, air: 0.5 });   // a warm haze behind the boss so its silhouette separates from the wall
     if (b && !b.dead && b.ai === 'boss_warden' && b.state !== 'stagger') lights.push({ x: b.x * T + b.face * 74, y: b.y * T + 204, r: 110, c: [1, 0.74, 0.36], i: 0.42, core: 0.5, self: b });   // the Warden's burning eyes light its horn and the air around its head

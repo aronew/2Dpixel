@@ -515,7 +515,7 @@ export class Renderer {
     const s = { m, occ, u, sheet, frame: -1, x: 0, y: 0, flipX: false, z: opt.z ?? 100, vis: true };
     s.setFrame = (i) => {
       if (i === s.frame) return; s.frame = i; const sh = s.sheet; const cols = sh.cols || 1;
-      const fx = (i % cols) * sh.fw, fy = Math.floor(i / cols) * sh.fh; const W = sh.tex.image.width, H = sh.tex.image.height;
+      const fx = (sh.ox || 0) + (i % cols) * sh.fw, fy = (sh.oy || 0) + Math.floor(i / cols) * sh.fh; const W = sh.tex.image.width, H = sh.tex.image.height;
       u.uvr.value.set(fx / W, 1 - (fy + sh.fh) / H, sh.fw / W, sh.fh / H);
     };
     s.setSheet = (sh) => { s.sheet = sh; u.map.value = sh.tex; u.fpx.value.set(1 / sh.fw, 1 / sh.fh); m.scale.set(sh.fw / 2, sh.fh / 2, 1); if (occ) occ.scale.copy(m.scale); s.frame = -1; };

@@ -1,15 +1,185 @@
 --- a/scripts/terrain.js
 +++ b/scripts/terrain.js
-@@ -265,7 +265,7 @@
+@@ -112,7 +112,7 @@
+   if (fight && ny >= 2) { rb.splice(1, 1); ny--; } // the fight floor gets a double-height row
+   const colOf = x => { for (let i = 0; i < nx; i++) if (x < cb[i + 1]) return i; return nx - 1; };
+   const rowOf = y => { for (let j = 0; j < ny; j++) if (y < rb[j + 1]) return j; return ny - 1; };
+-  const RW = []; for (let j = 0; j < ny; j++) { const lo = j === 0 ? t : rb[j] + 2, cmax = j === ny - 1 ? H - t - 1 : rb[j + 1] - 2; let hiF = fight ? lo : lo + clamp(Math.round((cmax - lo) * 0.3), 1, 8); hiF = Math.max(lo, Math.min(hiF, cmax - 6)); RW.push({ lo, hiF, cmax }); }
++  const RW = []; for (let j = 0; j < ny; j++) { const lo = j === 0 ? t : rb[j] + 2, cmax = j === ny - 1 ? H - t - 1 : rb[j + 1] - 2; let hiF = lo + clamp(Math.round((cmax - lo) * 0.3), 1, 8); hiF = Math.max(lo, Math.min(hiF, cmax - 6)); RW.push({ lo, hiF, cmax }); }
+   const key = (i, j) => i + ',' + j;
+   const gateInfo = {}, locks = [], zones = [], hazards = [], noClamber = [], breaks = [], anchors = [];
+   const pins = RW.map(() => []), pinC = RW.map(() => []), resv = RW.map(() => []);
+@@ -120,6 +120,21 @@
+   const overlaps = (a, b) => a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
+   const reserveRows = (x0, x1, y0, y1) => { for (let j = 0; j < ny; j++) if (y1 >= (j ? rb[j] : 0) && y0 <= (j === ny - 1 ? H : rb[j + 1])) resv[j].push([x0, x1]); };
+   const inResv = (j, x0, x1) => resv[j].some(([a, b]) => x1 >= a && x0 <= b);
++  // Vesper Reach patch: a fight room is an ordinary carved room around one fight chamber, the way the atlas rooms
++  // are built (an enclosed, flat, about one-screen chamber with the camera pinned), not an empty box.
++  let chamber = null;
++  if (fight) {
++    const inner = W - 2 * t, want = type === 'boss' ? ri(40, 46) : ri(30, 38), CH = type === 'boss' ? ri(13, 14) : ri(11, 12);
++    const full = inner - want < 20, cw = full ? inner : want;
++    const x0 = full ? t : clamp(Math.round(W / 2 - cw / 2 + ri(-6, 6)), t + 10, W - t - cw - 10);
++    if (full) RW[0].hiF = RW[0].lo;
++    const fy = full ? RW[0].lo : ri(RW[0].lo, RW[0].hiF);
++    chamber = { x0, x1: x0 + cw - 1, fy, top: fy + Math.min(CH, RW[0].cmax - fy), full };
++    if (!full) zones.push({ x0: x0 - 1, x1: x0 + cw, y0: fy - 1, y1: chamber.top + 1 });
++  }
++  const inCh = (j, x0, x1) => !!chamber && j === 0 && x1 >= chamber.x0 - 1 && x0 <= chamber.x1 + 1;
++  // headroom of a ceiling run, weighted like the atlas's route headroom (26% 5-7, 29% 8-11, 19% 12-19, 17.5% 20+), with the low band starting at 6
++  const headSample = cap => { const u = R(), h = u < 0.2 ? ri(6, 7) : u < 0.56 ? ri(8, 11) : u < 0.84 ? ri(12, 19) : ri(20, 34); return Math.min(Math.max(6, cap), h); };
+   const hazType = () => { const hz = room.hazards || []; return hz.length ? hz[ri(0, hz.length - 1)].type : 'SPIKES'; };
+ 
+   // ---- 2. gates: plan mouths, aprons and lock zones before anything is carved ----
+@@ -167,20 +182,21 @@
+     return clamp(Math.round(xc), t + half + 2, W - t - half - 3);
+   }
+   function planTop(gt, a, forced) {
+-    const j = ny - 1, { lo, hiF } = RW[j]; const gx = pickX(j, gt.cell ? (gt.cell[0] + 0.5) * W / rw : W * (0.3 + 0.4 * R()), 4);
++    const j = ny - 1, { lo, hiF } = RW[j]; const gx = pickX(j, gt.cell ? (gt.cell[0] + 0.5) * W / rw : W * (0.3 + 0.4 * R()), 6);
+     const L = a ? { gate: gt.id, ability: a, kind: 'seal' } : null; const ob = a && !forced ? obstacleFor(a, have, 'top') : null;
+     let plan = null;
+     if (ob && ob.kind === 'climb') { const maxRise = H - 1 - lo; if (maxRise >= ob.lo) { const rise = ri(ob.lo, Math.min(ob.hi, maxRise)); plan = { kind: 'climb', fyT: H - 1 - rise, rise }; } }
+     else if (ob) { const rise = ri(ob.lo, ob.hi), yl = H - 2 - rise; if (yl >= lo) plan = { kind: ob.kind, fyT: Math.min(ri(lo, hiF), yl), rise, yl }; }
+-    const rect = p => ({ x0: gx - 4, x1: gx + 3, y0: p.fyT, y1: H - 1 });
++    const rect = p => ({ x0: gx - 6, x1: gx + 5, y0: p.fyT, y1: H - 1 });
+     if (plan && zones.some(z => overlaps(z, rect(plan)))) plan = null;
+     if (!plan) plan = { kind: 'open', fyT: ri(lo, hiF) };
+-    zones.push(rect(plan)); pins[j].push([gx - 6, gx + 5, plan.fyT]); reserveRows(gx - 7, gx + 6, plan.fyT, H - 1); req.push([colOf(gx), j]);
++    if (inCh(j, gx - 7, gx + 6)) plan.fyT = chamber.fy;   // a shaft out of the fight chamber's roof starts from its floor
++    zones.push(rect(plan)); pins[j].push([gx - 7, gx + 6, plan.fyT]); reserveRows(gx - 7, gx + 6, plan.fyT, H - 1); req.push([colOf(gx), j]);
+     const gi = gateInfo[gt.id] = { dir: 'top', row: j, x: gx, y: H - 1, sx: gx - 2, sw: 4, fyT: plan.fyT, plan };
+     if (L) { if (plan.kind !== 'open') { L.kind = plan.kind; L.rise = plan.rise; } locks.push(L); gi.lock = L; }
+   }
+   function planBot(gt, a) {
+-    const gx = pickX(0, gt.cell ? (gt.cell[0] + 0.5) * W / rw : W * (0.3 + 0.4 * R()), 3); const fb = clamp(t + ri(0, 2), RW[0].lo, RW[0].hiF);
++    let gx = pickX(0, gt.cell ? (gt.cell[0] + 0.5) * W / rw : W * (0.3 + 0.4 * R()), 3); if (chamber && !chamber.full) for (let k = 0; k < 40 && inCh(0, gx - 6, gx + 5); k++) gx = pickX(0, ri(t + 6, W - t - 7), 3); const fb = clamp(t + ri(0, 2), RW[0].lo, RW[0].hiF);
+     zones.push({ x0: gx - 3, x1: gx + 2, y0: 0, y1: fb }); pins[0].push([gx - 6, gx + 5, fb]); resv[0].push([gx - 7, gx + 6]); req.push([colOf(gx), 0]);
+     const gi = gateInfo[gt.id] = { dir: 'bot', row: 0, x: gx, y: 0, sx: gx - 2, sw: 4, fb };
+     if (a) { const L = { gate: gt.id, ability: a, kind: 'seal' }; locks.push(L); gi.lock = L; }
+@@ -196,7 +212,7 @@
+ 
+   // ---- 3. route: a tree of beats linking the gate beats, then pocket beats off it ----
+   const open = new Set(), vlinks = new Map(), hpockets = [], pocketBeats = new Set();
+-  if (fight) for (let i = 0; i < nx; i++) req.push([i, 0]);
++  if (fight) for (let i = colOf(chamber.x0 + 2); i <= colOf(chamber.x1 - 2); i++) req.push([i, 0]);
+   if (type === 'hub' && nx * ny > 2) req.unshift([Math.floor(nx / 2), Math.floor(ny / 2)]);
+   if (!req.length) req.push([0, 0]);
+   open.add(key(...req[0]));
+@@ -223,10 +239,11 @@
+   }
+   // shafts between beat rows: plan their columns now so both floors get pinned flat around the hole
+   for (const v of vlinks.values()) {
+-    const { i, j } = v, sw = 6, a = cb[i] + 3, b = cb[i + 1] - 4 - sw; let sx = null;
+-    for (let k = 0; k < 30 && sx === null; k++) { const c = ri(a, Math.max(a, b)); if (!inResv(j, c - 3, c + sw + 2) && !inResv(j + 1, c - 3, c + sw + 2)) sx = c; }
+-    if (sx === null) sx = ri(a, Math.max(a, b));
+-    v.sx = sx; v.sw = sw; v.fl = ri(RW[j].lo, RW[j].hiF); v.fu = ri(RW[j + 1].lo, RW[j + 1].hiF);
++    const { i, j } = v, a = cb[i] + 3; let sw = !v.pocket && R() < 0.4 ? ri(15, 18) : ri(10, 14), sx = null;   // Vesper Reach patch: shafts wide enough for real platforms; 40% open into a tall cavern
++    for (const w of [sw, 10]) { const b = cb[i + 1] - 4 - w; for (let k = 0; k < 30 && sx === null; k++) { const c = ri(a, Math.max(a, b)); if (!inResv(j, c - 3, c + w + 2) && !inResv(j + 1, c - 3, c + w + 2)) { sx = c; sw = w; } } if (sx !== null) break; }   // a wide shaft that finds no free span falls back to the narrow one
++    if (sx === null) for (const w of [10, 8, 6]) { const free = []; for (let c = Math.max(t + 2, cb[i] + 1); c + w <= Math.min(W - t - 2, cb[i + 1] - 1); c++) if (!inResv(j, c - 3, c + w + 2) && !inResv(j + 1, c - 3, c + w + 2)) free.push(c); if (free.length) { sx = free[ri(0, free.length - 1)]; sw = w; break; } }   // Vesper Reach patch: never drop a shaft onto a reserved span (a gate-lock pit sealed one off)
++    if (sx === null) { sw = 10; sx = ri(a, Math.max(a, cb[i + 1] - 4 - sw)); }
++    v.sx = sx; v.sw = sw; v.fl = inCh(j, sx - 3, sx + sw + 2) ? chamber.fy : ri(RW[j].lo, RW[j].hiF); v.fu = ri(RW[j + 1].lo, RW[j + 1].hiF);
+     pins[j].push([sx - 2, sx + sw + 1, v.fl]); pins[j + 1].push([sx - 3, sx + sw + 2, v.fu]);
+     resv[j].push([sx - 3, sx + sw + 2]); resv[j + 1].push([sx - 3, sx + sw + 2]);
+   }
+@@ -244,29 +261,32 @@
+   function profile(j, X0, X1, f, c) {
+     const { lo, hiF, cmax } = RW[j]; const pinned = new Uint8Array(W);
+     let y = ri(lo, hiF), run = 0;
+-    for (let x = X0; x <= X1; x++) { if (run-- <= 0 && X1 - x >= 2) { run = sampleHist(GEO.groundSegments, 2, 30); if (!fight) { const d = R() < 0.6 ? ri(1, 2) : ri(3, Math.max(3, Math.min(J, hiF - lo))); y = clamp(y + (R() < 0.5 ? -d : d), lo, hiF); } } f[x] = y; }
++    for (let x = X0; x <= X1; x++) { if (run-- <= 0 && X1 - x >= 2) { run = sampleHist(GEO.groundSegments, 2, 30); if (!(chamber && chamber.full && j === 0)) { const d = R() < 0.6 ? ri(1, 2) : ri(3, Math.max(3, Math.min(J, hiF - lo))); y = clamp(y + (R() < 0.5 ? -d : d), lo, hiF); } } f[x] = y; }
+     for (const [a, b, v] of pins[j]) for (let x = Math.max(a, X0); x <= Math.min(b, X1); x++) { f[x] = v; pinned[x] = 1; }
++    if (chamber && j === 0) for (let x = Math.max(chamber.x0, X0); x <= Math.min(chamber.x1, X1); x++) { f[x] = chamber.fy; pinned[x] = 1; }
+     for (let pass = 0; pass < 3; pass++) { // every step stays inside the jump the player has here
+       for (let x = X0 + 1; x <= X1; x++) if (!pinned[x]) f[x] = clamp(f[x], f[x - 1] - J, f[x - 1] + J);
+       for (let x = X1 - 1; x >= X0; x--) if (!pinned[x]) f[x] = clamp(f[x], f[x + 1] - J, f[x + 1] + J);
+     }
+     let h = 0; run = 0;
+     for (let x = X0; x <= X1; x++) {
+-      if (run-- <= 0 && (X1 - x >= 2 || x === X0)) { run = sampleHist(GEO.groundSegments, 3, 30); h = sampleHist(GEO.headroom, 5, Math.max(5, cmax - lo)); }
+-      let cc = Math.min(cmax, f[x] + (fight ? cmax : h)); for (const [a, b, v] of pinC[j]) if (x >= a && x <= b) cc = Math.max(cc, Math.min(cmax, v));
+-      if (cc < f[x] + 5) cc = Math.min(cmax, f[x] + 5); c[x] = cc; if (c[x] - f[x] < 4) f[x] = c[x] - 4;
++      if (run-- <= 0 && (X1 - x >= 2 || x === X0)) { run = sampleHist(GEO.groundSegments, 3, 30); h = headSample(cmax - lo); }
++      let cc = Math.min(cmax, f[x] + h); for (const [a, b, v] of pinC[j]) if (x >= a && x <= b) cc = Math.max(cc, Math.min(cmax, v));
++      if (cc < f[x] + 6) cc = Math.min(cmax, f[x] + 6); if (chamber && j === 0 && x >= chamber.x0 && x <= chamber.x1) cc = chamber.top; c[x] = cc; if (c[x] - f[x] < 4) f[x] = c[x] - 4;
+       g.fill(x, f[x] + 1, x, c[x], AIR);
+     }
+   }
+-  // ladder of 2-wide ledges up a shaft [sx, sx+sw): side ledges alternate walls, the last one sits in the
+-  // middle so the final hop clears the rim. Steps come from the measured platform-step histogram, clipped.
++  // Vesper Reach patch: a ladder of real platforms up a shaft [sx, sx+sw). The atlas's islands are mostly 3-7 tiles
++  // wide (2 or less: 7%), so ledges are 3-7 wide and leave a 2-4 tile gap to climb through. Side ledges alternate
++  // walls, the last one sits in the middle so the final hop clears the rim. Steps come from the measured
++  // platform-step histogram, clipped to the jump.
+   function ladder(sx, sw, y0, yTop, maxStep, maxY, endCentral = true) {
+-    const out = []; let y = y0, side = R() < 0.5 ? 0 : 1, n = 0; const cx = sx + Math.floor(sw / 2) - 1;
++    const out = []; let y = y0, side = R() < 0.5 ? 0 : 1, n = 0; const lw = clamp(Math.floor((sw - 2) / 2), 2, 7), cw = Math.min(4, sw - 2), cx = sx + Math.floor((sw - cw) / 2);
      while (yTop - y > maxStep && n++ < 60) {
-       // steps of 4+ keep head room under the ledge above; the middle ledge is one tile thick for the same reason
+-      // steps of 4+ keep head room under the ledge above; the middle ledge is one tile thick for the same reason
++      // steps of 4+ keep head room under the ledge above
        y = Math.min(y + sampleHist(GEO.platformStep, 4, Math.max(4, maxStep)), yTop - 2, maxY === undefined ? 1e9 : maxY);
 -      const last = yTop - y <= maxStep, central = last && endCentral, x0 = central ? cx : (side ? sx + sw - 2 : sx), th = central || R() < 0.6 ? 1 : 2;
-+      const last = yTop - y <= maxStep, central = last && endCentral, x0 = central ? cx : (side ? sx + sw - 2 : sx); let th = central || R() < 0.6 ? 1 : 2; if (th === 2 && y - 2 - y0 < 3) th = 1;   // Vesper Reach patch: the first ledge leaves 3 tiles of air above the shaft floor
-       g.fill(x0, y - th + 1, x0 + 1, y, SOLID); out.push([x0, y, 2, th]); side ^= 1;
+-      g.fill(x0, y - th + 1, x0 + 1, y, SOLID); out.push([x0, y, 2, th]); side ^= 1;
++      const last = yTop - y <= maxStep, central = last && endCentral, w = central ? cw : lw, x0 = central ? cx : (side ? sx + sw - lw : sx); let th = central || R() < 0.5 ? 1 : 2; if (th === 2 && y - 2 - y0 < 3) th = 1;   // the first ledge leaves 3 tiles of air above the shaft floor
++      g.fill(x0, y - th + 1, x0 + w - 1, y, SOLID); out.push([x0, y, w, th]); side ^= 1;
      }
      return out;
-@@ -363,6 +363,7 @@
+   }
+@@ -317,20 +337,20 @@
+         g.fill(gx - 3, fT + 4, gx + 2, H - 1, SOLID, true); g.fill(gx - 2, fT + 1, gx + 1, H - 1, AIR, true); g.fill(gx - 3, fT + 1, gx + 2, fT + 3, AIR, true); g.fill(gx - 3, fT, gx + 2, fT, SOLID, true);
+         g.protect(gx - 3, fT, gx + 2, H - 1, abl === 'walljump' ? 0 : 1);
+       } else if (p.kind === 'rise' || p.kind === 'anchorRise') { // enclosed shaft: ledges up to a last ledge `rise` below the exit
+-        g.fill(gx - 4, fT + 4, gx + 3, H - 1, SOLID, true); g.fill(gx - 3, fT + 1, gx + 2, H - t - 1, AIR, true); g.fill(gx - 4, fT + 1, gx + 3, fT + 3, AIR, true); g.fill(gx - 4, fT, gx + 3, fT, SOLID, true); g.fill(gx - 2, H - t, gx + 1, H - 1, AIR, true);
+-        if (p.yl > fT) { ledges.push(...ladder(gx - 3, 6, fT, p.yl, J, undefined, false)); g.fill(gx - 1, p.yl, gx, p.yl, SOLID, true); ledges.push([gx - 1, p.yl, 2, 1]); noClamber.push([gx - 2, p.yl - 2, gx + 1, p.yl + 1]); }
+-        g.protect(gx - 4, fT, gx + 3, H - 1, 1); // after the ladder: protected cells refuse ordinary fills
++        g.fill(gx - 6, fT + 4, gx + 5, H - 1, SOLID, true); g.fill(gx - 5, fT + 1, gx + 4, H - t - 1, AIR, true); g.fill(gx - 6, fT + 1, gx + 5, fT + 3, AIR, true); g.fill(gx - 6, fT, gx + 5, fT, SOLID, true); g.fill(gx - 2, H - t, gx + 1, H - 1, AIR, true);
++        if (p.yl > fT) { ledges.push(...ladder(gx - 5, 10, fT, p.yl, J, undefined, false)); g.fill(gx - 2, p.yl, gx + 1, p.yl, SOLID, true); ledges.push([gx - 2, p.yl, 4, 1]); noClamber.push([gx - 3, p.yl - 2, gx + 2, p.yl + 1]); }
++        g.protect(gx - 6, fT, gx + 5, H - 1, 1); // after the ladder: protected cells refuse ordinary fills
+         if (p.kind === 'anchorRise') { g.set(gx, H - 2, ANCHOR, true); anchors.push([gx, H - 2]); gi.lock.anchor = [gx, H - 2]; }
+       } else {
+-        g.fill(gx - 3, fT + 1, gx + 2, H - t - 1, AIR); g.fill(gx - 2, H - t, gx + 1, H - 1, AIR, true); g.protect(gx - 2, H - t, gx + 1, H - 1);
+-        ledges.push(...ladder(gx - 3, 6, fT, H - 2, J, H - t - 3));
++        g.fill(gx - 5, fT + 1, gx + 4, H - t - 1, AIR); g.fill(gx - 2, H - t, gx + 1, H - 1, AIR, true); g.protect(gx - 2, H - t, gx + 1, H - 1);
++        ledges.push(...ladder(gx - 5, 10, fT, H - 2, J, H - t - 3));
+       }
+     } else if (gi.dir === 'bot') { g.fill(gi.x - 2, 0, gi.x + 1, gi.fb, AIR, true); g.protect(gi.x - 2, 0, gi.x + 1, gi.fb); }
+   }
+   // doors sit on a flat stretch of floor in an open beat
+   for (const id in gateInfo) {
+     const gi = gateInfo[id]; if (gi.dir !== 'door') continue; let spot = null;
+-    for (let k = 0; k < 200 && !spot; k++) { const sg = segs[ri(0, segs.length - 1)]; const x = ri(sg.X0 + 4, Math.max(sg.X0 + 4, sg.X1 - 4)); const f = F[sg.j]; if (f[x] < 0 || inResv(sg.j, x - 4, x + 4)) continue; let ok = true; for (let d = -2; d <= 2; d++) if (f[x + d] !== f[x]) ok = false; if (ok) spot = [x, f[x], sg.j]; }
++    for (let k = 0; k < 200 && !spot; k++) { const sg = segs[ri(0, segs.length - 1)]; const x = ri(sg.X0 + 4, Math.max(sg.X0 + 4, sg.X1 - 4)); const f = F[sg.j]; if (f[x] < 0 || inResv(sg.j, x - 4, x + 4) || (inCh(sg.j, x - 4, x + 4) && !chamber.full)) continue; let ok = true; for (let d = -2; d <= 2; d++) if (f[x + d] !== f[x]) ok = false; if (ok) spot = [x, f[x], sg.j]; }
+     if (!spot) { const sg = segs[0]; const x = Math.round((sg.X0 + sg.X1) / 2); spot = [x, F[sg.j][x], sg.j]; }
+     const [x, f, j] = spot; g.fill(x - 3, f, x + 3, f, SOLID, true); g.fill(x - 3, f + 1, x + 3, f + 6, AIR, true); g.protect(x - 3, f, x + 3, f + 4);
+     Object.assign(gi, { pending: false, x, y: f + 1, row: j }); resv[j].push([x - 4, x + 4]); g.marks.push(['D', x, f + 1]);
+@@ -338,9 +358,9 @@
+ 
+   // ---- 6. hazards on the route: one pit per world hazard, each with a respawn marker just before it ----
+   const nHaz = (room.hazards || []).length; let placedHaz = 0;
+-  for (let k = 0, tries = 0; !fight && k < nHaz && tries < 60 * nHaz; tries++) {
++  for (let k = 0, tries = 0; !(chamber && chamber.full && ny === 1) && k < nHaz && tries < 60 * nHaz; tries++) {
+     const sg = segs[ri(0, segs.length - 1)], f = F[sg.j]; const gw = sampleHist(GEO.pitGaps, 2, Math.max(2, E.gap - 1));
+-    const px = ri(sg.X0 + 3, Math.max(sg.X0 + 3, sg.X1 - 3 - gw)); if (px + gw + 2 > sg.X1 || inResv(sg.j, px - 4, px + gw + 3)) continue;
++    const px = ri(sg.X0 + 3, Math.max(sg.X0 + 3, sg.X1 - 3 - gw)); if (px + gw + 2 > sg.X1 || inResv(sg.j, px - 4, px + gw + 3) || inCh(sg.j, px - 4, px + gw + 3)) continue;
+     const fl = f[px - 1], fr = f[px + gw]; if (Math.abs(fl - fr) > Math.min(J, 3) || f[px - 2] !== fl || f[px + gw + 1] !== fr) continue;
+     let top = 0, ok = true; for (let x = px; x < px + gw; x++) { top = Math.max(top, f[x]); if (C[sg.j][x] < Math.max(fl, fr) + 5) ok = false; } if (!ok) continue;
+     const bot = Math.min(fl, fr) - ri(2, 4); if (bot < 2) continue;
+@@ -351,18 +371,19 @@
+   }
+   // hazards that found no pit become spike strips on high ceilings, out of reach of any jump the player has here
+   for (let tries = 0; placedHaz < nHaz && tries < 40 * nHaz; tries++) {
+-    const sg = segs[ri(0, segs.length - 1)], f = F[sg.j], c = C[sg.j]; const w = sampleHist(GEO.pitGaps, 2, 8); const x0 = ri(sg.X0 + 1, Math.max(sg.X0 + 1, sg.X1 - w)); if (x0 + w - 1 > sg.X1) continue;
++    const sg = segs[ri(0, segs.length - 1)], f = F[sg.j], c = C[sg.j]; const w = sampleHist(GEO.pitGaps, 2, 8); const x0 = ri(sg.X0 + 1, Math.max(sg.X0 + 1, sg.X1 - w)); if (x0 + w - 1 > sg.X1 || inCh(sg.j, x0, x0 + w)) continue;
+     let ok = true; for (let x = x0; x < x0 + w && ok; x++) { const k = (c[x] + 1) * W + x; if (c[x] - f[x] < J + 4 || g.get(x, c[x] + 1) !== SOLID || g.get(x, c[x]) !== AIR || g.prot[k]) ok = false; } if (!ok) continue;
+     let lo = 1e9, hi = -1; for (let x = x0; x < x0 + w; x++) { g.set(x, c[x] + 1, SPIKE); lo = Math.min(lo, c[x]); hi = Math.max(hi, c[x] + 1); }
+     const mx = x0 + (w >> 1); hazards.push({ type: hazType(), box: [x0, lo, x0 + w - 1, hi], marker: [mx, f[mx] + 2], ceiling: true }); placedHaz++;
+   }
+   // ---- 7. floating islands and the pocket walls ----
+-  const islandWant = Math.round(bio.islandsPer1000Tiles * W * H / 1000 * (fight ? 0.4 : 1)); let islands = 0;
++  const islandWant = Math.round(bio.islandsPer1000Tiles * W * H / 1000 * (chamber && chamber.full ? 0.4 : 1)); let islands = 0;
+   for (let tries = 0; islands < islandWant && tries < islandWant * 40 + 20; tries++) {
+-    if (!segs.length) break; const sg = segs[ri(0, segs.length - 1)], f = F[sg.j], c = C[sg.j]; const iw = sampleHist(GEO.islands.width, 2, 9); const x0 = ri(sg.X0 + 3, Math.max(sg.X0 + 3, sg.X1 - 3 - iw));
++    if (!segs.length) break; const sg = segs[ri(0, segs.length - 1)], f = F[sg.j], c = C[sg.j]; const iw = sampleHist(GEO.islands.width, 4, 10); const x0 = ri(sg.X0 + 3, Math.max(sg.X0 + 3, sg.X1 - 3 - iw));   // Vesper Reach patch: islands are 4+ wide, no 2-3 tile specks (the atlas's islands are mostly 3-7 wide)
      if (x0 + iw + 3 > sg.X1 || inResv(sg.j, x0 - 2, x0 + iw + 2)) continue;
      let fmax = 0, cmin = 1e9; for (let x = x0 - 1; x <= x0 + iw; x++) { fmax = Math.max(fmax, f[x]); cmin = Math.min(cmin, c[x]); }
      const y = fmax + sampleHist(GEO.platformStep, 3, J), th = R() < 0.55 ? 2 : 1; if (y + 4 > cmin) continue;
@@ -17,3 +187,50 @@
      let clear = true; for (let x = x0 - 2; x <= x0 + iw + 1 && clear; x++) for (let yy = y - th - 1; yy <= y + 3; yy++) if (g.get(x, yy) !== AIR) { clear = false; break; }
      if (!clear) continue; g.fill(x0, y - th + 1, x0 + iw - 1, y, SOLID); ledges.push([x0, y, iw, th, 'island']); islands++;
    }
+@@ -376,6 +397,9 @@
+   for (const L of locks) if (L.kind === 'seal') { const gi = gateInfo[L.gate]; const [x0, y0, x1, y1] = mouthCells(gi); g.fill(x0, y0, x1, y1, SEAL, true); L.sealed = true; L.at = [gi.x, gi.y]; }
+   for (const gt of room.gates) { if (!gt.object) continue; const gi = gateInfo[gt.id]; const [x0, y0, x1, y1] = mouthCells(gi); g.fill(x0, y0, x1, y1, gt.object.kind === 'breakable' ? BREAK : LEVERGATE, true); if (gt.object.kind === 'breakable') breaks.push({ x: (x0 + x1) / 2, y: y0, hits: gt.object.hits || hitsRoll(), gate: gt.id }); }
+ 
++  // Vesper Reach patch: no 1-tile rock slivers. A column of rock with air on both sides is what is left where two carved spaces nearly touch.
++  for (let pass = 0; pass < 2; pass++) for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x; if (g.c[k] === SOLID && !g.prot[k] && g.c[k - 1] === AIR && g.c[k + 1] === AIR) g.c[k] = AIR; }
++  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x; if (g.c[k] === AIR && !g.prot[k] && g.c[k - 1] === SOLID && g.c[k + 1] === SOLID) g.c[k] = SOLID; }   // and no 1-tile air slits: nothing fits through them
+   // ---- 9. surfaces: no-slide walls, climbable walls, roofs ----
+   const isOpen = v => v === AIR || v === ANCHOR || v === SPIKE;
+   const pTall = sampleQ(CON.terrain.tallWallNonSliderShare, 0, 1), pShort = clamp(sampleQ(CON.terrain.wallFaceNonSliderShare, 0, 1) * 1.15, 0, 1);
+@@ -389,7 +413,7 @@
+     }
+   }
+   const pRoof = sampleQ(CON.terrain.ceilingRoofShare, 0, 1); const roof = []; for (let y = 1; y < H; y++) { let x0 = -1; for (let x = 0; x <= W; x++) { const on = x < W && g.c[y * W + x] === SOLID && isOpen(g.c[(y - 1) * W + x]); if (on && x0 < 0) x0 = x; if (!on && x0 >= 0) { roof.push([x0, x - 1, y, R() < pRoof ? 1 : 0]); x0 = -1; } } }
+-  return { g, t, type, nx, ny, cb, rb, open, vlinks, pocketBeats, segs, F, C, gateInfo, locks, islands, ledges, hazards, noClamber, breaks, anchors, roof };
++  return { g, t, type, nx, ny, cb, rb, open, vlinks, pocketBeats, segs, F, C, gateInfo, locks, islands, ledges, hazards, noClamber, breaks, anchors, roof, chamber };
+ }
+ 
+ // ---------- movement search ----------
+@@ -479,7 +503,7 @@
+   const put = (k, p, extra) => { if (p) objs.push({ k, x: p[0], y: p[1], d: p[2], ...extra }); };
+   for (const id in gateInfo) { const gi = gateInfo[id]; objs.push({ k: 'gate', id, dir: gi.dir, x: gi.x, y: gi.y }); }
+   const arenaSeg = B.segs.find(s => s.j === 0) || B.segs[0];
+-  if (room.boss || room.waves) { const ax = arenaSeg ? Math.round((arenaSeg.X0 + arenaSeg.X1) / 2) : W >> 1; const c = stands.filter(([x]) => Math.abs(x - ax) < 10).sort((a, b) => Math.abs(a[0] - ax) - Math.abs(b[0] - ax))[0]; if (room.boss) put('boss', c, { name: room.boss.name, hp: room.boss.hp }); if (room.waves) put('arena', c, { waves: room.waves.length || room.waves }); if (c) used.push(c); }
++  if (room.boss || room.waves) { const ch = B.chamber, ax = ch ? Math.round((ch.x0 + ch.x1) / 2) : arenaSeg ? Math.round((arenaSeg.X0 + arenaSeg.X1) / 2) : W >> 1; const c = stands.filter(([x, y]) => Math.abs(x - ax) < 10 && (!ch || y === ch.fy + 1)).sort((a, b) => Math.abs(a[0] - ax) - Math.abs(b[0] - ax))[0] || stands.filter(([x]) => Math.abs(x - ax) < 10).sort((a, b) => Math.abs(a[0] - ax) - Math.abs(b[0] - ax))[0]; if (room.boss) put('boss', c, { name: room.boss.name, hp: room.boss.hp }); if (room.waves) put('arena', c, { waves: room.waves.length || room.waves }); if (c) used.push(c); }
+   if (room.bench) put('bench', pickAt(DQ.bench, true));
+   if (room.role === 'shop') put('npc', pickOnRoute(), { shop: true }); else if (room.npc) put('npc', pickAt(DQ.npc, true));
+   if (room.pickup) put('item', pickAt(DQ.pickup));
+@@ -506,7 +530,7 @@
+   // camera: one box per open beat; clamp an axis only where the room (or open space) ends on that side
+   const hw = VIEW.w / 2, hh = VIEW.h / 2, cams = [];
+   const lockedUp = new Set(Object.values(gateInfo).filter(gi => gi.dir === 'top' && gi.lock).map(gi => gi.x));
+-  const fixArena = (B.type === 'boss' || B.type === 'arena') && arenaSeg;
++  const fixArena = false;   // Vesper Reach patch: the fight chamber gets its own pinned box below
+   for (const k of B.open) {
+     const [i, j] = k.split(',').map(Number); if (fixArena && j === 0 && i > arenaSeg.i0) continue;
+     let x0 = i === 0 ? 0 : B.cb[i], x1 = i === B.nx - 1 ? W - 1 : B.cb[i + 1] - 1; const y0 = j === 0 ? 0 : B.rb[j], y1 = j === B.ny - 1 ? H - 1 : B.rb[j + 1] - 1;
+@@ -526,6 +550,9 @@
+     cams.push(box);
+   }
+   for (const v of B.vlinks.values()) { const c = clamp(v.sx + v.sw / 2, hw, Math.max(hw, W - hw)); cams.push({ k: 'cam', b: [v.sx - 1, v.fl, v.sx + v.sw, v.fu + 2], cam: [Math.round(c * 10) / 10, null, Math.round(c * 10) / 10, null], nd: 1 }); }
++  if (B.chamber) { const ch = B.chamber, w = ch.x1 - ch.x0 + 1, r1 = v => Math.round(v * 10) / 10; const cx = v => clamp(v, hw, Math.max(hw, W - hw)), cyv = clamp((ch.fy + ch.top + 2) / 2, hh, Math.max(hh, H - hh));
++    const xs = w <= VIEW.w * 1.3 ? [cx((ch.x0 + ch.x1 + 1) / 2), cx((ch.x0 + ch.x1 + 1) / 2)] : [cx(ch.x0 - 1 + hw), cx(ch.x1 + 2 - hw)];
++    cams.push({ k: 'cam', b: [ch.x0 - 1, ch.fy, ch.x1 + 1, ch.top + 1], cam: [r1(xs[0]), r1(cyv), r1(xs[1]), r1(cyv)], chamber: 1 }); }
+   objs.push(...cams);
+   // measurements to compare with data/construction.json
+   let solid = 0; for (const v of g.c) if (v === SOLID) solid++;

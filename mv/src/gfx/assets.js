@@ -62,7 +62,8 @@ export async function loadAssets(R, onProgress) {
 // hero.json (cells, anchors, animations with per-frame durations). The eyes' glow is lifted from the body.
 async function loadHeroPack(R) {
   const H = await json('hero/hero.json'); if (!H || !H.anims) return null;
-  const [body, fx] = await Promise.all([loadImg_('hero/body.png'), loadImg_('hero/fx.png')]);
+  const [body, fx, vimg] = await Promise.all([loadImg_('hero/body.png'), loadImg_('hero/fx.png'), H.vfx && Object.keys(H.vfx).length ? loadImg_('hero/vfx.png').catch(() => null) : null]);
+  const vfx = {}; if (vimg) { const vt = R.tex(vimg, 'herovfx'); for (const [k, v] of Object.entries(H.vfx)) vfx[k] = { tex: vt, fw: v.fw, fh: v.fh, cols: v.n, n: v.n, ax: v.ax, ay: v.ay, ox: v.x, oy: v.y, dt: v.dt, loop: v.loop }; }   // the pack's standalone effects: one atlas, each effect a row of frames
   const cv = document.createElement('canvas'); cv.width = body.width; cv.height = body.height; const cx = cv.getContext('2d'); cx.drawImage(body, 0, 0);
   const id = cx.getImageData(0, 0, cv.width, cv.height), d = id.data; const g = new ImageData(cv.width, cv.height), q = g.data;
   for (let i = 0; i < d.length; i += 4) {   // the hood's red eyes and ember accents: saturated warm reds become emissive
@@ -77,6 +78,6 @@ async function loadHeroPack(R) {
     sheet: { tex: R.tex(body, 'hero'), fw: B.fw, fh: B.fh, cols: B.cols, n: B.n, ax: B.ax, ay: B.ay, canvas: cv },
     glow: { tex: R.tex(gc, 'herog'), fw: B.fw, fh: B.fh, cols: B.cols, n: B.n, ax: B.ax, ay: B.ay },
     fx: { tex: R.tex(fx, 'herofx'), fw: F.fw, fh: F.fh, cols: F.cols, n: F.n, ax: F.ax, ay: F.ay, map: F.map },
-    anims,
+    vfx, anims,
   };
 }
