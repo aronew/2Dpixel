@@ -91,7 +91,8 @@ void main(){
   float s = f + nz * mix(0.11, 0.012, up) + big * mix(0.58, 0.0, up) * (1.0 - 0.3 * down);
   s += down * drips(floor(p.x / 2.0) * 2.0 + floor(p.y / 64.0) * 13.0) * drip;
   // grass blades on floors: single-pixel columns of varying height
-  float bh = hash(floor(p.x) + floor(p.y / 32.0) * 91.0); float bl = bh > 0.62 ? (bh - 0.62) * blades : 0.0;
+  float bh = hash(floor(p.x) + floor(p.y / 32.0) * 91.0); float clump = 0.25 + 1.5 * smoothstep(0.38, 0.78, vn(vec2(p.x * 0.045, floor(p.y / 32.0) * 3.1)));
+  float bl = bh > 0.6 ? (bh - 0.6) * blades * clump : 0.0;   // grass grows in clumps with bare stretches between
   s += up * bl;
   if (s < 0.5) discard;
   float d = (s - 0.5) / max(gl, 0.004);               // px inside the edge
@@ -158,7 +159,17 @@ void main(){
   if (d < 7.0) col = mix(col, mix(rock, rim, 0.5), (1.0 - d / 7.0) * 0.42 * lightDir);
   if (d < 2.2) col = mix(rock, rim * 1.8, 0.25 + 0.75 * lightDir);
   // moss lip on floors and grass blades
-  if (up > 0.3 && d < 4.5 + bladePx) { float m = vn(q * 0.2 + 3.0); float top = d < 2.0 + bladePx ? 1.0 : 0.0; col = mix(col, (m > 0.45 || top > 0.5 ? mossL : moss) * (top > 0.5 ? 1.35 : 0.72), up * (top > 0.5 ? 1.0 : 0.65)); }
+  // moss lip on floors: a sunlit crown, a ragged fringe that hangs a few px down the face with the odd long strand, a shadow line under it
+  if (up > 0.3) {
+    float cx = floor(p.x / 2.0);
+    float L = (4.0 + 8.0 * pow(vn(vec2(cx * 0.09, 7.0 + floor(p.y / 32.0))), 2.0) + (hash(cx + 51.0) > 0.84 ? 2.0 + hash(cx + 13.0) * 8.0 : 0.0)) * up;
+    float dl = d - bladePx; float m = vn(q * 0.2 + 3.0);
+    if (dl < L + 1.0) {
+      vec3 mc = dl < 2.0 ? mossL * 1.35 : dl < L * 0.45 ? (m > 0.4 ? mossL : moss) : dl < L ? moss * (m > 0.55 ? 0.95 : 0.7) : rock * 0.45;
+      if (dl >= 2.0 && dl < L && hash(cx * 1.7 + floor(dl / 2.0)) > 0.93) mc = mossL * 1.15;   // a few lit flecks in the fringe
+      col = mix(col, mc, up * (dl < L ? 1.0 : 0.7));
+    }
+  }
   if (gem > 0.0) col = mix(col, glowCol, gem);
   gl_FragColor = vec4(col, 0.62);
 }`;
@@ -229,7 +240,7 @@ const compFS = `
 #define MAXL ${MAXL}
 uniform sampler2D tAlb; uniform sampler2D tEmi; uniform sampler2D tB1; uniform sampler2D tB2; uniform sampler2D tHud;
 uniform vec2 nres; uniform float scale; uniform vec2 offs; uniform vec2 cam; uniform float time;
-uniform vec3 ambient; uniform int nl; uniform vec4 lpos[MAXL]; uniform vec3 lcol[MAXL];
+uniform vec3 ambient; uniform int nl; uniform vec4 lpos[MAXL]; uniform vec3 lcol[MAXL]; uniform float lair[MAXL];
 uniform vec3 split; uniform float splitAmt; uniform vec3 fogCol; uniform float fogAmt; uniform float vign; uniform float sat; uniform vec3 gr; uniform vec3 gg; uniform vec3 gb;
 uniform float flashAmt; uniform vec3 flashCol; uniform float rays; uniform vec3 rayCol; uniform float bloomAmt; uniform float hudOn;
 uniform float chroma; uniform float darkness; uniform vec3 bgLight;
@@ -256,12 +267,13 @@ void main(){
   if (chroma > 0.0) { alb.r = texture2D(tAlb, uv + vec2(chroma/nres.x, 0.0)).r; alb.b = texture2D(tAlb, uv - vec2(chroma/nres.x, 0.0)).b; }
   vec3 emi = texture2D(tEmi, uv).rgb;
   vec2 wp = cam + np + 0.5;                       // world pixel, y up
-  vec3 acc = vec3(0.0);
+  vec3 acc = vec3(0.0), airA = vec3(0.0);
   for (int i=0;i<MAXL;i++){
     if (i >= nl) break;
     vec2 d = wp - lpos[i].xy; float r = lpos[i].z;
     float t = clamp(1.0 - length(d) / r, 0.0, 1.0);
     acc += lcol[i] * (t * t * (1.0 + lpos[i].w * t));
+    airA += lcol[i] * (t * t * t) * lair[i];   // light scattered in the air around candles and chandeliers (soft, no edge)
   }
   vec3 L = mix(bgLight + acc * 0.25, ambient + acc, litK);
   L = L / (1.0 + max(vec3(0.0), L - 1.15) * 0.7);
@@ -282,6 +294,7 @@ void main(){
   float f2 = fbm(wp * 0.013 - vec2(time * 0.025, -time * 0.008));
   float bank = smoothstep(0.42, 0.85, f * 0.72 + f2 * 0.42) * fogAmt * pow(1.0 - min(litK, 1.0), 1.6);
   col = mix(col, fogCol * (0.5 + ambient * 0.5) + acc * fogCol * 1.4, clamp(bank, 0.0, 0.7));
+  col += floor(airA * 14.0 + bayer4(np + 3.0) * 0.95) / 14.0 * (1.0 - 0.55 * min(litK, 1.0));
   // emissive + bloom
   vec3 bl = texture2D(tB1, vUv).rgb * 0.9 + texture2D(tB2, vUv).rgb * 0.8;
   bl = bl / (1.0 + bl * 0.6);
@@ -325,13 +338,13 @@ export class Renderer {
     this.hudCanvas = document.createElement('canvas'); this.hudCanvas.width = NW; this.hudCanvas.height = NH;
     this.hud = this.hudCanvas.getContext('2d'); this.hud.imageSmoothingEnabled = false;
     this.hudTex = new THREE.CanvasTexture(this.hudCanvas); this.hudTex.minFilter = this.hudTex.magFilter = THREE.NearestFilter; this.hudTex.flipY = true; this.hudTex.colorSpace = THREE.NoColorSpace;
-    this.lpos = Array.from({ length: MAXL }, () => new THREE.Vector4()); this.lcol = Array.from({ length: MAXL }, () => new THREE.Vector3());
+    this.lpos = Array.from({ length: MAXL }, () => new THREE.Vector4()); this.lcol = Array.from({ length: MAXL }, () => new THREE.Vector3()); this.lair = new Float32Array(MAXL);
     this.compMat = new THREE.ShaderMaterial({
       vertexShader: fullVS, fragmentShader: compFS, depthTest: false, depthWrite: false,
       uniforms: {
         tAlb: { value: this.rtA.texture }, tEmi: { value: this.rtE.texture }, tB1: { value: this.rtB2.texture }, tB2: { value: this.rtB4.texture }, tHud: { value: this.hudTex },
         nres: { value: new THREE.Vector2(NW, NH) }, scale: { value: 1 }, offs: { value: new THREE.Vector2() }, cam: { value: new THREE.Vector2() }, time: { value: 0 },
-        ambient: { value: new THREE.Vector3(0.7, 0.7, 0.75) }, nl: { value: 0 }, lpos: { value: this.lpos }, lcol: { value: this.lcol },
+        ambient: { value: new THREE.Vector3(0.7, 0.7, 0.75) }, nl: { value: 0 }, lpos: { value: this.lpos }, lcol: { value: this.lcol }, lair: { value: this.lair },
         split: { value: new THREE.Vector3(1, 1, 1) }, splitAmt: { value: 0 }, fogCol: { value: new THREE.Vector3(0.6, 0.6, 0.6) }, fogAmt: { value: 0.3 }, vign: { value: 0.9 }, sat: { value: 0.85 },
         gr: { value: new THREE.Vector3(0.25, 0.5, 0.75) }, gg: { value: new THREE.Vector3(0.25, 0.5, 0.75) }, gb: { value: new THREE.Vector3(0.25, 0.5, 0.75) },
         flashAmt: { value: 0 }, flashCol: { value: new THREE.Vector3(1, 1, 1) }, rays: { value: 0 }, rayCol: { value: new THREE.Vector3(1, 1, 1) }, bloomAmt: { value: 1 }, hudOn: { value: 1 },
@@ -494,7 +507,7 @@ export class Renderer {
     for (const L of this.lights) {
       if (n >= MAXL) break;
       if (L.x + L.r < cx || L.x - L.r > cx + NW || L.y + L.r < cy || L.y - L.r > cy + NH) continue;
-      const k = L.i ?? 1; this.lpos[n].set(L.x, L.y, L.r, L.core ?? 0.6); this.lcol[n].set(L.c[0] * k, L.c[1] * k, L.c[2] * k); n++;
+      const k = L.i ?? 1; this.lpos[n].set(L.x, L.y, L.r, L.core ?? 0.6); this.lcol[n].set(L.c[0] * k, L.c[1] * k, L.c[2] * k); this.lair[n] = L.air || 0; n++;
     }
     U.nl.value = n; U.cam.value.set(cx, cy); U.time.value = this.time;
     U.scale.value = 1; U.offs.value.set(0, 0);

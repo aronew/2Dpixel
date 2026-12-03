@@ -201,3 +201,30 @@ The loop stops when the critic picks our frame as better or tied on all four pai
     long flat rays, rock chunks, dust walls and a ground ring. The third combo hit is a warm gold slash, 12% larger. Two
     afterimage frames trail every slash.
   - The white hit flash was tried for stills and rejected: it turned the characters into flat white silhouettes.
+
+## Round 9 (same references)
+- **Verdict: all four pairs won for the first time.**
+
+  | Pair | Ours | Reference |
+  |---|---|---|
+  | Exploration | 7.5 | 5.0 |
+  | Combat | 7.0 | 6.4 |
+  | Boss | 7.75 | 6.0 |
+  | Catacombs | 6.75 | 5.9 |
+
+  - The critic praised the layered ruin silhouettes, haze shafts, rim light and the ornate HUD. On the boss it praised the
+    huge silhouette, the radial ground burst and the warm-against-green split.
+  - It said the reference games would not "wow" it next to ours in three of four pairs.
+- **Left against our frames:**
+  - The ground is a flat cracked strip with a 2px grass line.
+  - Enemies read as simple blobs with yellow eyes.
+  - The left half of the catacombs frame is empty haze.
+- **Done:**
+  - Floors have a ragged moss lip with a sunlit crown, a fringe that hangs 4–12px down the face with the odd long strand, lit
+    flecks and a shadow line. Grass grows in clumps with bare stretches between.
+  - Crawler and hopper shells are hand-shaded, overlapping armour segments: seam, lit leading lip, body, trailing shadow,
+    crown light, a glint and two bristles per plate.
+  - Their bone masks are shaded in steps, lit from the upper left. The hopper has a scowling brow.
+  - Hanging chandeliers cast a warm (#ff9933-ish) pool and scatter a soft, dithered glow into the air around them (a new
+    per-light `air` term in the composite). Candle clusters do the same, more faintly. The catacombs' cool violet now has a
+    warm focal point.

@@ -176,7 +176,7 @@ export class Room {
         if (R0() < 0.3 * dens) { const it = pick('tuft'); q(back, it, x * T + R0() * (T - it.r.w), y * T - 3, R0() < 0.5); }
         if (R0() < 0.08 * dens) { const it = pick('stone'); q(back, it, x * T + R0() * 20, y * T - 2); }
         let room = 0; for (let k = 0; k < 4; k++) if (isAir(x, y + k)) room++;
-        if (room >= 3 && !gateNear(x, y) && R0() < 0.07 * dens) { const it = pick('feature'); q(back, it, x * T + 16 - it.r.w / 2, y * T - 2, R0() < 0.5); if (it.e) q(glow, it, x * T + 16 - it.r.w / 2, y * T - 2); if (it.e && R0() < 2) this.lights.push({ x: x * T + 16, y: y * T + Math.min(14, it.r.h * 0.5), r: 110 + it.r.h * 2, c: hex(this.style.glow).map((v, i) => v / 255 * 0.2 + [1, 0.62, 0.26][i] * 0.8), i: 1.15, flick: R0() * 6 }); }   // candles and lit features pool warm light on the floor and wall
+        if (room >= 3 && !gateNear(x, y) && R0() < 0.07 * dens) { const it = pick('feature'); q(back, it, x * T + 16 - it.r.w / 2, y * T - 2, R0() < 0.5); if (it.e) q(glow, it, x * T + 16 - it.r.w / 2, y * T - 2); if (it.e && R0() < 2) this.lights.push({ x: x * T + 16, y: y * T + Math.min(14, it.r.h * 0.5), r: 110 + it.r.h * 2, c: hex(this.style.glow).map((v, i) => v / 255 * 0.2 + [1, 0.62, 0.26][i] * 0.8), i: 1.15, air: 0.22, flick: R0() * 6 }); }   // candles and lit features pool warm light on the floor and wall
         if (R0() < 0.025) { const sm = byKind.fgUp.filter((q2) => q2.r.h < 100); const it = sm[Math.floor(R0() * sm.length)]; fg.push({ it, x: x * T + 16 - it.r.w / 2, y: y * T - it.r.h * 0.35 }); }
         if ([2, 3, 4, 5].every((k) => this.solid(x, y - k) && this.solid(x - 2, y - k) && this.solid(x + 2, y - k)) && R0() < 0.07 && !fg.some((f) => f.edge && Math.abs(f.cx - x) < 11)) { const tall = byKind.fgUp.filter((q2) => q2.r.h >= 50 && q2.r.h < 100); if (tall.length) { const it = tall[Math.floor(R0() * tall.length)]; fg.push({ it, edge: true, cx: x, x: x * T + 16 - it.r.w / 2, y: y * T - 2.7 * T }); } }   // grass and fern silhouettes rising over the bottom edge of the frame
         if (false && byKind.fgMound && [2, 3, 4, 5].every((k) => this.solid(x, y - k) && this.solid(x - 3, y - k) && this.solid(x + 3, y - k)) && R0() < 0.06 && !fg.some((f) => f.mound && Math.abs(f.cx - x) < 15)) { const it = byKind.fgMound[Math.floor(R0() * byKind.fgMound.length)]; fg.push({ it, mound: true, cx: x, x: x * T + 16 - it.r.w / 2, y: y * T - 4.6 * T }); }
@@ -196,7 +196,7 @@ export class Room {
       if (drop >= 8 && kitProps.length && R0() < 0.035) {
         const p = kitProps[Math.floor(R0() * kitProps.length)]; const img = this.g.assets.kit[this.biome].props[p.i];
         this.props.push({ img, x: x * T + 16, y: (y + 1) * T + 4, hang: true, p });
-        this.lights.push({ x: x * T + 16, y: (y + 1) * T + 4 - p.h * 0.75, r: 150 + p.w, c: this.style.light, i: 0.75, flick: R0() * 6 });
+        this.lights.push({ x: x * T + 16, y: (y + 1) * T + 4 - p.h * 0.75, r: 220 + p.w, c: this.style.light.map((v, i) => v * 0.12 + [1, 0.6, 0.2][i] * 0.88), i: 1.35, air: 0.62, flick: R0() * 6 });   // candle-lit: a warm pool against the biome's cool haze
       }
     }
     for (let y = 1; y < H - 3; y++) for (let x = 2; x < W - 2; x++) {

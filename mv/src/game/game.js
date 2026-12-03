@@ -634,7 +634,7 @@ export class Game {
     // lights
     const lights = []; const t = this.time;
     const wk = room.rd.dark ? 0.75 : 0.55; const hc = this.look.heroCol.map((v, i) => v * (1 - wk) + [1, 0.7, 0.4][i] * wk); const hk = 0.35 + this.look.heroA * 0.9; lights.push({ x: p.x * T - p.face * 6, y: p.y * T + 26, r: room.rd.dark ? 300 : 240, c: hc, i: hk * (room.rd.dark ? 1.3 : 0.95), core: 0.4 });
-    for (const L of room.lights) lights.push({ x: L.x, y: L.y, r: L.r, c: L.c, i: L.i * (1 + Math.sin(t * 7 + (L.flick || 0)) * 0.04 + Math.sin(t * 13.3 + (L.flick || 0) * 2) * 0.03), core: 0.7 });
+    for (const L of room.lights) lights.push({ x: L.x, y: L.y, r: L.r, c: L.c, i: L.i * (1 + Math.sin(t * 7 + (L.flick || 0)) * 0.04 + Math.sin(t * 13.3 + (L.flick || 0) * 2) * 0.03), core: 0.7, air: L.air || 0 });
     for (const pl of this.pulses) { pl.t += dt; const k = 1 - pl.t / pl.life; if (k > 0) lights.push({ x: pl.x, y: pl.y, r: pl.r, c: pl.c, i: pl.i * k * k, core: 1 }); }
     this.pulses = this.pulses.filter((q) => q.t < q.life);
     for (const e of this.enemies) if (!e.dead) lights.push({ x: e.x * T, y: e.cy * T, r: 60, c: colf(PAL[room.biome].eye), i: 0.25, core: 0.2, self: e });
