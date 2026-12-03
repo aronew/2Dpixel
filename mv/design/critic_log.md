@@ -14,6 +14,7 @@ The loop stops when the critic picks our frame as better or tied on all four pai
 |---|---|---|---|
 | 1 | lost 4/4 (overwhelmingly or clearly) | ~3–5 | 8–9 |
 | 2 | lost 4/4 (clearly or overwhelmingly) | ~4–5 | 8–9 |
+| 3 | **won 1/4** (exploration, slightly); lost combat and boss clearly, catacombs overwhelmingly | 5.6 / 5.6 / 5.0 / 4.0 | 4.9 / 7.0 / 6.8 / 7.9 |
 
 ## Round 1
 - **Verdict:** every reference won.
@@ -39,3 +40,20 @@ The loop stops when the critic picks our frame as better or tied on all four pai
   - The hit flash is a four-point impact star aligned to the strike.
   - Breakable walls are cracked masonry instead of a flat black block.
   - Zero counters are hidden; the empty silk vessel shimmers.
+
+## Round 3
+- **Pairs:** exploration vs a dark lantern-lit platformer frame, combat vs a gothic dungeon fight, boss vs a
+  forest boss fight, catacombs vs a purple cave boss fight.
+- **Verdict:** first win: our exploration frame beat the reference slightly (its lamps used hard disc halos and
+  its HUD was cropped). The boss was "programmer art" (a circle on a stick, the same value as the arches), the
+  catacombs frame was "almost empty" with flat rounded rectangles and a placeholder-looking breakable wall,
+  and the enemies were "featureless blobs" in the background's own hue.
+- **Top fixes:**
+  1. Redraw the boss and enemies with real rendering and hue separation (bone or rust against green), glowing eyes, clear silhouettes.
+  2. Value structure: near-black platforms with a lit moss rim, warm hot-core lights near the hero.
+  3. Crafted tiles instead of a brick grid; set-dressing clusters; remove the zig-zag placeholder patches.
+  4. A second hue: cool shadows against warm lights, one saturated accent per scene; no chromatic smear.
+  5. Fill dead space: dark foreground silhouettes at the frame edges, motes, spectacle.
+- **Done:** see the round 3 commit: form shading for every creature, the new Warden, complementary enemy palettes
+  with glowing spots, Voronoi stones, split-tone grading, depth darkening, foreground pillars/vines/chains,
+  candle clusters with warm lights, the thorn-vine arena seal, rubble breakables, chromatic fringe only on hurt.
