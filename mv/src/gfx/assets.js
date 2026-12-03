@@ -4,21 +4,26 @@ import { buildHero } from './heroArt.js';
 
 const BIOMES = ['mossbound-ruins', 'fungal-grotto', 'drowned-cistern', 'frozen-archive', 'violet-catacombs', 'amber-foundry'];
 const base = (p) => (import.meta.env.BASE_URL || '/') + p;
+// single-file build: assets are packed into window.__ASSETS ({path: [mime, data, enc]}) by tools/singlefile.mjs
+const packed = (p) => (typeof window !== 'undefined' && window.__ASSETS && window.__ASSETS[p]) || null;
+const url = (p) => { const a = packed(p); return a ? 'data:' + a[0] + ';base64,' + a[1] : base(p); };
+const json = async (p) => { const a = packed(p); return a ? JSON.parse(a[2] === 'raw' ? a[1] : atob(a[1])) : (await fetch(base(p))).json(); };
 
+const loadImg_ = (p) => loadImg(url(p));
 function loadImg(src) {
   return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('load ' + src)); i.src = src; });
 }
 
 export async function loadAssets(R, onProgress) {
-  const index = await (await fetch(base('kit/index.json'))).json();
-  const world = await (await fetch(base('world.json'))).json();
+  const index = await json('kit/index.json');
+  const world = await json('world.json');
   const A = { kit: {}, decor: {}, index, world };
   let done = 0; const total = BIOMES.length;
   await Promise.all(BIOMES.map(async (b) => {
-    const m = index[b]; const dir = base('kit/' + b + '/');
+    const m = index[b]; const dir = 'kit/' + b + '/';
     const [tiles, baseImg, far, mid, near, ...rest] = await Promise.all([
-      loadImg(dir + 'tiles.png'), loadImg(dir + 'base.png'), loadImg(dir + 'far.png'), loadImg(dir + 'mid.png'), loadImg(dir + 'near.png'),
-      ...m.plats.map((_, i) => loadImg(dir + 'plat' + i + '.png')), ...m.props.map((p) => loadImg(dir + 'prop' + p.i + '.png')),
+      loadImg_(dir + 'tiles.png'), loadImg_(dir + 'base.png'), loadImg_(dir + 'far.png'), loadImg_(dir + 'mid.png'), loadImg_(dir + 'near.png'),
+      ...m.plats.map((_, i) => loadImg_(dir + 'plat' + i + '.png')), ...m.props.map((p) => loadImg_(dir + 'prop' + p.i + '.png')),
     ]);
     const plats = rest.slice(0, m.plats.length), props = rest.slice(m.plats.length);
     A.kit[b] = { tiles: R.tex(tiles, b + 'tiles'), base: R.tex(baseImg, b + 'base'), far: R.tex(far, b + 'far'), mid: R.tex(mid, b + 'mid'), near: R.tex(near, b + 'near'), platImgs: plats, props, meta: m };

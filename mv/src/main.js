@@ -66,7 +66,7 @@ const boot = document.getElementById('boot');
     input.poll();
     if (input.anyKey) unlockAudio();
     if (game.titleMode) {
-      game.time += dt; R.time = game.time; game.titleCam += dt;
+      game.time += dt; R.time = game.time; game.titleCam += dt; game.fade = Math.max(0, game.fade - dt * 0.8);
       game.cam.x = 15 + (Math.sin(game.titleCam * 0.05) * 0.5 + 0.5) * (game.room.W - 30); game.cam.y = 10;
       game.fx.update(dt); const st = game.room.style; game.fx.ambientUpdate(dt, st.particle, st.glow ? [0.85, 1, 0.6] : [1, 1, 1], R.camX, R.camY, game.room);
       game.player.x = -50;
