@@ -100,6 +100,45 @@ export function buildDecor(biome, meta, seed = 1) {
     r.ellipse(w / 2, up ? h : 0, w / 2, h * 0.18, fgc, 1);
     push(up ? 'fgUp' : 'fgDown', r);
   }
+  // --- framing silhouettes: broken pillars rising from below, vine curtains and chains hanging from above.
+  //     Near-black with a faint edge, drawn in front of the play layer at parallax 1.15 ---
+  const fgE = mixc(fgc, sky, 0.12), leafC = mixc(fgc, hex(S.leaf), 0.18);
+  for (let v = 0; v < 3; v++) {   // pillars
+    const w = 76 + v * 14, h = 300 + v * 40; const r = new Raster(w, h); const cx = w / 2; const sw = 26 + v * 5;
+    const brk = 10 + Math.floor(R0() * 18);
+    r.poly([[cx - sw, h], [cx - sw + 2, brk + 6], [cx - 2, brk], [cx + 4, brk + 9], [cx + sw - 2, brk + 3], [cx + sw, h]], fgc, 1);
+    r.rect(cx - sw - 4, h - 16, sw * 2 + 8, 16, fgc, 1); r.rect(cx - sw - 2, h - 22, sw * 2 + 4, 6, fgc, 1);
+    for (let k = -1; k <= 1; k++) r.rect(Math.round(cx + k * sw * 0.55), brk + 14, 1, h - brk - 40, fgE, 1);
+    r.line(cx - sw + 2, brk + 6, cx - 2, brk, fgE, 1, 1);
+    for (let i = 0; i < 14; i++) { const yy = brk + 20 + i * ((h - brk - 40) / 14); const xx = cx + Math.sin(i * 1.3) * sw * 0.9; r.ellipse(xx, yy, 5 + (i % 3), 3.5, leafC, 1); }
+    push('fgUp', r);
+  }
+  for (let v = 0; v < 3; v++) {   // vine curtains
+    const w = 70 + v * 22, h = 210 + v * 50; const r = new Raster(w, h); const n = 5 + v * 2;
+    r.ellipse(w / 2, 0, w / 2, 14, fgc, 1);
+    for (let i = 0; i < n; i++) { const x0 = 4 + (i / (n - 1)) * (w - 8); const L = h * (0.45 + R0() * 0.55); const amp = 2 + R0() * 4;
+      const pts = []; for (let y = 0; y <= L; y += 6) pts.push([x0 + Math.sin(y * 0.05 + i) * amp, y]); r.stroke(pts, 3, 1.5, fgc, 1);
+      for (let y = 10; y < L - 6; y += 9 + Math.floor(R0() * 6)) { const xx = x0 + Math.sin(y * 0.05 + i) * amp; const sd = (y / 9) % 2 ? 1 : -1; r.ellipse(xx + sd * 3, y, 3.5, 2, leafC, 1); } }
+    push('fgDown', r);
+  }
+  for (let v = 0; v < 2; v++) {   // chains with a hanging cage or hook
+    const w = 30, h = 170 + v * 50; const r = new Raster(w, h); const cx = 15;
+    for (let y = 0; y < h - 34; y += 7) { if ((y / 7) % 2) r.rect(cx - 1, y, 3, 7, fgc, 1); else { r.rect(cx - 3, y, 7, 7, fgc, 1); r.rect(cx - 1, y + 2, 3, 3, [0, 0, 0, 0], 1); } }
+    if (v === 0) { r.rect(4, h - 34, 22, 30, fgc, 1); for (let x = 6; x < 26; x += 4) r.rect(x, h - 30, 2, 22, [0, 0, 0, 0], 1); r.rect(2, h - 6, 26, 6, fgc, 1); r.poly([[6, h - 34], [15, h - 42], [24, h - 34]], fgc, 1); }
+    else { r.stroke([[cx, h - 34], [cx, h - 14], [cx + 8, h - 6], [cx + 12, h - 14]], 4, 3, fgc, 1); }
+    push('fgDown', r);
+  }
+  // --- candle clusters on stone or skull bases: the warm hot-core lights at ground level ---
+  for (let v = 0; v < 3; v++) {
+    const w = 34, h = 30; const r = new Raster(w, h), e = new Raster(w, h); const wax = [226, 214, 186], waxD = [168, 152, 126], base = mixc(rock, rim, 0.45);
+    if (v === 1) { r.ellipse(17, h - 6, 10, 6, [214, 204, 180], 2); r.ellipse(13, h - 7, 2.5, 2.5, [30, 24, 22], 2); r.ellipse(21, h - 7, 2.5, 2.5, [30, 24, 22], 2); r.rect(14, h - 3, 6, 2, [180, 170, 150], 2); }
+    else r.rect(4, h - 5, 26, 5, base, 2);
+    const cs = [[8, 10], [14, 16], [20, 8], [26, 12]].slice(0, 3 + (v % 2));
+    for (const [x, ch] of cs) { const top = h - (v === 1 ? 10 : 5) - ch; r.rect(x - 1, top, 3, ch, wax, 2); r.rect(x + 1, top, 1, ch, waxD, 2); r.px(x - 2, top + 3, wax, 2); r.px(x - 2, top + 4, wax, 2);
+      r.px(x, top - 1, [60, 40, 30], 2); r.rect(x, top - 4, 1, 3, [255, 214, 140, 255], 3); r.px(x, top - 5, [255, 246, 220, 255], 3);
+      e.rect(x, top - 4, 1, 3, [255, 160, 60]); e.px(x, top - 5, [255, 240, 200]); e.px(x - 1, top - 3, [120, 50, 10]); e.px(x + 1, top - 3, [120, 50, 10]); }
+    push('candles', r, e);
+  }
   // --- silhouette fringe in the exact rock colour: ceiling drips, floor clumps, wall bumps (kit style:
   //     dark terrain with organic dripping edges and a faint rim) ---
   const rk = meta.rockPx ? meta.rockPx.slice(0, 3) : rock; const rimL = mixc(rk, rim, 0.55), rimS = mixc(rk, rim, 0.28);

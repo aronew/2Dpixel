@@ -5,14 +5,16 @@ import { Raster, SRaster, sheetOf } from './raster.js';
 import { hex, mixc, toHex } from '../core/util.js';
 
 const OL = '#0b0a10';
-export const PAL = {   // dark shells with bone masks and eyes in a hue that complements the biome's haze
-  'mossbound-ruins': { sh: '#2b3029', shL: '#434d3e', shH: '#8a9a72', shD: '#121612', belly: '#e8dcc0', eye: '#ffa040', acc: '#ffb35a' },
-  'fungal-grotto': { sh: '#2c2534', shL: '#463b54', shH: '#9184ab', shD: '#140f19', belly: '#f0e3d0', eye: '#6dffd0', acc: '#8dffe0' },
-  'drowned-cistern': { sh: '#272b34', shL: '#3b4252', shH: '#808da6', shD: '#11131a', belly: '#e8ddcb', eye: '#ffc85a', acc: '#ffd27a' },
-  'frozen-archive': { sh: '#2d2b34', shL: '#474354', shH: '#938ea9', shD: '#141219', belly: '#f2ede3', eye: '#ff7d5a', acc: '#ff9a7a' },
-  'violet-catacombs': { sh: '#27262b', shL: '#3e3c46', shH: '#888296', shD: '#111014', belly: '#ede4d0', eye: '#b4ff6a', acc: '#c8ff8a' },
-  'amber-foundry': { sh: '#24272c', shL: '#3a404a', shH: '#828d9c', shD: '#101216', belly: '#eae0cd', eye: '#6fe2ff', acc: '#8ff0ff' },
+export const PAL = {   // shells in the complement of each biome's haze (plum on olive, teal on violet), bone masks, glowing eyes
+  'mossbound-ruins': { sh: '#30222b', shL: '#4b3442', shH: '#a07a8c', shD: '#150e13', belly: '#ece0c4', eye: '#ffb048', acc: '#ffc060' },
+  'fungal-grotto': { sh: '#33271f', shL: '#4f3c2f', shH: '#a88a6c', shD: '#170f0b', belly: '#f0e3d0', eye: '#6dffd0', acc: '#8dffe0' },
+  'drowned-cistern': { sh: '#36261f', shL: '#553a2c', shH: '#b08068', shD: '#170e0a', belly: '#e8ddcb', eye: '#ffc85a', acc: '#ffd27a' },
+  'frozen-archive': { sh: '#36202a', shL: '#563243', shH: '#b47a90', shD: '#170c12', belly: '#f2ede3', eye: '#ff7d5a', acc: '#ff9a7a' },
+  'violet-catacombs': { sh: '#1c2b2a', shL: '#2c4543', shH: '#79aaa2', shD: '#0b1413', belly: '#ede4d0', eye: '#b4ff6a', acc: '#c8ff8a' },
+  'amber-foundry': { sh: '#1f2735', shL: '#323f55', shH: '#7d93b8', shD: '#0d111a', belly: '#eae0cd', eye: '#6fe2ff', acc: '#8ff0ff' },
 };
+// bioluminescent spots along the top of a shell (the one bright accent every bug carries)
+function spots(R, E, cx, cy, rx, ry, n, P) { for (let i = 0; i < n; i++) { const a = rad(205 + (i + 0.5) * (130 / n)); const x = cx + Cc(a) * rx, y = cy + S(a) * ry; R.rect(Math.round(x), Math.round(y), 2, 1, P.acc, 6); E.rect(Math.round(x), Math.round(y), 2, 1, P.acc); } }
 const rad = (d) => (d * Math.PI) / 180;
 const S = Math.sin, Cc = Math.cos;
 
@@ -27,7 +29,7 @@ function texture(r) {   // faint speckle on shells and cloth so large bodies rea
     if (k !== 1) { r.d[i] *= k; r.d[i + 1] *= k; r.d[i + 2] *= k; }
   }
 }
-function finish(f) { if (f.R.inner) { f.R = f.R.inner; f.E = f.E.inner; } f.R.outline(OL); f.R.shade(1.22, 0.74); if (K > 1) texture(f.R); return f; }
+function finish(f) { if (f.R.inner) { f.R = f.R.inner; f.E = f.E.inner; } f.R.form(K > 1.6 ? { reachS: 14, reachR: 7 } : {}); if (K > 1) texture(f.R); f.R.outline(OL); return f; }
 function rot90(r, k) {   // rotate a square raster by k * 90 degrees clockwise
   let src = r;
   for (let n = 0; n < (k & 3); n++) { const o = new Raster(src.h, src.w); for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue; const nx = src.h - 1 - y, ny = x; const j = (ny * o.w + nx) * 4; o.d.set(src.d.subarray(i, i + 4), j); o.tag[ny * o.w + nx] = src.tag[y * src.w + x]; } src = o; }
@@ -42,8 +44,8 @@ function crawler(P, t, pose) {   // low shelled grub, faces right. 44x28, anchor
   for (let i = 0; i < 3; i++) { const x = 14 + i * 8, sw = S(ph + i * 2.1) * 3; legs(R, [[[x, base - 6], [x + sw - 2, base - 2], [x + sw - 3, base]]], P.shD, 2); }
   R.ellipse(22, base - 9 + b, 15, 8.5, P.sh, 2); R.ellipse(22, base - 11 + b, 12, 6, P.shL, 2);
   for (let i = 0; i < 4; i++) R.line(13 + i * 6, base - 16 + b, 11 + i * 6, base - 4 + b, P.shD);
-  R.ellipse(18, base - 14 + b, 6, 2, P.shH, 2);
-  R.ellipse(35, base - 6 + b, 5.5, 4.5, P.belly, 2); R.px(38, base - 7 + b, P.eye, 6); R.px(38, base - 6 + b, P.eye, 6); E.px(38, base - 7 + b, P.eye); E.px(38, base - 6 + b, P.eye);
+  R.ellipse(18, base - 14 + b, 6, 2, P.shH, 2); spots(R, E, 22, base - 9 + b, 13, 7, 4, P);
+  R.ellipse(35, base - 6 + b, 5.5, 4.5, P.belly, 2); R.rect(37, base - 8 + b, 2, 3, P.eye, 6); E.rect(37, base - 8 + b, 2, 3, P.eye); E.px(39, base - 7 + b, P.eye);
   R.line(39, base - 9 + b, 43, base - 13 + b, P.shD); R.line(38, base - 10 + b, 41, base - 15 + b, P.shD);
   return finish(f);
 }
@@ -76,7 +78,7 @@ function hopper(P, t, pose) {   // squat leaper, 42x40
   if (pose === 'jump') { legs(R, [[[14, base - 12], [8, base - 6], [4, base - 1]]], P.shD, 4); }
   else { legs(R, [[[14, base - 10 + cr], [6, base - 9 + cr * 0.5], [10, base - 1], [15, base]]], P.shD, 4); }
   legs(R, [[[28, base - 9 + cr], [31, base - 4], [31, base]]], P.shD, 3);
-  R.ellipse(20, base - 14 + cr - stretch / 2, 13, 10 + stretch / 2, P.sh, 2); R.ellipse(19, base - 17 + cr - stretch, 10, 6, P.shL, 2);
+  R.ellipse(20, base - 14 + cr - stretch / 2, 13, 10 + stretch / 2, P.sh, 2); R.ellipse(19, base - 17 + cr - stretch, 10, 6, P.shL, 2); spots(R, E, 20, base - 14 + cr - stretch / 2, 11, 8, 3, P);
   R.ellipse(16, base - 21 + cr - stretch, 5, 2, P.shH, 2);
   R.ellipse(30, base - 12 + cr - stretch / 2, 7, 6, P.belly, 2);
   R.rect(32, base - 16 + cr - stretch, 3, 3, P.eye, 6); E.rect(32, base - 16 + cr - stretch, 3, 3, P.eye);
@@ -96,7 +98,7 @@ function charger(P, t, pose) {   // horned heavy beetle, 64x44
   const f = frame(64, 44); const { R, E } = f; const base = 42; const ph = t * Math.PI * 2;
   const low = pose === 'charge' ? 5 : pose === 'windup' ? -3 : pose === 'stun' ? 3 : 0; const sp = pose === 'charge' ? 2.2 : 1;
   for (let i = 0; i < 3; i++) { const x = 18 + i * 11, sw = S(ph * sp + i * 2.1) * (pose === 'charge' ? 6 : 3); legs(R, [[[x, base - 10], [x + sw - 3, base - 5], [x + sw - 5, base]]], P.shD, 3); }
-  R.ellipse(28, base - 17 + low * 0.3, 20, 13, P.sh, 2); R.ellipse(26, base - 21 + low * 0.3, 16, 8, P.shL, 2); R.ellipse(22, base - 25 + low * 0.3, 8, 2.5, P.shH, 2);
+  R.ellipse(28, base - 17 + low * 0.3, 20, 13, P.sh, 2); R.ellipse(26, base - 21 + low * 0.3, 16, 8, P.shL, 2); R.ellipse(22, base - 25 + low * 0.3, 8, 2.5, P.shH, 2); spots(R, E, 28, base - 17 + low * 0.3, 17, 11, 5, P);
   R.line(28, base - 30, 28, base - 6, P.shD);
   const hx = 46, hy = base - 14 + low;
   R.ellipse(hx, hy, 8, 7, P.belly, 2);
@@ -180,31 +182,54 @@ export function buildEnemy(ai, biome) {
 }
 
 // ---------- bosses ----------
-function warden(P, t, pose) {   // The Mossback Warden: a towering moss-backed beetle knight with a stone maul
-  const f = frame(150, 120); const { R, E } = f; const base = 118; const ph = t * Math.PI * 2;
-  const walk = pose === 'walk'; const sw = walk ? S(ph) * 7 : 0; const cr = pose === 'windup' ? 6 : pose === 'slam' ? 8 : pose === 'leap' ? -6 : pose === 'stagger' ? 10 : 0;
-  const lean = pose === 'charge' ? 14 : pose === 'windup' ? -6 : 0;
-  const hipX = 68 + lean * 0.4, hipY = base - 30 + cr;
-  legs(R, [[[hipX - 12, hipY], [hipX - 18 - sw, hipY + 16], [hipX - 16 - sw, base]], [[hipX + 10, hipY], [hipX + 16 + sw, hipY + 15], [hipX + 18 + sw, base]]], P.shD, 9);
-  R.ellipse(hipX - 17 - sw, base - 2, 8, 3, P.shD, 4); R.ellipse(hipX + 19 + sw, base - 2, 8, 3, P.shD, 4);
-  // carapace with moss mantle
-  R.ellipse(hipX - 4 + lean * 0.3, hipY - 26, 36, 30, P.sh, 2); R.ellipse(hipX - 8 + lean * 0.3, hipY - 34, 28, 20, P.shL, 2);
-  for (let i = 0; i < 7; i++) { const x = hipX - 34 + i * 10 + lean * 0.3; R.ellipse(x, hipY - 52 + Math.abs(i - 3) * 4, 7, 5, mixc(hex(P.shH), [90, 140, 60], 0.35), 7); }
-  for (let i = 0; i < 9; i++) { const x = hipX - 34 + i * 8 + lean * 0.3; R.stroke([[x, hipY - 10], [x - 2, hipY - 2 + (i % 3) * 3]], 3, 1, mixc(hex(P.shL), [60, 100, 40], 0.4), 3); }
-  R.line(hipX - 4 + lean * 0.3, hipY - 56, hipX - 4 + lean * 0.3, hipY - 2, P.shD, 2);
-  // head
-  const hx = hipX + 30 + lean, hy = hipY - 24 + cr * 0.3;
-  R.ellipse(hx, hy, 13, 12, P.belly, 2); R.ellipse(hx + 2, hy + 2, 9, 7, mixc(hex(P.belly), [0, 0, 0], 0.25), 2);
-  R.poly([[hx - 6, hy - 9], [hx + 12, hy - 36], [hx + 6, hy - 8]], P.shH, 7);   // great horn
-  R.rect(hx + 4, hy - 4, 4, 3, P.eye, 6); R.rect(hx + 10, hy - 3, 3, 3, P.eye, 6); E.rect(hx + 4, hy - 4, 4, 3, P.eye); E.rect(hx + 10, hy - 3, 3, 3, P.eye);
-  // maul arm
-  const a = pose === 'windup' ? -125 : pose === 'slam' ? 60 : pose === 'leap' ? -100 : pose === 'charge' ? 20 : -20 + S(ph) * 4;
-  const sx = hipX + 18 + lean * 0.5, sy = hipY - 30; const ex = sx + Cc(rad(a)) * 34, ey = sy + S(rad(a)) * 34;
-  R.stroke([[sx, sy], [sx + Cc(rad(a)) * 14, sy + S(rad(a)) * 14]], 9, 7, P.shD, 4);
-  R.line(sx + Cc(rad(a)) * 12, sy + S(rad(a)) * 12, ex, ey, '#3b3326', 4, 4);
-  R.ellipse(ex, ey, 11, 11, '#6d6a5e', 7); R.ellipse(ex - 2, ey - 2, 7, 7, '#8f8b7c', 7);
-  for (let i = 0; i < 3; i++) { R.px(ex - 4 + i * 4, ey - 6 + (i % 2) * 8, mixc(hex(P.acc), [0, 0, 0], 0.3), 7); }
-  if (pose === 'stagger') { for (let i = 0; i < 4; i++) E.px(hx - 6 + i * 5, hy - 40 - (i % 2) * 3, P.acc); }
+function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight with a skull mask, a garden of moss on its shell and a stone maul
+  const f = frame(160, 142); const { R, E } = f; const base = 140; const ph = t * Math.PI * 2;
+  const walk = pose === 'walk'; const sw = walk ? S(ph) * 7 : 0; const cr = pose === 'windup' ? 6 : pose === 'slam' ? 9 : pose === 'leap' ? -6 : pose === 'stagger' ? 10 : Math.round(S(ph) * 1.2);
+  const lean = pose === 'charge' ? 12 : pose === 'windup' ? -6 : pose === 'slam' ? 8 : 0;
+  const carap = '#1d2622', carapL = '#33433a', moss = '#4d6a33', mossL = '#88aa4a', rust = '#93461f', rustL = '#c4652f', rustD = '#5a2814', bone = '#ebe0c5', boneD = '#a89c80', socket = '#140f0c', wood = '#4a3826', stone = '#8a8576', stoneD = '#5d5a52', iron = '#34333a';
+  const hipX = 64 + lean * 0.4, hipY = base - 34 + cr;
+  // back leg, then the shell, then the front leg
+  legs(R, [[[hipX - 6, hipY], [hipX - 16 - sw, hipY + 18], [hipX - 12 - sw, base - 1]]], carap, 12);
+  R.poly([[hipX - 22 - sw, base], [hipX - 4 - sw, base], [hipX - 8 - sw, base - 5], [hipX - 18 - sw, base - 6]], carap, 4);
+  const shx = hipX - 10 + lean * 0.3, shy = hipY - 30;
+  R.ellipse(shx, shy, 36, 33, carap, 2); R.ellipse(shx - 3, shy - 4, 29, 25, carapL, 2);
+  for (let k = 0; k < 4; k++) R.line(shx - 30 + k * 6, shy + 20 - k * 3, shx + 10 + k * 4, shy - 30 + k * 2, carap, 1, 2);
+  // moss garden: a thick cushion along the crest with hanging fringe, ferns and a few glowing spores
+  for (let i = 0; i < 9; i++) { const a = rad(200 + i * 17); const mx = shx + Cc(a) * 31, my = shy + S(a) * 28; R.ellipse(mx, my, 9, 7, moss, 7); R.ellipse(mx - 1, my - 2, 6, 4, mossL, 7); }
+  for (let i = 0; i < 10; i++) { const x = shx - 30 + i * 6.5; const y = shy + 18 + Math.abs(i - 5) * -1.5; R.stroke([[x, y - 4], [x - 1, y + 5 + (i % 3) * 3]], 3, 1, moss, 7); }
+  for (let i = 0; i < 3; i++) { const fx = shx - 18 + i * 16, fy = shy - 33 + Math.abs(i - 1) * 4; R.stroke([[fx, fy + 4], [fx - 3 + i * 2, fy - 8], [fx - 6 + i * 4, fy - 12]], 2, 1, mossL, 7); R.px(fx - 6 + i * 4, fy - 13, mossL, 7); }
+  for (let i = 0; i < 4; i++) { const ex = shx - 24 + i * 14, ey = shy - 30 + (i % 2) * 6; R.px(ex, ey, P.acc, 6); E.px(ex, ey, P.acc); }
+  legs(R, [[[hipX + 8, hipY], [hipX + 18 + sw, hipY + 17], [hipX + 14 + sw, base - 1]]], carapL, 12);
+  R.poly([[hipX + 6 + sw, base], [hipX + 26 + sw, base], [hipX + 22 + sw, base - 5], [hipX + 10 + sw, base - 6]], carapL, 4);
+  R.ellipse(hipX + 17 + sw, hipY + 16, 6, 5, rust, 2);   // knee guard
+  // rust armour: plated chest and belly segments
+  const tx = hipX + 18 + lean * 0.6, ty = hipY - 22;
+  R.ellipse(tx, ty, 19, 24, rust, 2); R.ellipse(tx + 2, ty - 4, 13, 16, rustL, 2);
+  for (let k = 0; k < 4; k++) R.line(tx - 16, ty - 8 + k * 8, tx + 17, ty - 10 + k * 8, rustD, 1, 2);
+  // head: a bone skull mask with deep sockets and burning eyes, a great swept horn, mandibles
+  const hx = tx + 20 + lean * 0.5, hy = ty - 24 + cr * 0.4 + (pose === 'stagger' ? 8 : 0);
+  R.poly([[hx - 9, hy - 8], [hx - 6, hy - 26], [hx + 4, hy - 40], [hx + 16, hy - 46], [hx + 10, hy - 38], [hx + 4, hy - 26], [hx + 4, hy - 9]], boneD, 7);   // rhino horn, curling forward
+  R.poly([[hx - 7, hy - 9], [hx - 4, hy - 26], [hx + 5, hy - 38], [hx + 14, hy - 44], [hx + 8, hy - 36], [hx + 2, hy - 25], [hx + 2, hy - 9]], bone, 7);
+  for (let k = 0; k < 3; k++) R.line(hx - 6 + k, hy - 14 - k * 8, hx + 2 + k, hy - 14 - k * 8, boneD, 1, 7);
+  R.ellipse(hx, hy, 14, 13, bone, 2); R.ellipse(hx + 3, hy + 7, 9, 6, boneD, 2);
+  R.stroke([[hx + 6, hy + 9], [hx + 13, hy + 14], [hx + 10, hy + 18]], 3, 1, boneD, 7); R.stroke([[hx - 2, hy + 10], [hx + 3, hy + 17], [hx, hy + 20]], 3, 1, boneD, 7);
+  R.ellipse(hx + 2, hy - 1, 4, 4, socket, 6); R.ellipse(hx + 11, hy, 3, 3.5, socket, 6);
+  const eyeOn = pose !== 'stagger' || S(ph * 6) > 0;
+  if (eyeOn) { R.rect(hx + 1, hy - 2, 3, 2, '#ffd27a', 6); R.rect(hx + 10, hy - 1, 2, 2, '#ffd27a', 6); E.ellipse(hx + 2, hy - 1, 3, 2.5, P.eye); E.ellipse(hx + 11, hy, 2, 2, P.eye); E.px(hx + 2, hy - 2, '#fff2d0'); }
+  // maul: a pauldroned arm swinging a stone block on a long haft, with a glowing rune
+  const a = pose === 'windup' ? -138 : pose === 'slam' ? 62 : pose === 'leap' ? -158 : pose === 'charge' ? 38 : pose === 'stagger' ? 80 : 48 + S(ph) * 3;
+  const sx = tx + 6, sy = ty - 12; const L = 60; const ux = Cc(rad(a)), uy = S(rad(a)); const ex = sx + ux * L, ey = sy + uy * L;
+  R.stroke([[sx, sy], [sx + ux * 16, sy + uy * 16]], 11, 9, carapL, 4);
+  R.line(sx + ux * 12, sy + uy * 12, ex, ey, wood, 4, 4);
+  const hw = 21, hh = 13; const px = -uy, py = ux; const corner = (u, v) => [ex + ux * u + px * v, ey + uy * u + py * v];
+  R.poly([corner(-hh, -hw), corner(hh, -hw), corner(hh, hw), corner(-hh, hw)], stone, 7);
+  R.poly([corner(-hh, -hw), corner(-hh + 4, -hw), corner(-hh + 4, hw), corner(-hh, hw)], stoneD, 7);
+  for (const v of [-hw + 5, hw - 7]) R.poly([corner(-hh, v), corner(hh, v), corner(hh, v + 2), corner(-hh, v + 2)], iron, 4);
+  const [r0x, r0y] = corner(-3, -8), [r1x, r1y] = corner(4, 0), [r2x, r2y] = corner(-3, 8);
+  R.line(r0x, r0y, r1x, r1y, P.acc, 1, 6); R.line(r1x, r1y, r2x, r2y, P.acc, 1, 6); E.line(r0x, r0y, r1x, r1y, P.acc); E.line(r1x, r1y, r2x, r2y, P.acc);
+  R.ellipse(sx + 2, sy - 2, 11, 9, rust, 2); R.ellipse(sx + 3, sy - 4, 7, 5, rustL, 2);   // pauldron
+  R.stroke([[sx + ux * 14, sy + uy * 14], [sx + ux * 20, sy + uy * 20]], 8, 8, carap, 4);   // gauntlet
+  if (pose === 'stagger') { for (let i = 0; i < 4; i++) E.px(hx - 6 + i * 5, hy - 30 - (i % 2) * 3, P.acc); }
   return finish(f);
 }
 function matron(P, t, pose) {   // The Mycelial Matron: a vast cap-crowned fungal queen with gilled skirts

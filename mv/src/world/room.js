@@ -135,7 +135,7 @@ export class Room {
     this.layers = [];
     const mk = (tex, f, order, hazeAmt, scale = 1) => {
       const cool = (this.style.cool ? hex(this.style.cool) : [120, 140, 170]).map((v) => v / 255);
-      const L = R.layer(tex, { order, haze: sky[1], hazeAmt: order === 1 ? 0.42 : order === 2 ? 0.2 : hazeAmt, scale, occlude: order >= 3, litK: [0, 0.08, 0.16, 0.3][order], rimAmt: [0, 0.16, 0.22, 0.28][order], cool, coolAmt: [0, 0.55, 0.3, 0][order] });
+      const L = R.layer(tex, { order, haze: sky[1], hazeAmt: order === 1 ? 0.42 : order === 2 ? 0.2 : hazeAmt, scale, occlude: order >= 3, litK: [0, 0.08, 0.16, 0.3][order], rimAmt: [0, 0.16, 0.22, 0.28][order], cool, coolAmt: [0, 0.55, 0.3, 0][order], dim: [1, 1.0, 0.86, 0.64][order], texAmt: [0, 0.1, 0.22, 0.34][order] });
       L.f = f; L.ox = Math.floor(R0() * 941); this.layers.push(L); this.disposers.push(L.dispose);
     };
     mk(kit.base, 0.02, 0, 0, 0.25 * 4 / 4 * 4);    // base gradient (stored at 1/4 size, drawn x4)
@@ -144,7 +144,7 @@ export class Room {
     mk(kit.mid, meta.layers.mid ?? 0.35, 2, 0.12);
     if (kit.detail) {   // procedural silhouettes between the kit's mid and near layers
       const cool = (this.style.cool ? hex(this.style.cool) : [120, 140, 170]).map((v) => v / 255);
-      const L = R.layer(kit.detail, { order: 2.5, haze: sky[1], hazeAmt: 0.1, scale: 1, occlude: false, litK: 0.22, rimAmt: 0.3, cool, coolAmt: 0.15 });
+      const L = R.layer(kit.detail, { order: 2.5, haze: sky[1], hazeAmt: 0.1, scale: 1, occlude: false, litK: 0.22, rimAmt: 0.3, cool, coolAmt: 0.15, dim: 0.8, texAmt: 0.16 });
       L.f = 0.5; L.ox = Math.floor(R0() * 1500); this.layers.push(L); this.disposers.push(L.dispose);
     }
     mk(kit.near, meta.layers.near ?? 0.65, 3, 0.0);
@@ -176,11 +176,11 @@ export class Room {
         if (R0() < 0.08 * dens) { const it = pick('stone'); q(back, it, x * T + R0() * 20, y * T - 2); }
         let room = 0; for (let k = 0; k < 4; k++) if (isAir(x, y + k)) room++;
         if (room >= 3 && !gateNear(x, y) && R0() < 0.07 * dens) { const it = pick('feature'); q(back, it, x * T + 16 - it.r.w / 2, y * T - 2, R0() < 0.5); if (it.e) q(glow, it, x * T + 16 - it.r.w / 2, y * T - 2); if (it.e && R0() < 0.5) this.lights.push({ x: x * T + 16, y: y * T + it.r.h * 0.6, r: 70 + it.r.h * 2, c: hex(this.style.glow).map((v) => v / 255), i: 0.5, flick: R0() * 6 }); }
-        if (R0() < 0.025) { const it = pick('fgUp'); fg.push({ it, x: x * T + 16 - it.r.w / 2, y: y * T - it.r.h * 0.35 }); }
+        if (R0() < 0.025) { const sm = byKind.fgUp.filter((q2) => q2.r.h < 100); const it = sm[Math.floor(R0() * sm.length)]; fg.push({ it, x: x * T + 16 - it.r.w / 2, y: y * T - it.r.h * 0.35 }); }
       }
       if (ceil) {
         if (R0() < 0.35 * dens) { const it = pick('hang'); q(R0() < 0.25 ? front : back, it, x * T + R0() * (T - it.r.w), (y + 1) * T + 3 - it.r.h); if (it.e) q(glow, it, x * T, (y + 1) * T + 3 - it.r.h); }
-        if (R0() < 0.022) { const it = pick('fgDown'); fg.push({ it, x: x * T + 16 - it.r.w / 2, y: (y + 1) * T - it.r.h * 0.65 }); }
+        if (R0() < 0.022) { const sm = byKind.fgDown.filter((q2) => q2.r.h < 100); const it = sm[Math.floor(R0() * sm.length)]; fg.push({ it, x: x * T + 16 - it.r.w / 2, y: (y + 1) * T - it.r.h * 0.65 }); }
       }
     }
     // hanging kit props (chandeliers, lanterns) in tall open spaces, each a light source
@@ -218,6 +218,20 @@ export class Room {
         if (!ok) continue; const px = d > 0 ? (x + 1) * T - it.r.w - 9 : x * T + 9; q(back, it, px, y * T - 1);
       }
     }
+    // framing silhouettes and candle clusters, spaced apart (a few deliberate groups, not scatter)
+    const pickedF = [], pickedC = []; const far = (L, x, y, dmin) => L.every(([a, b]) => Math.hypot(a - x, b - y) > dmin);
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      if (!isAir(x, y)) continue;
+      const floor = this.cell(x, y - 1) === ROCK && this.cell(x - 1, y - 1) === ROCK && this.cell(x + 1, y - 1) === ROCK;
+      const ceil = this.cell(x, y + 1) === ROCK && this.cell(x - 1, y + 1) === ROCK && this.cell(x + 1, y + 1) === ROCK;
+      const h = (x * 73 + y * 151) % 97 / 97;
+      if (floor && h < 0.07 && far(pickedF, x, y, 22)) { const it = byKind.fgUp.filter((q2) => q2.r.h > 150)[Math.floor(R0() * 3)]; if (it) { fg.push({ it, x: x * T + 16 - it.r.w / 2, y: y * T - 90 }); pickedF.push([x, y]); } }
+      else if (ceil && h > 0.86 && far(pickedF, x, y, 15)) { const big = byKind.fgDown.filter((q2) => q2.r.h > 140); const it = big[Math.floor(R0() * big.length)]; if (it) { fg.push({ it, x: x * T + 16 - it.r.w / 2, y: (y + 1) * T - it.r.h + 10 }); pickedF.push([x, y]); } }
+      if (floor && byKind.candles && !gateNear(x, y) && isAir(x, y + 1) && isAir(x, y + 2) && h > 0.35 && h < 0.43 && far(pickedC, x, y, 13)) {
+        const it = byKind.candles[Math.floor(R0() * byKind.candles.length)]; const px = x * T + 16 - it.r.w / 2; q(back, it, px, y * T - 1); q(glow, it, px, y * T - 1); pickedC.push([x, y]);
+        this.lights.push({ x: x * T + 16, y: y * T + 16, r: 150, c: [1.0, 0.64, 0.32], i: 1.25, flick: R0() * 6, core: 1.7 });
+      }
+    }
     // lantern posts flanking side gates: walk down from the gate mouth to its floor, step inward
     for (const gt of this.gates) {
       if (gt.x == null || (gt.dir !== 'left' && gt.dir !== 'right')) continue;
@@ -246,7 +260,7 @@ export class Room {
     addMesh(front, 300, null, D.tex, 'a');
     addMesh(glow, 0, null, D.gtex, 'glow');
     // foreground silhouettes with parallax 1.15 (positions pre-scaled; the mesh offset follows the camera)
-    this.fgF = 1.15; const fq = [];
+    this.fgF = 1.4; const fq = [];
     for (const f of fg) q(fq, f.it, f.x * this.fgF, f.y * this.fgF);
     this.fgMesh = addMesh(fq, 500, null, D.tex, 'a');
   }

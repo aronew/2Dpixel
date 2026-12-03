@@ -54,9 +54,10 @@ export class Game {
     const sky = hex(meta.sky[1]).map((v) => v / 255); const gc = L.gradeCurve || { r: [0.25, 0.5, 0.75], g: [0.25, 0.5, 0.75], b: [0.25, 0.5, 0.75] };
     this.look = {
       ambient: amb.map((v) => v * inten * 0.95), fogCol: mixc(sky, [1, 1, 1], 0.1), fog: rd.dark ? 0.16 : 0.26, sat: Math.min(1.1, (L.saturation ?? 0.8) * 1.12),
-      gr: gc.r, gg: gc.g, gb: gc.b, vign: rd.dark ? 1.25 : 0.95, rays: ({ 'mossbound-ruins': 0.2, 'frozen-archive': 0.16, 'amber-foundry': 0.1, 'drowned-cistern': 0.12, 'fungal-grotto': 0.06, 'violet-catacombs': 0.08 })[room.biome] * (rd.dark ? 0.2 : 1),
+      gr: gc.r, gg: gc.g, gb: gc.b, vign: rd.dark ? 1.25 : 0.95, rays: ({ 'mossbound-ruins': 0.2, 'frozen-archive': 0.16, 'amber-foundry': 0.1, 'drowned-cistern': 0.12, 'fungal-grotto': 0.1, 'violet-catacombs': 0.22 })[room.biome] * (rd.dark ? 0.2 : 1),
       rayCol: st.light.map((v) => v * 0.16), bloom: 1.0, clear: 0x000000, bgLight: rd.dark ? [0.42, 0.42, 0.46] : [0.92, 0.92, 0.92],
       heroCol: hex(L.heroLight || '#d6d6d6').map((v) => v / 255), heroA: L.heroLightAlpha ?? 0.6,
+      split: (() => { const c = hex(st.cool || '#8aa0c8'); const l = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) || 1; return c.map((v) => 1 + (v / l - 1) * 2.2); })(), splitAmt: 0.55,
     };
     this.buildRoomObjects(); this.buildSpecialMesh(); this.spawnRoomEnemies();
     // place the hero
@@ -134,7 +135,7 @@ export class Game {
         if (h === 'COAL_SPIKES' && o === SP.UP) o = SP.COAL; q(qa, o, x, y); if (o === SP.COAL) q(qe, o, x, y);
       } else if (c === SEAL) { q(qa, SP.SEAL, x, y); q(qe, SP.SEAL, x, y); }
       else if (c === BRK) { const t = room.solid(x, y + 1) ? SP.BRK : SP.BRK_TOP; q(qa, t, x, y); q(qe, t, x, y); }
-      else if (c === LGATE) { const bar = this.arena && this.arena.cells && this.arena.cells.has(x + ',' + y); q(qa, bar ? SP.BARRIER : SP.LGATE, x, y); if (bar) q(qe, SP.BARRIER, x, y); }
+      else if (c === LGATE) { const bar = this.arena && this.arena.cells && this.arena.cells.has(x + ',' + y); const hz = (room.cell(x - 1, y) === LGATE || room.cell(x + 1, y) === LGATE) && room.cell(x, y - 1) !== LGATE && room.cell(x, y + 1) !== LGATE; const t = bar ? (hz ? SP.BARRIER_H : SP.BARRIER) : (hz ? SP.LGATE_H : SP.LGATE); q(qa, t, x, y); if (bar) q(qe, t, x, y); }
     }
     if (this.specMesh) this.disposeSpecial();
     const ma = qa.length ? R.tileMesh(tx.a, new Float32Array(qa), 5) : null; const me = qe.length ? R.tileMesh(tx.e, new Float32Array(qe), 5) : null;
@@ -626,7 +627,7 @@ export class Game {
     this.hud.draw(R.hud, dt);
     const look = this.look; const fade = Math.max(this.fade, this.trans ? (this.trans.phase === 'out' ? Math.min(1, this.trans.t / this.trans.dur) : 1 - Math.min(1, this.trans.t / 0.28)) : 0);
     look.flash = fade > 0.001 ? fade : this.whiteFlash * 0.5; look.flashCol = fade > 0.001 ? [0, 0, 0] : this.flashCol;
-    look.chroma = this.trauma > 0.4 ? 1 : 0;
+    look.chroma = this.player.hurtT > 0.3 ? 1 : 0;
     R.render(look);
   }
 

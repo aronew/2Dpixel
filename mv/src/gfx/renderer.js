@@ -47,6 +47,14 @@ float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7)) + seed) * 43758.54
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
 float F(vec2 p){ return texture2D(grid, p / (T * gsize)).r; }
+// voronoi stones: x = distance to the seam (cell units), y = stone id
+vec2 vor(vec2 p, float sc){ vec2 g = floor(p / sc), f = fract(p / sc); float d1 = 8.0, d2 = 8.0, id = 0.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)); vec2 r = o + vec2(h2(g + o), h2(g + o + 19.7)) * 0.8 + 0.1 - f; r.y *= 1.35; float dd = dot(r, r);
+    if (dd < d1) { d2 = d1; d1 = dd; id = h2(g + o + 3.1); } else if (dd < d2) d2 = dd; }
+  return vec2((sqrt(d2) - sqrt(d1)) * sc, id); }
+// stone shade: per-stone value, a lit top edge, a dark seam (y is up)
+float stoneAt(vec2 p, float sc){ vec2 v = vor(p, sc); if (v.x < 1.2) return -0.9; float up1 = vor(p + vec2(0.0, 2.0), sc).y; float dn1 = vor(p - vec2(0.0, 2.0), sc).y;
+  return (v.y - 0.5) * 0.8 + (abs(up1 - v.y) > 0.001 ? 0.9 : 0.0) - (abs(dn1 - v.y) > 0.001 ? 0.5 : 0.0); }
 // stalactite cluster profile along x (0..1 of the max length)
 float drips(float x){
   float c = floor(x / 11.0); float cx = c * 11.0 + 3.0 + hash(c) * 5.0; float w = 2.0 + hash(c + 7.1) * 4.0;
@@ -84,24 +92,20 @@ void main(){
   if (mode > 0.5) { gl_FragColor = vec4(glowCol * gem * 0.9, 1.0); return; }
   float bladePx = up * bl / max(gl, 0.004);
   vec3 col = rock;
-  // interior: faint stone blocks and speckle at a few % luminance
-  vec2 bp = vec2(p.x + floor(p.y / 14.0) * 9.0, p.y); vec2 bc = floor(bp / vec2(22.0, 14.0)); vec2 bf = fract(bp / vec2(22.0, 14.0));
-  float seam = (bf.x < 0.05 || bf.y < 0.08) ? 1.0 : 0.0;
+  // near the edge: irregular fitted stones; deeper in: big dim stones and the odd root, never a flat void
   float sp = h2(floor(p / 2.0));
-  float tex = 1.0 + (h2(bc) - 0.5) * 1.2 + (sp > 0.94 ? 1.0 : 0.0) - seam * 0.9;
-  col = rock + (rim - rock) * 0.22 * tex * smoothstep(2.0, 6.0, d);
-  // deep interior: big dim stones and the odd root, never a flat void
-  vec2 sp2 = vec2(p.x + floor(p.y / 26.0) * 17.0, p.y); vec2 sc = floor(sp2 / vec2(44.0, 26.0)); vec2 sf = fract(sp2 / vec2(44.0, 26.0));
-  float seam2 = (sf.x < 0.04 || sf.y < 0.06) ? 1.0 : 0.0; float stone = 0.75 + h2(sc + 31.0) * 0.5 - seam2 * 0.7;
+  float st1 = stoneAt(p, 17.0);
+  col = rock + (rim - rock) * (0.16 + 0.13 * st1 + (sp > 0.95 ? 0.08 : 0.0)) * smoothstep(1.5, 5.0, d);
+  float st2 = stoneAt(p + 400.0, 36.0);
   float root = abs(sin(p.x * 0.045 + vn(p * 0.02) * 6.0) * 30.0 - mod(p.y, 60.0) + 30.0) < 1.2 && vn(p * 0.013 + 5.0) > 0.55 ? 1.0 : 0.0;
-  vec3 inner = rock * 0.9 + (rim - rock) * (0.13 * stone + 0.1 * root);
-  col = mix(col, inner, smoothstep(10.0, 30.0, d));
+  vec3 inner = rock * 0.88 + (rim - rock) * (0.09 + 0.07 * st2 + 0.1 * root);
+  col = mix(col, inner, smoothstep(12.0, 34.0, d));
   // inner bands: a lit rim, then a soft lighter band
   float lightDir = 0.55 + 0.45 * n.y;
-  if (d < 8.0) col = mix(col, mix(rock, rim, 0.6), (1.0 - d / 8.0) * 0.5 * lightDir);
-  if (d < 2.5) col = mix(rock, rim * 1.7, 0.3 + 0.7 * lightDir);
+  if (d < 7.0) col = mix(col, mix(rock, rim, 0.5), (1.0 - d / 7.0) * 0.42 * lightDir);
+  if (d < 2.2) col = mix(rock, rim * 1.8, 0.25 + 0.75 * lightDir);
   // moss lip on floors and grass blades
-  if (up > 0.3 && d < 4.0 + bladePx) { float m = vn(q * 0.2 + 3.0); col = mix(col, (m > 0.5 ? mossL : moss) * (d < 2.2 + bladePx ? 1.25 : 0.8), up * (d < 2.2 + bladePx ? 1.0 : 0.6)); }
+  if (up > 0.3 && d < 4.5 + bladePx) { float m = vn(q * 0.2 + 3.0); float top = d < 2.0 + bladePx ? 1.0 : 0.0; col = mix(col, (m > 0.45 || top > 0.5 ? mossL : moss) * (top > 0.5 ? 1.35 : 0.72), up * (top > 0.5 ? 1.0 : 0.65)); }
   if (gem > 0.0) col = mix(col, glowCol, gem);
   gl_FragColor = vec4(col, 0.62);
 }`;
@@ -110,7 +114,9 @@ void main(){
 const layerVS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const layerFS = `
 uniform sampler2D map; uniform vec2 lsize; uniform vec2 off; uniform vec3 haze; uniform float hazeAmt; uniform float scale; uniform float mode; uniform float litK;
-uniform vec2 nres; uniform float rimAmt; uniform vec3 cool; uniform float coolAmt; varying vec2 vUv;
+uniform vec2 nres; uniform float rimAmt; uniform vec3 cool; uniform float coolAmt; uniform float dim; uniform float texAmt; varying vec2 vUv;
+float lh(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
+float lvn(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(lh(i), lh(i + vec2(1.0, 0.0)), f.x), mix(lh(i + vec2(0.0, 1.0)), lh(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main(){
   vec2 sp = floor(vUv * nres);
   vec2 p = (sp + off) / scale;
@@ -131,6 +137,11 @@ void main(){
     vec2 tp = floor(p / 2.0); float n = fract(sin(dot(tp, vec2(12.99, 78.23))) * 43758.5); float n2 = fract(sin(dot(floor(p / vec2(9.0, 5.0)), vec2(41.3, 17.9))) * 9631.7);
     col *= 1.0 + (n2 - 0.5) * 0.07 + (n > 0.97 ? 0.08 : 0.0);
   }
+  if (texAmt > 0.0) {   // mottling in 3px chunks so big silhouettes read as foliage / masonry, not flat fills
+    vec2 tq = floor(p / 3.0); float m = lvn(tq * 0.22) * 0.6 + lvn(tq * 0.61 + 7.0) * 0.4;
+    col *= 1.0 + (floor(m * 4.0) / 4.0 - 0.45) * texAmt;
+  }
+  col *= dim;
   vec3 hz = mix(haze, cool, coolAmt);
   gl_FragColor = vec4(mix(col, hz, hazeAmt), litK);
 }`;
@@ -161,7 +172,7 @@ const compFS = `
 uniform sampler2D tAlb; uniform sampler2D tEmi; uniform sampler2D tB1; uniform sampler2D tB2; uniform sampler2D tHud;
 uniform vec2 nres; uniform float scale; uniform vec2 offs; uniform vec2 cam; uniform float time;
 uniform vec3 ambient; uniform int nl; uniform vec4 lpos[MAXL]; uniform vec3 lcol[MAXL];
-uniform vec3 fogCol; uniform float fogAmt; uniform float vign; uniform float sat; uniform vec3 gr; uniform vec3 gg; uniform vec3 gb;
+uniform vec3 split; uniform float splitAmt; uniform vec3 fogCol; uniform float fogAmt; uniform float vign; uniform float sat; uniform vec3 gr; uniform vec3 gg; uniform vec3 gb;
 uniform float flashAmt; uniform vec3 flashCol; uniform float rays; uniform vec3 rayCol; uniform float bloomAmt; uniform float hudOn;
 uniform float chroma; uniform float darkness; uniform vec3 bgLight;
 varying vec2 vUv;
@@ -221,6 +232,9 @@ void main(){
   col = vec3(curve(col.r, gr), curve(col.g, gg), curve(col.b, gb));
   float l = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(l), col, sat);
+  // split tone: shadows lean to the biome's cool hue, highlights to warm amber (two hues in every frame)
+  float sh = 1.0 - smoothstep(0.04, 0.42, l), hl = smoothstep(0.55, 0.95, l);
+  col = mix(col, col * split, sh * splitAmt); col = mix(col, col * vec3(1.07, 1.0, 0.86), hl * splitAmt * 0.6);
   // vignette + darkness
   vec2 c = uv - 0.5; float v = 1.0 - dot(c * vec2(1.0, 1.25), c * vec2(1.0, 1.25)) * vign;
   col *= clamp(v, 0.0, 1.0);
@@ -259,7 +273,7 @@ export class Renderer {
         tAlb: { value: this.rtA.texture }, tEmi: { value: this.rtE.texture }, tB1: { value: this.rtB2.texture }, tB2: { value: this.rtB4.texture }, tHud: { value: this.hudTex },
         nres: { value: new THREE.Vector2(NW, NH) }, scale: { value: 1 }, offs: { value: new THREE.Vector2() }, cam: { value: new THREE.Vector2() }, time: { value: 0 },
         ambient: { value: new THREE.Vector3(0.7, 0.7, 0.75) }, nl: { value: 0 }, lpos: { value: this.lpos }, lcol: { value: this.lcol },
-        fogCol: { value: new THREE.Vector3(0.6, 0.6, 0.6) }, fogAmt: { value: 0.3 }, vign: { value: 0.9 }, sat: { value: 0.85 },
+        split: { value: new THREE.Vector3(1, 1, 1) }, splitAmt: { value: 0 }, fogCol: { value: new THREE.Vector3(0.6, 0.6, 0.6) }, fogAmt: { value: 0.3 }, vign: { value: 0.9 }, sat: { value: 0.85 },
         gr: { value: new THREE.Vector3(0.25, 0.5, 0.75) }, gg: { value: new THREE.Vector3(0.25, 0.5, 0.75) }, gb: { value: new THREE.Vector3(0.25, 0.5, 0.75) },
         flashAmt: { value: 0 }, flashCol: { value: new THREE.Vector3(1, 1, 1) }, rays: { value: 0 }, rayCol: { value: new THREE.Vector3(1, 1, 1) }, bloomAmt: { value: 1 }, hudOn: { value: 1 },
         chroma: { value: 0 }, darkness: { value: 0 }, bgLight: { value: new THREE.Vector3(1, 1, 1) },
@@ -367,7 +381,7 @@ export class Renderer {
   }
   // ---------- parallax layer ----------
   layer(tex, opt) {
-    const u = { map: { value: tex }, lsize: { value: new THREE.Vector2(tex.image.width, tex.image.height) }, off: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector3(...(opt.haze || [0, 0, 0])) }, hazeAmt: { value: opt.hazeAmt || 0 }, scale: { value: opt.scale || 1 }, nres: { value: new THREE.Vector2(NW, NH) }, mode: { value: 0 }, litK: { value: opt.litK ?? 1 }, rimAmt: { value: opt.rimAmt || 0 }, cool: { value: new THREE.Vector3(...(opt.cool || [0, 0, 0])) }, coolAmt: { value: opt.coolAmt || 0 } };
+    const u = { map: { value: tex }, lsize: { value: new THREE.Vector2(tex.image.width, tex.image.height) }, off: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector3(...(opt.haze || [0, 0, 0])) }, hazeAmt: { value: opt.hazeAmt || 0 }, scale: { value: opt.scale || 1 }, nres: { value: new THREE.Vector2(NW, NH) }, mode: { value: 0 }, litK: { value: opt.litK ?? 1 }, rimAmt: { value: opt.rimAmt || 0 }, dim: { value: opt.dim ?? 1 }, texAmt: { value: opt.texAmt || 0 }, cool: { value: new THREE.Vector3(...(opt.cool || [0, 0, 0])) }, coolAmt: { value: opt.coolAmt || 0 } };
     const mat = new THREE.ShaderMaterial({ vertexShader: layerVS, fragmentShader: layerFS, uniforms: u, depthTest: false, depthWrite: false });
     const m = new THREE.Mesh(this.quad, mat); m.frustumCulled = false; m.renderOrder = opt.order || 0;
     this.bgA.add(m);
@@ -413,7 +427,7 @@ export class Renderer {
     }
     U.nl.value = n; U.cam.value.set(cx, cy); U.time.value = this.time;
     U.scale.value = 1; U.offs.value.set(0, 0);
-    U.ambient.value.set(...look.ambient); U.fogCol.value.set(...look.fogCol); U.fogAmt.value = look.fog; U.sat.value = look.sat;
+    U.ambient.value.set(...look.ambient); U.fogCol.value.set(...look.fogCol); U.fogAmt.value = look.fog; U.sat.value = look.sat; U.split.value.set(...(look.split || [1, 1, 1])); U.splitAmt.value = look.splitAmt || 0;
     U.gr.value.set(...look.gr); U.gg.value.set(...look.gg); U.gb.value.set(...look.gb); U.vign.value = look.vign ?? 0.9;
     U.rays.value = look.rays || 0; U.rayCol.value.set(...(look.rayCol || [1, 1, 1])); U.bloomAmt.value = look.bloom ?? 1;
     U.flashAmt.value = look.flash || 0; U.flashCol.value.set(...(look.flashCol || [1, 1, 1])); U.chroma.value = look.chroma || 0; U.bgLight.value.set(...(look.bgLight || [1, 1, 1]));

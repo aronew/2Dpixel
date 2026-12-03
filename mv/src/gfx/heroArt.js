@@ -73,8 +73,9 @@ function drawHero(p) {
   R.stroke([[shX + 3, shY + 2], [ex, ey]], 4, 3, P.cloakL, 2);
   R.stroke([[ex, ey], [hx2, hy2]], 3, 3, P.leg, 4);
   if (p.castGlow) { E.ellipse(hx2 + 2, hy2, 3, 3, '#a8f0ff', 13); R.ellipse(hx2 + 2, hy2, 2, 2, '#e6fbff', 13); }
+  SR.inner.form({ reachS: 6, reachR: 3, skip: [0, 6, 10, 11, 12, 13], bands: [0.6, 0.78, 1.0, 1.2, 1.42] });
+  SR.inner.shade(1.28, 0.86, (t) => t === 2 || t === 3 || t === 4);   // crisp 1px rim where the light catches the silhouette
   SR.inner.outline(P.ol);
-  SR.inner.shade(1.3, 0.7, (t) => t === 2 || t === 3 || t === 4);
   return { R: SR.inner, E: SE.inner };
 }
 

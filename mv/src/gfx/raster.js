@@ -58,6 +58,41 @@ export class Raster {
       if (k !== 1) { this.d[i] = src[i] * k; this.d[i + 1] = src[i + 1] * k; this.d[i + 2] = src[i + 2] * k; }
     }
   }
+  // volumetric form shading. Every pixel gets a height from two distance fields (to the silhouette and
+  // to the edge of its own colour region), a normal from that height, and Lambert light from the upper
+  // left; the result snaps to a few bands with hue shift (shadows cool, lights warm). Run before outline.
+  form({ L = [-0.55, -0.7, 0.75], reachS = 9, reachR = 5, mixR = 0.45, bands = [0.56, 0.72, 0.88, 1.0, 1.16, 1.34], cool = [38, 46, 92], warm = [255, 236, 196], skip = [0, 6], amb = 0.16 } = {}) {
+    const { w, h, d } = this; const N = w * h; const INF = 1e6;
+    const op = (i) => d[i * 4 + 3] > 0; const same = (i, j) => d[i * 4] === d[j * 4] && d[i * 4 + 1] === d[j * 4 + 1] && d[i * 4 + 2] === d[j * 4 + 2];
+    const dist = (region) => {   // two-pass chamfer distance (1, 1.4) from boundary pixels
+      const D = new Float32Array(N);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (!op(i)) { D[i] = 0; continue; }
+        let edge = x === 0 || y === 0 || x === w - 1 || y === h - 1;
+        if (!edge) for (const j of [i - 1, i + 1, i - w, i + w]) if (!op(j) || (region && !same(i, j))) { edge = true; break; }
+        D[i] = edge ? 1 : INF; }
+      const rel = (i, j, c) => { if (!op(j) || (region && !same(i, j))) return; if (D[j] + c < D[i]) D[i] = D[j] + c; };
+      for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; if (D[i] <= 1) continue; rel(i, i - 1, 1); rel(i, i - w, 1); rel(i, i - w - 1, 1.4); rel(i, i - w + 1, 1.4); }
+      for (let y = h - 2; y > 0; y--) for (let x = w - 2; x > 0; x--) { const i = y * w + x; if (D[i] <= 1) continue; rel(i, i + 1, 1); rel(i, i + w, 1); rel(i, i + w + 1, 1.4); rel(i, i + w - 1, 1.4); }
+      return D;
+    };
+    const DS = dist(false), DR = dist(true);
+    const prof = (v, R) => { const t = Math.min(v, R) / R; return Math.sqrt(1 - (1 - t) * (1 - t)) * R; };
+    const H = new Float32Array(N); for (let i = 0; i < N; i++) H[i] = op(i) ? (1 - mixR) * prof(DS[i], reachS) + mixR * prof(DR[i], reachR) : 0;
+    const ln = Math.hypot(...L); const lx = L[0] / ln, ly = L[1] / ln, lz = L[2] / ln;
+    const src = new Uint8ClampedArray(d); let ymin = h, ymax = 0; for (let i = 0; i < N; i++) if (op(i)) { const y = (i / w) | 0; ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; if (!op(i) || skip.includes(this.tag[i])) continue;
+      const hx = (x > 0 && op(i - 1) ? H[i - 1] : 0) - (x < w - 1 && op(i + 1) ? H[i + 1] : 0), hy = (y > 0 && op(i - w) ? H[i - w] : 0) - (y < h - 1 && op(i + w) ? H[i + w] : 0);
+      let nx = hx * 0.5, ny = hy * 0.5, nz = 1; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+      const lam = nx * -lx + ny * -ly + nz * lz;   // gradient points uphill (inward), so the outward normal is its negative
+      let m = 0.5 + 0.62 * lam; m *= 1 + amb * (0.5 - (y - ymin) / Math.max(1, ymax - ymin));
+      let b = bands[0]; for (const v of bands) if (Math.abs(v - m) < Math.abs(b - m)) b = v;
+      const k = i * 4; let r = src[k], g = src[k + 1], bl = src[k + 2];
+      if (b < 1) { const t = (1 - b) * 0.55; r = r * b * (1 - t) + cool[0] * b * t; g = g * b * (1 - t) + cool[1] * b * t; bl = bl * b * (1 - t) + cool[2] * b * t; }
+      else if (b > 1) { const t = (b - 1) * 0.9; r = r * b + (warm[0] - r * b) * t * 0.35; g = g * b + (warm[1] - g * b) * t * 0.35; bl = bl * b + (warm[2] - bl * b) * t * 0.35; }
+      d[k] = r; d[k + 1] = g; d[k + 2] = bl;
+    }
+  }
   blit(src, ox, oy, flip = false) {
     for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue; this.px(ox + (flip ? src.w - 1 - x : x), oy + y, [src.d[i], src.d[i + 1], src.d[i + 2], src.d[i + 3]], src.tag[y * src.w + x]); }
   }
