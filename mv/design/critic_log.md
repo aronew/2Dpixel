@@ -637,3 +637,47 @@ The loop stops when the critic picks our frame as better or tied on all four pai
 - **Mid-ground masses:** stronger lit-edge and ridge values (three clear values) and a thin haze-lit rim along
   their top edges.
 - **Still open:** ground-strip variety.
+
+## Round 21
+
+- **Result (ours / reference):**
+
+  | Pair | Ours | Reference | Verdict |
+  |---|---|---|---|
+  | Exploration | 6.4 | 7.4 | lost, clearly |
+  | Combat | 6.6 | 7.1 | lost, barely |
+  | Boss | 6.75 | 7.25 | lost, clearly |
+  | Catacombs | 6.0 | 7.6 | lost, clearly |
+
+  - Praised: the window as a focal point, the mood, the boss bar and name plate.
+  - Losses:
+    - A pillow-shaded boss that looked like a downscaled render.
+    - Enemies with "clip-art triangle" seams.
+    - Bloom blobs hiding the hit.
+    - A floor strip over a black void.
+    - A dark-blue hero lost on dark green.
+    - A dead left third in the exploration frame.
+- **Top fixes:**
+  1. The hero: lighter cloak, rim, ragged hem, detail.
+  2. One crisp rendering rule for enemies: hand-placed clusters and light from the key light; a real skull with
+     sockets; tufted moss.
+  3. Designed hit shapes; cap the bloom.
+  4. A floor with strata, not a black fill.
+  5. A value hierarchy, and a secondary light in the left third.
+- **Done:**
+  - **Shading model:**
+    - The edge-distance `form()` pass, which produced the pillow look, is now a narrow bevel (4–5px): only edges
+      facing toward or away from the light change.
+    - `ramp()` follows the light direction instead of the outline.
+    - Plate seams bow round the dome, and only the seams go black (no dark wedges).
+    - Beetle legs come out from under the shell instead of crossing it as chevrons.
+  - **Warden:** the eyes are ember cores burning inside the sockets, and the moss is tufts of strands on a
+    shadowed base.
+  - **Hits:** one crisp impact star at 14–20px (was 19–28 plus a second star), so the bloom no longer hides the
+    target.
+  - **Ground:** wavy soil strata under the kerb, each with its own value, a dark seam and a lit lip; the fade to
+    black starts deeper.
+  - **Hero:** the cloak is a step lighter, with four torn hem tails of different lengths that trail in motion, and
+    a lit blade tip.
+  - **Secondary lights:** hanging cages carry a burning lantern (witchfire in the catacombs) with its own light.
+    Their flicker is deterministic, so adding them does not reshuffle the room's random layout.

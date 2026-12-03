@@ -265,7 +265,9 @@ export class Room {
       const ceil = this.cell(x, y + 1) === ROCK && this.cell(x - 1, y + 1) === ROCK && this.cell(x + 1, y + 1) === ROCK;
       const h = (x * 73 + y * 151) % 97 / 97;
       if (false && floor && h < 0.07 && far(pickedF, x, y, 22)) { const it = byKind.fgUp.filter((q2) => q2.r.h > 150)[Math.floor(R0() * 3)]; if (it) { fg.push({ it, x: x * T + 16 - it.r.w / 2, y: y * T - 90 }); pickedF.push([x, y]); } }
-      else if (ceil && h > 0.86 && far(pickedF, x, y, 15)) { const big = byKind.fgDown.filter((q2) => q2.r.h > 140); const it = big[Math.floor(R0() * big.length)]; if (it) { q(front, it, x * T + 16 - it.r.w / 2, (y + 1) * T - it.r.h + 16); pickedF.push([x, y]); } }
+      else if (ceil && h > 0.86 && far(pickedF, x, y, 15)) { const big = byKind.fgDown.filter((q2) => q2.r.h > 140); const it = big[Math.floor(R0() * big.length)]; if (it) { const px = x * T + 16 - it.r.w / 2, py = (y + 1) * T - it.r.h + 16;
+        if (it.e) { q(back, it, px, py); q(glow, it, px, py); this.lights.push({ x: x * T + 16, y: py + 15, r: 230, c: this.style.flame ? this.style.flame.light : [1.0, 0.66, 0.34], i: 1.3, flick: (x * 7.3) % 6, core: 1.2, air: 0.22 }); }   // a lit cage: a lantern swinging in the dark, a second light in the frame
+        else q(front, it, px, py); pickedF.push([x, y]); } }
       if (floor && byKind.candles && !gateNear(x, y) && isAir(x, y + 1) && isAir(x, y + 2) && h > 0.35 && h < 0.43 && far(pickedC, x, y, 13)) {
         const it = byKind.candles[Math.floor(R0() * byKind.candles.length)]; const px = x * T + 16 - it.r.w / 2; q(back, it, px, y * T - 1); q(glow, it, px, y * T - 1); pickedC.push([x, y]);
         this.lights.push({ x: x * T + 16, y: y * T + 16, r: 150, c: [1.0, 0.64, 0.32], i: 1.25, flick: R0() * 6, core: 1.7 });

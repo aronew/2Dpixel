@@ -146,9 +146,12 @@ export function buildDecor(biome, meta, seed = 1) {
   for (let v = 0; v < 2; v++) {   // chains with a hanging cage or hook
     const w = 30, h = 170 + v * 50; const r = new Raster(w, h); const cx = 15;
     for (let y = 0; y < h - 34; y += 7) { if ((y / 7) % 2) r.rect(cx - 1, y, 3, 7, fgc, 1); else { r.rect(cx - 3, y, 7, 7, fgc, 1); r.rect(cx - 1, y + 2, 3, 3, [0, 0, 0, 0], 1); } }
-    if (v === 0) { r.rect(4, h - 34, 22, 30, fgc, 1); for (let x = 6; x < 26; x += 4) r.rect(x, h - 30, 2, 22, [0, 0, 0, 0], 1); r.rect(2, h - 6, 26, 6, fgc, 1); r.poly([[6, h - 34], [15, h - 42], [24, h - 34]], fgc, 1); }
+    let e = null;
+    if (v === 0) { r.rect(4, h - 34, 22, 30, fgc, 1); for (let x = 6; x < 26; x += 4) r.rect(x, h - 30, 2, 22, [0, 0, 0, 0], 1); r.rect(2, h - 6, 26, 6, fgc, 1); r.poly([[6, h - 34], [15, h - 42], [24, h - 34]], fgc, 1);
+      e = new Raster(w, h); r.rect(11, h - 22, 8, 14, [...FL.mid, 255], 3); r.rect(13, h - 19, 4, 8, [...FL.core, 255], 3); for (let x = 6; x < 26; x += 4) r.rect(x + 2, h - 30, 2, 22, fgc, 1);   // a caged lantern burning inside: bars in front of the flame
+      e.rect(11, h - 22, 8, 14, FL.glow); e.rect(13, h - 19, 4, 8, FL.glow2); for (let x = 6; x < 26; x += 4) e.rect(x + 2, h - 30, 2, 22, [0, 0, 0]); }
     else { r.stroke([[cx, h - 34], [cx, h - 14], [cx + 8, h - 6], [cx + 12, h - 14]], 4, 3, fgc, 1); }
-    push('fgDown', r);
+    push('fgDown', r, e, e ? { lit: true } : {});
   }
   // --- candle clusters on stone or skull bases: the warm hot-core lights at ground level ---
   for (let v = 0; v < 3; v++) {

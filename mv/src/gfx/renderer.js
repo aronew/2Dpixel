@@ -157,7 +157,13 @@ void main(){
   // soil under a floor catches bounce light from the room above
   if (dz < 150.0) { float op = 0.0; for (int k = -2; k <= 2; k++) op += F(p + vec2(float(k) * 30.0, dz + 7.0)) < 0.5 ? 0.2 : 0.0;
     float bw = op * (1.0 - smoothstep(0.0, 75.0, dz)); col = col * (1.0 + 0.9 * bw) + (rim - rock) * 0.06 * bw;
-    col = mix(col, deep * 0.5, op * smoothstep(55.0, 135.0, dz) * 0.85); }   // lit soil right under the walk line, falling to dark below
+    col = mix(col, deep * 0.5, op * smoothstep(80.0, 190.0, dz) * 0.7);   // lit soil right under the walk line, falling to dark below
+    if (dz > 18.0 && dz < 190.0 && op > 0.3) {   // strata: wavy soil layers each with its own value, a dark seam and a lit lip, fading with depth
+      float sy = dz + sin(p.x * 0.031 + floor(p.x / 211.0)) * 3.0 + sin(p.x * 0.11) * 1.0; float band = floor(sy / 13.0); float e = mod(sy, 13.0);
+      float k = (1.0 - smoothstep(60.0, 190.0, dz)) * op;
+      col *= mix(1.0, 0.84 + h2(vec2(band, 41.0)) * 0.34, k);
+      if (e < 1.0) col = mix(col, rock * 0.45, 0.7 * k); else if (e < 2.0 && h2(vec2(floor(p.x / 9.0), band)) > 0.3) col = mix(col, mix(rock, rim, 0.4), 0.55 * k);
+    } }
   // a buried course of masonry here and there
   vec2 mc = floor(p / 96.0); if (h2(mc + 21.7) > 0.8 && dz > 10.0 && dz < 70.0) {
     // a collapsed fragment of wall: a ragged blob, courses that sag, stones missing, worn toward the edge

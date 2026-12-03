@@ -29,7 +29,7 @@ function texture(r) {   // faint speckle on shells and cloth so large bodies rea
     if (k !== 1) { r.d[i] *= k; r.d[i + 1] *= k; r.d[i + 2] *= k; }
   }
 }
-function finish(f) { if (f.R.inner) { f.R = f.R.inner; f.E = f.E.inner; } f.R.form(K > 1.6 ? { reachS: 14, reachR: 7 } : {}); if (K > 1 && K < 2.2) texture(f.R); f.R.selout(OL); return f; }
+function finish(f) { if (f.R.inner) { f.R = f.R.inner; f.E = f.E.inner; } f.R.form(K > 1.6 ? { reachS: 4, reachR: 3, mixR: 0.3 } : { reachS: 5, reachR: 3 }); if (K > 1 && K < 2.2) texture(f.R); f.R.selout(OL); return f; }   // form is a narrow bevel: edges facing the light lift, edges away sink; no pillow across the body
 function rot90(r, k) {   // rotate a square raster by k * 90 degrees clockwise
   let src = r;
   for (let n = 0; n < (k & 3); n++) { const o = new Raster(src.h, src.w); for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue; const nx = src.h - 1 - y, ny = x; const j = (ny * o.w + nx) * 4; o.d.set(src.d.subarray(i, i + 4), j); o.tag[ny * o.w + nx] = src.tag[y * src.w + x]; } src = o; }
@@ -57,11 +57,11 @@ function segShell(R, cx, cy, rx, ry, C, n, tag = 6) {   // overlapping armour se
   const k = R.k || 1, I = R.inner || R; const sw = (2 * rx) / n;
   for (let Y = Math.floor((cy - ry) * k); Y <= Math.ceil((cy + ry) * k); Y++) for (let X = Math.floor((cx - rx) * k); X <= Math.ceil((cx + rx) * k); X++) {
     const x = (X + 0.5) / k, y = (Y + 0.5) / k; const nx = (x - cx) / rx, ny = (y - cy) / ry; if (nx * nx + ny * ny > 1) continue;
-    const xx = x - (cx - rx) + ny * ny * 3.2; const sg = Math.floor(xx / sw); const w = (xx - sg * sw) / sw;
-    let c = w < 0.09 ? 4 : w < 0.24 ? 1 : w > 0.74 ? 3 : 2;
+    const xx = x - (cx - rx) + ny * ny * 5.0; const sg = Math.floor(xx / sw); const w = (xx - sg * sw) / sw;   // seams bow round the dome
+    let c = w < 0.08 ? 4 : w < 0.24 ? 1 : w > 0.78 ? 3 : 2;
     if (ny < -0.5 && c > 0 && c < 4) c--; if (ny < -0.78 && c === 1) c = 0;
-    if (ny > 0.38 && c < 4) c++; if (ny > 0.72 && c < 4) c++;
-    if (nx > 0.8 && c < 4) c++;
+    if (ny > 0.38 && c < 3) c++; if (ny > 0.72 && c < 3) c++;   // the belly darkens, but only the seams go black: no dark wedges
+    if (nx > 0.8 && c < 3) c++;
     if (c === 2 && hsh(X, Y) > 0.94) c = 3; if (c === 1 && hsh(X, Y) > 0.92) c = 2;
     I.px(X, Y, C[c], tag);
   }
@@ -82,7 +82,7 @@ function ramp(R, cx, cy, rx, ry, C, tag = 2, seed = 0) {   // a dome shaded in f
   const k = R.k || 1, I = R.inner || R;
   for (let Y = Math.floor((cy - ry) * k); Y <= Math.ceil((cy + ry) * k); Y++) for (let X = Math.floor((cx - rx) * k); X <= Math.ceil((cx + rx) * k); X++) {
     const x = (X + 0.5) / k, y = (Y + 0.5) / k; const nx = (x - cx) / rx, ny = (y - cy) / ry; const rr = nx * nx + ny * ny; if (rr > 1) continue;
-    const l = -0.55 * nx - 0.8 * ny - rr * 0.35 + (hsh(Math.floor(X / 4) + seed, Math.floor(Y / 3)) - 0.5) * 0.14; const n = C.length; const c = n === 4 ? (l > 0.45 ? 0 : l > -0.15 ? 1 : l > -0.6 ? 2 : 3) : Math.max(0, Math.min(n - 1, Math.floor((0.85 - l) / 2.0 * n)));   // longer ramps step evenly
+    const l = -0.7 * nx - 0.95 * ny - rr * 0.12 + (hsh(Math.floor(X / 4) + seed, Math.floor(Y / 3)) - 0.5) * 0.14; const n = C.length; const c = n === 4 ? (l > 0.45 ? 0 : l > -0.15 ? 1 : l > -0.6 ? 2 : 3) : Math.max(0, Math.min(n - 1, Math.floor((0.85 - l) / 2.0 * n)));   // longer ramps step evenly
     I.px(X, Y, C[c], tag);
   }
 }
@@ -156,8 +156,8 @@ function crawler(P, t, pose) {   // plated grub high on jointed legs, a chitin w
   const by = base - 15 + b + low; const rx = V === 'isopod' ? 20 : V === 'rhino' ? 15 : 17, ry = V === 'isopod' ? 7 : V === 'rhino' ? 11 : 9.5; const cx = V === 'rhino' ? 24 : 25;
   const farC = toHex(mixc(hex(P.shD), [0, 0, 0], 0.35));
   const nLeg = V === 'isopod' ? 5 : 3, gap = V === 'isopod' ? 7 : 9, legH = V === 'isopod' ? 4 : 7;
-  const leg = (x, i, near) => { const sw = S(ph + i * 1.9) * (V === 'isopod' ? 2 : 3.2); const lift = Math.max(0, S(ph + i * 1.9)) * 2; const kx = x + 3 + sw * 0.5, ky = by - legH - lift + (V === 'isopod' ? 4 : 0); const fx = x + 6 + sw, fy = base - lift * 0.5;
-    R.stroke([[x, by + 1], [kx, ky]], near ? 3 : 2.5, 2, near ? P.shD : farC, 4); R.stroke([[kx, ky], [fx, fy]], 2, 1, near ? P.shD : farC, 4); if (near) R.px(kx, ky - 1, P.shL, 4); };
+  const leg = (x, i, near) => { const sw = S(ph + i * 1.9) * (V === 'isopod' ? 2 : 3.2); const lift = Math.max(0, S(ph + i * 1.9)) * 2; const kx = x + 3 + sw * 0.5, ky = by + 3 - lift * 0.6 + (V === 'isopod' ? 2 : 0); const fx = x + 6 + sw, fy = base - lift * 0.5;   // knees at the flank: legs come out from under the shell, never across it
+    R.stroke([[x, by + 4], [kx, ky]], near ? 3 : 2.5, 2, near ? P.shD : farC, 4); R.stroke([[kx, ky], [fx, fy]], 2, 1, near ? P.shD : farC, 4); if (near) R.px(kx, ky - 1, P.shL, 4); };
   for (let i = 0; i < nLeg; i++) leg(14 + i * gap - (V === 'isopod' ? 6 : 0), i + 3, false);
   if (V === 'louse' || V === 'isopod') {   // a segmented tail: the louse curls a pale stinger up over its back, the isopod spreads a flat fan
     const tx = cx - rx + 1, ty = by;
@@ -361,7 +361,8 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   // moss garden: a thick cushion along the crest with hanging fringe, ferns and a few glowing spores
   const mossD = '#2f4520';
   for (let i = 0; i < 14; i++) { const a = rad(196 + i * 11.5 + (hsh(i, 3) - 0.5) * 8); const rr = 29 + hsh(i, 5) * 6; const mx = shx + Cc(a) * rr, my = shy + S(a) * rr * 0.9; const sz = 4 + hsh(i, 7) * 7;   // irregular moss growth, not a row of beads
-    R.ellipse(mx, my + 1, sz, sz * 0.75, mossD, 7); R.ellipse(mx - 0.5, my, sz * 0.85, sz * 0.62, moss, 7); R.ellipse(mx - sz * 0.25, my - sz * 0.25, sz * 0.45, sz * 0.32, mossL, 7); }
+    R.ellipse(mx, my + 1, sz, sz * 0.62, mossD, 7); R.ellipse(mx - 0.5, my, sz * 0.8, sz * 0.45, moss, 7);
+    const nT = 3 + Math.floor(sz / 2.5); for (let k = 0; k < nT; k++) { const tx0 = mx - sz * 0.8 + (k + 0.5) * (sz * 1.6 / nT), L0 = 2 + hsh(i * 7 + k, 21) * sz * 0.55; R.stroke([[tx0, my + 1], [tx0 - 0.6 + hsh(k, i) * 1.2, my - L0]], 1.6, 0.8, k % 3 === 0 ? mossL : moss, 7); if (k % 2 === 0) R.px(tx0 - 0.5, my - L0, mossL, 7); } }   // tufts: strands standing up from a dark base
   for (let i = 0; i < 13; i++) { const x = shx - 31 + i * 5 + hsh(i, 9) * 2; const y = shy + 17 - Math.abs(i - 6) * 1.3; const L = 3 + Math.floor(hsh(i, 11) * 11); R.stroke([[x, y - 3], [x - 0.5, y + L * 0.5], [x + (hsh(i, 2) - 0.5) * 2, y + L]], 2.4, 0.8, i % 3 ? moss : mossD, 7); }   // hanging strands of varied length
   for (let i = 0; i < 4; i++) { const fx = shx - 22 + i * 13 + hsh(i, 13) * 4, fy = shy - 31 + Math.abs(i - 1.5) * 3; for (let k = 0; k < 3; k++) R.stroke([[fx, fy + 3], [fx - 4 + k * 4, fy - 6 - (k === 1 ? 4 : 0)], [fx - 7 + k * 7, fy - 9 - (k === 1 ? 5 : 0)]], 1.6, 0.8, k === 1 ? mossL : moss, 7); }   // fern fronds
   for (let i = 0; i < 3; i++) { const ex = shx - 20 + i * 17, ey = shy - 27 + (i % 2) * 5; R.px(ex, ey, '#ffb35a', 6); E.px(ex, ey, '#ff8a2a'); }   // a few ember spores
@@ -399,7 +400,7 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   for (let x = hx + 7; x <= hx + 18; x += 3) R.poly([[x, hy + 6 + (x > hx + 14 ? -1 : 0)], [x + 2, hy + 6], [x + 1, hy + 11]], '#e9dfc4', 6);   // fangs along the snout
   R.stroke([[hx + 9, hy + 9], [hx + 16, hy + 12], [hx + 19, hy + 10]], 3.4, 1.2, boneD, 7); R.line(hx + 10, hy + 9, hx + 17, hy + 11, '#e9dfc4', 1, 7);   // a short tusk under the jaw
   const eyeOn = pose !== 'stagger' || S(ph * 6) > 0;
-  if (eyeOn) { R.poly([[hx + 3, hy - 1], [hx + 8, hy - 2.5], [hx + 7, hy - 0.5]], '#ffd27a', 6); R.poly([[hx + 14, hy - 0.5], [hx + 17, hy - 2], [hx + 17, hy]], '#ffd27a', 6); E.rect(hx + 2, hy - 2.5, 7, 2.5, P.eye); E.rect(hx + 13, hy - 2, 5, 2, P.eye); E.px(hx + 4, hy - 2, '#fff2d0'); }
+  if (eyeOn) for (const [ex, ey] of [[hx + 6, hy - 1.5], [hx + 16, hy - 1]]) { R.ellipse(ex, ey, 2.2, 1.6, '#a8420f', 6); R.rect(ex - 1, ey - 1, 2, 2, '#ffb347', 6); R.px(ex - 1, ey - 1, '#fff2d0', 6); E.ellipse(ex, ey, 2.4, 1.8, '#ff6a10'); E.rect(ex - 1, ey - 1, 2, 2, '#ffd27a'); E.px(ex - 1, ey - 1, '#ffffff'); }   // embers burning deep in the sockets, not flat slits
   // maul: a pauldroned arm swinging a stone block on a long haft, with a glowing rune
   const a = pose === 'windup' ? -138 : pose === 'slam' ? 62 : pose === 'leap' ? -158 : pose === 'charge' ? 38 : pose === 'stagger' ? 80 : 48 + S(ph) * 3;
   const sx = tx + 6, sy = ty - 12; const L = 60; const ux = Cc(rad(a)), uy = S(rad(a)); const ex = sx + ux * L, ey = sy + uy * L;

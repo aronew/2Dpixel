@@ -7,7 +7,7 @@ export const HERO_K = 1.8;   // the art's detail scale, and so its size on scree
 
 const FW = 72, FH = 80, AX = 36, AY = 76;   // frame size, anchor at the feet
 const P = {
-  ol: '#0a0910', cloakD: '#1b2236', cloak: '#333f66', cloakL: '#5668a0', cloakH: '#9cb6e8',
+  ol: '#0a0910', cloakD: '#222a44', cloak: '#3d4a78', cloakL: '#6476b0', cloakH: '#acc4f2',
   mask: '#ebe4d2', maskS: '#b9ae97', eye: '#ffd27a', scarf: '#ea4f2c', scarfL: '#ff9a4a', scarfD: '#9a2c1a',
   leg: '#26222e', legL: '#3b3646', boot: '#191620', blade: '#d9e3ea', bladeD: '#8a98a6', hilt: '#c79a4a',
   lantern: '#c79a4a', lanternG: '#ffcf6b', inner: '#0f1c22',
@@ -53,9 +53,9 @@ function drawHero(p) {
   const hemB = [shX - 10 - fl * 9, fy - 12 - fl * 5 - lift * 9], hemF = [shX + 6 - fl * 2, fy - 13 - lift * 4];
   const body = [[shX - 4, shY - 1], [shX + 4, shY - 1], [shX + 7, shY + 6], hemF, [shX + 2, fy - 11 - lift * 3], [shX - 3, fy - 10 - fl * 3 - lift * 6], hemB, [shX - 8, shY + 8]];
   R.poly(body, P.cloak, 2);
-  for (const t of [0.12, 0.38, 0.62]) {   // tattered hem points
-    const x = hemB[0] + (hemF[0] - hemB[0]) * t, y = hemB[1] + (hemF[1] - hemB[1]) * t;
-    R.poly([[x - 2, y - 1], [x + 2, y - 1], [x - 1 - fl * 2, y + 3 + (t < 0.3 ? 1 : 0)]], P.cloak, 2); }
+  for (const [t, L] of [[0.06, 6], [0.3, 4], [0.52, 7], [0.78, 3]]) {   // a ragged hem: torn tails of different lengths that trail behind in motion
+    const x = hemB[0] + (hemF[0] - hemB[0]) * t, y = hemB[1] + (hemF[1] - hemB[1]) * t; const tip = [x - 1 - fl * (2 + L * 0.5) - lift * 2, y + L - fl * 1.5];
+    R.poly([[x - 2.2, y - 1], [x + 2, y - 1], [tip[0] + 0.5, tip[1] - L * 0.45], tip], P.cloakD, 2); R.line(x - 1.5, y, tip[0] + 0.3, tip[1] - 1, P.cloak, 1, 2); }
   // value ramp, lit from the upper left: a shaded band along the hem, a lit shoulder panel with a highlight edge
   const hm = [shX - 3, fy - 10 - fl * 3 - lift * 6], hf = [shX + 2, fy - 11 - lift * 3];
   R.poly([[hemB[0] + 2, hemB[1] - 4], [hm[0], hm[1] - 4], [hf[0], hf[1] - 4], [hemF[0] - 1, hemF[1] - 4], hemF, hf, hm, hemB], P.cloakD, 2);
@@ -92,6 +92,7 @@ function drawHero(p) {
     const tx = hx2 + Math.sin(ba) * bl, ty = hy2 + Math.cos(ba) * bl;
     R.line(hx2 - Math.sin(ba) * 3, hy2 - Math.cos(ba) * 3, hx2, hy2, P.hilt, 2, 10);
     R.line(hx2, hy2, tx, ty, P.bladeD, 2.4, 11); R.line(hx2, hy2, tx - Math.sin(ba) * 2, ty - Math.cos(ba) * 2, P.blade, 1, 11);
+    R.px(tx, ty, '#ffffff', 11);   // a lit tip
     R.line(hx2 - Math.cos(ba) * 3, hy2 + Math.sin(ba) * 3, hx2 + Math.cos(ba) * 3, hy2 - Math.sin(ba) * 3, P.hilt, 1.6, 10);   // crossguard
   }
   if (p.bow) {   // bow held forward
