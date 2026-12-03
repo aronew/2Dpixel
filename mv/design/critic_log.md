@@ -356,3 +356,46 @@ The loop stops when the critic picks our frame as better or tied on all four pai
     line. The camera sits the walk line about 86% down the frame.
   - **Boss bar:** 9px layered blood fill with a running glint and a pale chip trail, a studded double bone frame, horned
     diamond end caps, and the name on a framed ink plate.
+
+## Round 14 (same hard references; ours on sides A, A, B, B)
+- **Verdict:** lost all four pairs.
+
+  | Pair | Ours | Reference | Margin |
+  |---|---|---|---|
+  | Exploration | 5.6 | 7.8 | clearly |
+  | Combat | 6.1 | 7.3 | clearly |
+  | Boss | 6.0 | 7.75 | clearly |
+  | Catacombs | 6.3 | 7.6 | clearly |
+
+  - My round 13 clump relief spread over whole walls and read as "one repeated stone-noise texture that looks procedural".
+  - The critic called the window "a checkerboard", "reused across scenes", and the Warden "a mismatched assembly … a toy
+    robot".
+- **Top fixes:**
+  1. Calm the backdrops: far plane lighter and hazier, near plane darkest, no stamped noise.
+  2. Value separation (dark gameplay rock, lifted backdrops) and a cool counter-hue against the warm lights.
+  3. Sprite fidelity: a 4–5 tone hero cloak with a lit edge; one coherent organic boss with no box head or porthole.
+  4. Vary the moss shapes; anchor or remove the floating skull rocks.
+  5. Figurative, unique stained glass with thick leads and desaturated jewel tones.
+- **Done:**
+  - **Backdrops:**
+    - Clump relief now appears only in a band about 14px wide along each silhouette edge, never on broad faces.
+    - The far plane has no relief and is lifted 12%. The near plane is darkened to 0.5.
+    - Mottling is roughly halved everywhere.
+  - **Values and hue:** the gameplay rock body is 20% darker, so only its lit rim and moss lip carry light. The mossbound
+    cool hue is now a clear teal, and the split tone is stronger (0.7).
+  - **Hero:** a shaded hem band, a lit shoulder panel with a highlight edge, a lit hood crown, and a shadow under the hood
+    rim.
+  - **Warden:** one material language throughout.
+    - A four-step shell dome with radiating growth ridges and worn glints; a stepped breastplate.
+    - Irregular moss growth: 14 clumps of varied size in three values, strands of varied length, fern fronds, three
+      spores.
+    - The ember heart shows only through a jagged glowing split in the breastplate; no round porthole.
+    - Weathered grey bone, a shaded and cracked cranium with moss grown onto it, a hooked beak-like snout, and angled
+      eyes.
+  - **Floating islands:** buried bones appear only in broad ground, so small floating rocks no longer carry skull icons.
+  - **Stained glass:**
+    - 2px leads on a 13px quarry grid; glass desaturated 20%.
+    - The centre lancet holds a haloed robed figure with folds and hands. It holds a sword, a lantern or an open book,
+      chosen per window.
+    - A leafed vine climbs each side lancet.
+    - The rose has 6, 8 or 12 spokes per window. The robe is cobalt, crimson or the biome accent.

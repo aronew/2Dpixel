@@ -6,7 +6,7 @@ import { Raster, SRaster } from './raster.js';
 import { hex, mixc, scalec, rng } from '../core/util.js';
 
 export const BIOME_STYLE = {
-  'mossbound-ruins': { gems: 0.04, cool: '#8fa3b0', accent: '#c8e07a', glow: '#d9ff9a', leaf: '#5d7a3a', leafL: '#8fae55', feature: 'ruin', particle: 'firefly', light: [1.0, 0.86, 0.6], hang: 'moss' },
+  'mossbound-ruins': { gems: 0.04, cool: '#5f9fb4', accent: '#c8e07a', glow: '#d9ff9a', leaf: '#5d7a3a', leafL: '#8fae55', feature: 'ruin', particle: 'firefly', light: [1.0, 0.86, 0.6], hang: 'moss' },
   'fungal-grotto': { gems: 0.09, cool: '#7f86b8', accent: '#f2a7c3', glow: '#ff9fd0', leaf: '#8a4a63', leafL: '#c97a98', feature: 'mushroom', particle: 'spore', light: [1.0, 0.6, 0.85], hang: 'mycel' },
   'drowned-cistern': { gems: 0.05, cool: '#8aa0c8', accent: '#9fe0d0', glow: '#8ff7e8', leaf: '#2f5e57', leafL: '#4f8d80', feature: 'pipe', particle: 'drip', light: [0.6, 1.0, 0.92], hang: 'chain' },
   'frozen-archive': { gems: 0.07, cool: '#b8c4e8', accent: '#d7f1ff', glow: '#bfe8ff', leaf: '#6f8fa3', leafL: '#a9c9da', feature: 'icicle', particle: 'snow', light: [0.75, 0.9, 1.0], hang: 'icicle' },

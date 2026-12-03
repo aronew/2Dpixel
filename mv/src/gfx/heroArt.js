@@ -2,6 +2,7 @@
 // ember eye slit, ember scarf, a slim blade and a hip lantern whose glow is the room kit's "hero light".
 // Every frame is posed from a handful of parameters, then outlined and shaded as pixel art.
 import { Raster, SRaster, sheetOf } from './raster.js';
+const toHexC = (a, b) => { const h = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); const x = h(a), y = h(b); return '#' + x.map((v, i) => Math.round((v + y[i]) / 2).toString(16).padStart(2, '0')).join(''); };
 export const HERO_K = 1.5;
 
 const FW = 72, FH = 80, AX = 36, AY = 76;   // frame size, anchor at the feet
@@ -45,6 +46,11 @@ function drawHero(p) {
   for (const t of [0.12, 0.38, 0.62]) {   // tattered hem points
     const x = hemB[0] + (hemF[0] - hemB[0]) * t, y = hemB[1] + (hemF[1] - hemB[1]) * t;
     R.poly([[x - 2, y - 1], [x + 2, y - 1], [x - 1 - fl * 2, y + 3 + (t < 0.3 ? 1 : 0)]], P.cloak, 2); }
+  // value ramp, lit from the upper left: a shaded band along the hem, a lit shoulder panel with a highlight edge
+  const hm = [shX - 3, fy - 10 - fl * 3 - lift * 6], hf = [shX + 2, fy - 11 - lift * 3];
+  R.poly([[hemB[0] + 2, hemB[1] - 4], [hm[0], hm[1] - 4], [hf[0], hf[1] - 4], [hemF[0] - 1, hemF[1] - 4], hemF, hf, hm, hemB], P.cloakD, 2);
+  R.poly([[shX - 4, shY], [shX + 3, shY], [shX + 1, shY + 4], [shX - 5, shY + 9], [shX - 8, shY + 8]], P.cloakL, 2);
+  R.line(shX - 3, shY, shX + 2, shY, P.cloakH, 1, 2); R.line(shX - 4, shY + 1, shX - 7, shY + 7, toHexC(P.cloakL, P.cloakH), 1, 2);
   R.line(shX + 4, shY - 1, shX + 7, shY + 6, P.cloakL, 1, 2); R.line(shX + 7, shY + 6, hemF[0], hemF[1] - 1, P.cloakL, 1, 2);   // front trim
   // cloak folds
   R.line(shX - 3, shY + 6, hemB[0] + 3, hemB[1] - 1, P.cloakD, 1, 2); R.line(shX + 1, shY + 8, shX - 1 - fl * 3, fy - 11 - lift * 4, P.cloakD, 1, 2); R.line(shX - 6, shY + 7, hemB[0] + 6, hemB[1] + 1, P.cloakD, 1, 2);
@@ -55,6 +61,8 @@ function drawHero(p) {
   const hx = shX + 1 + (p.headDx || 0), hy = shY - 9 + (p.headDy || 0);
   R.ellipse(hx, hy, 8.5, 9, P.cloak, 2);
   R.poly([[hx - 7, hy - 3], [hx - 13 - fl * 3, hy - 10 - lift * 2], [hx - 2, hy - 8]], P.cloak, 2);      // hood tip, swept back
+  R.ellipse(hx - 2, hy - 4, 5, 3.5, P.cloakL, 2); R.line(hx - 5, hy - 7, hx, hy - 8, P.cloakH, 1, 2); R.line(hx - 6, hy - 6, hx - 11 - fl * 3, hy - 9 - lift * 2, P.cloakL, 1, 2);   // lit crown of the hood
+  R.ellipse(hx - 1, hy + 6, 6, 2, P.cloakD, 2);   // shadow under the hood's rim
   R.ellipse(hx + 3, hy + 1, 5, 6, P.inner, 7);                                                       // shadowed opening
   R.ellipse(hx + 3.5, hy + 1.5, 3.8, 5, P.mask, 8);                                                  // face plate
   R.rect(Math.round(hx + 2), Math.round(hy + 4), 4, 2, P.maskS, 8);

@@ -134,7 +134,7 @@ void main(){
   col = mix(col, deep * (1.02 - 0.4 * smoothstep(120.0, 320.0, dz)) * mott + (rim - rock) * 0.075 * bigS * (1.0 - 0.6 * smoothstep(120.0, 320.0, dz)), smoothstep(34.0, 120.0, dz));
   // the odd buried bone or skull in the band just inside an edge
   vec2 bc = floor(p / 46.0); float fos = 0.0;
-  if (h2(bc + 11.3) > 0.6 && d > 7.0 && dz < 40.0) {
+  if (h2(bc + 11.3) > 0.6 && d > 7.0 && dz < 40.0 && F(p - vec2(0.0, 90.0)) > 0.5 && F(p + vec2(70.0, 0.0)) > 0.5 && F(p - vec2(70.0, 0.0)) > 0.5) {   // only in broad ground, never in a small floating island
     vec2 c0 = bc * 46.0 + 10.0 + vec2(h2(bc + 2.2), h2(bc + 4.4)) * 26.0; vec2 rel = floor(p) - floor(c0);
     if (h2(bc + 9.9) > 0.55) { float sk = length(rel * vec2(1.0, 1.2)); if (sk < 4.6) fos = (length(rel - vec2(-2.0, 0.6)) < 1.3 || length(rel - vec2(2.0, 0.6)) < 1.3 || (rel.y < -2.5 && mod(rel.x, 2.0) < 1.0)) ? 0.35 : 1.0; }
     else { float an = h2(bc + 6.6) * 3.14159; vec2 ax = vec2(cos(an), sin(an)); float tt = clamp(dot(rel, ax), -7.0, 7.0); float dist = length(rel - ax * tt);
@@ -174,6 +174,7 @@ void main(){
       }
     }
   }
+  col *= 0.8;   // gameplay rock sits darker than every backdrop plane; only its lit rim and moss lip carry light
   // inner bands: a lit rim, then a soft lighter band
   float lightDir = 0.55 + 0.45 * n.y;
   if (d < 7.0) col = mix(col, mix(rock, rim, 0.5), (1.0 - d / 7.0) * 0.42 * lightDir);
@@ -232,9 +233,10 @@ void main(){
     float drk = aAt(p - L * 3.0) < 0.5 ? 1.0 : aAt(p - L * 6.0) < 0.5 ? 0.6 : 0.0;
     float deep = (aAt(p + vec2(0.0, 26.0)) > 0.5 && aAt(p + vec2(-22.0, 0.0)) > 0.5 && aAt(p + vec2(22.0, 0.0)) > 0.5 && aAt(p - vec2(0.0, 22.0)) > 0.5) ? 1.0 : 0.0;
     vec2 q = floor(p / 2.0) * 2.0; float c0 = clumps(q), cl = clumps(q + L * 3.0);   // clump relief: lit where the surface rises away from the light
-    float bump = clamp((c0 - cl) * 9.0, -1.0, 1.0); bump = floor(bump * 2.0 + 0.5) / 2.0;
-    float ridge = (c0 > 0.56 && clumps(q + L * 2.0) < 0.56) ? 1.0 : 0.0;   // a bright crescent on top of each clump
-    float crease = (c0 > 0.56 && clumps(q - L * 2.0) < 0.56) ? 1.0 : 0.0;   // a dark fold under each clump
+    float nearE = (aAt(p + vec2(0.0, 15.0)) < 0.5 || aAt(p + vec2(-14.0, 0.0)) < 0.5 || aAt(p + vec2(14.0, 0.0)) < 0.5 || aAt(p - vec2(0.0, 12.0)) < 0.5) ? 1.0 : 0.0;   // clump relief only in a band along the silhouette's edge: broad faces stay calm
+    float bump = clamp((c0 - cl) * 9.0, -1.0, 1.0); bump = floor(bump * 2.0 + 0.5) / 2.0 * nearE;
+    float ridge = (nearE > 0.5 && c0 > 0.56 && clumps(q + L * 2.0) < 0.56) ? 1.0 : 0.0;   // a bright crescent on top of each clump
+    float crease = (nearE > 0.5 && c0 > 0.56 && clumps(q - L * 2.0) < 0.56) ? 1.0 : 0.0;   // a dark fold under each clump
     float lum = 1.0 + shade * (0.55 * lit + 0.18 * bump + 0.26 * ridge - 0.24 * crease - 0.2 * deep);
     vec3 hi = mix(col, col * vec3(1.12, 1.18, 0.86), 0.5 * shade * max(lit, ridge));   // lit faces lean to sunlit moss
     col = hi * lum;
