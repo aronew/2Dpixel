@@ -1,0 +1,249 @@
+// Builds one room scene from the room kit's terrain: collision grid, dual-grid tile mesh from the biome
+// kit's corner tiles, parallax kit layers, decoration along rock edges, lights, seals, levers,
+// breakables, hazards with respawn markers, camera-lock boxes and content.
+import { rng, hashStr, hex, mixc } from '../core/util.js';
+import { BIOME_STYLE } from '../gfx/decorArt.js';
+
+export const T = 32;            // px per tile
+export const AIR = 0, ROCK = 1, SPIKE = 2, SEAL = 3, BRK = 4, LGATE = 5;
+
+export class Room {
+  constructor(game, rd) {
+    this.g = game; this.rd = rd; this.id = rd.id; this.W = rd.w; this.H = rd.h;
+    this.zone = game.world.zones.get(rd.zone); this.biome = this.zone.kit; this.meta = game.kit[this.biome];
+    this.style = BIOME_STYLE[this.biome];
+    this.R = rng(hashStr(rd.id));
+    this.meshes = []; this.disposers = []; this.lights = []; this.sprites = [];
+    this.parseGrid(); this.parseObjects();
+  }
+  idx(x, y) { return y * this.W + x; }
+  cell(x, y) {
+    if (x < 0) x = 0; else if (x >= this.W) x = this.W - 1;
+    if (y < 0) y = 0; else if (y >= this.H) y = this.H - 1;
+    return this.grid[y * this.W + x];
+  }
+  solid(x, y) { const c = this.cell(x, y); return c === ROCK || c === SEAL || c === BRK || c === LGATE; }
+  rockArt(x, y) { if (x < 0) x = 0; else if (x >= this.W) x = this.W - 1; if (y < 0) y = 0; else if (y >= this.H) y = this.H - 1; const c = this.grid[y * this.W + x]; return (c === ROCK || c === SPIKE) && !this.island[y * this.W + x]; }
+
+  parseGrid() {
+    const { W, H } = this; const rows = this.rd.rows;
+    this.grid = new Uint8Array(W * H); this.island = new Uint8Array(W * H);
+    this.anchors = []; this.doors = []; this.leverCells = [];
+    for (let y = 0; y < H; y++) {
+      const row = rows[H - 1 - y];
+      for (let x = 0; x < W; x++) {
+        const ch = row[x]; let v = AIR;
+        if (ch === '#') v = ROCK; else if (ch === 'x') v = SPIKE; else if (ch === 'S') v = SEAL; else if (ch === 'b') v = BRK; else if (ch === '|') v = LGATE;
+        else if (ch === 'o') this.anchors.push({ x: x + 0.5, y: y + 0.5 }); else if (ch === 'D') this.doors.push({ x, y }); else if (ch === 'L') this.leverCells.push({ x, y });
+        this.grid[y * W + x] = v;
+      }
+    }
+    // no-slide wall faces: key "x,y,side" (side +1: face looks right, -1: looks left)
+    this.noSlide = new Set();
+    for (const [x, y0, y1, s] of this.rd.surf.ns || []) for (let y = y0; y <= y1; y++) this.noSlide.add(x + ',' + y + ',' + s);
+    // groups of special cells
+    this.groups = { [SEAL]: [], [BRK]: [], [LGATE]: [] };
+    const seen = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const v = this.grid[y * W + x]; if (!(v === SEAL || v === BRK || v === LGATE) || seen[y * W + x]) continue;
+      const cells = []; const st = [[x, y]]; seen[y * W + x] = 1;
+      while (st.length) { const [a, b] = st.pop(); cells.push([a, b]); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = a + dx, ny = b + dy; if (nx >= 0 && ny >= 0 && nx < W && ny < H && !seen[ny * W + nx] && this.grid[ny * W + nx] === v) { seen[ny * W + nx] = 1; st.push([nx, ny]); } } }
+      const xs = cells.map((c) => c[0]), ys = cells.map((c) => c[1]);
+      this.groups[v].push({ type: v, cells, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+    }
+    // floating islands: small rock pieces that do not touch the border get the kit's platform art
+    const vis = new Uint8Array(W * H);
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+      if (vis[y * W + x] || this.grid[y * W + x] !== ROCK) continue;
+      const cells = []; const st = [[x, y]]; vis[y * W + x] = 1; let border = false;
+      while (st.length && cells.length < 200) { const [a, b] = st.pop(); cells.push([a, b]); if (a <= 0 || b <= 0 || a >= W - 1 || b >= H - 1) border = true; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = a + dx, ny = b + dy; if (nx >= 0 && ny >= 0 && nx < W && ny < H && !vis[ny * W + nx] && this.grid[ny * W + nx] === ROCK) { vis[ny * W + nx] = 1; st.push([nx, ny]); } } }
+      if (border || st.length) continue;
+      const xs = cells.map((c) => c[0]), ys = cells.map((c) => c[1]); const w = Math.max(...xs) - Math.min(...xs) + 1, h = Math.max(...ys) - Math.min(...ys) + 1;
+      if (w >= 3 && w <= 12 && h <= 4 && cells.length >= w * h * 0.7) {
+        for (const [a, b] of cells) this.island[b * W + a] = 1;
+        (this.islands ||= []).push({ x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) });
+      }
+    }
+  }
+
+  parseObjects() {
+    const rd = this.rd; const O = rd.obj;
+    this.gates = rd.gates.map((g) => ({ ...g }));
+    this.cams = O.filter((o) => o.k === 'cam').map((o) => ({ b: o.b, cam: o.cam, nd: !!o.nd }));
+    this.rmarks = O.filter((o) => o.k === 'rmark');
+    this.rtrigs = O.filter((o) => o.k === 'rtrig');
+    this.hazardBoxes = O.filter((o) => o.k === 'hazard');
+    this.noclamber = O.filter((o) => o.k === 'noclamber').map((o) => o.b);
+    this.hooks = O.filter((o) => o.k === 'hook').map((o) => ({ x: o.x + 0.5, y: o.y + 0.5 }));
+    for (const a of this.anchors) if (!this.hooks.some((h) => Math.abs(h.x - a.x) < 1 && Math.abs(h.y - a.y) < 1)) this.hooks.push(a);
+    this.enemySpawns = O.filter((o) => o.k === 'enemy');
+    this.bench = O.find((o) => o.k === 'bench') || null;
+    this.npcs = O.filter((o) => o.k === 'npc');
+    this.items = O.filter((o) => o.k === 'item');
+    this.tokens = O.filter((o) => o.k === 'token');
+    this.grants = O.filter((o) => o.k === 'grant');
+    this.levers = O.filter((o) => o.k === 'lever');
+    this.brks = O.filter((o) => o.k === 'brk');
+    this.arena = O.find((o) => o.k === 'arena') || null;
+    this.bossSpawn = O.find((o) => o.k === 'boss') || null;
+    // link keys for seals / lever gates / breakables that sit on a gate's mouth
+    const nearGate = (gr) => {
+      let best = null, bd = 1e9;
+      for (const g of this.gates) { if (g.x == null) continue; const d = Math.max(0, gr.x0 - g.x, g.x - gr.x1) + Math.max(0, gr.y0 - g.y, g.y - gr.y1); if (d < bd) { bd = d; best = g; } }
+      return bd <= 16 ? best : null;
+    };
+    const lk = (a, b) => [a, b].sort().join('|');
+    for (const gr of this.groups[SEAL]) {
+      let g = null, bd = 1e9;
+      for (const L of rd.locks || []) if (L.kind === 'seal' && L.at) { const d = Math.abs(L.at[0] - (gr.x0 + gr.x1) / 2) + Math.abs(L.at[1] - (gr.y0 + gr.y1) / 2); if (d < bd) { bd = d; g = this.gates.find((q) => q.id === L.gate); } }
+      if (!g) g = nearGate(gr);
+      gr.gate = g; gr.need = g && g.lock ? g.lock.slice() : [];
+    }
+    for (const gr of this.groups[LGATE]) { const g = this.gates.find((q) => q.object && q.object.kind === 'lever' && Math.abs(q.x - (gr.x0 + gr.x1) / 2) + Math.abs(q.y - gr.y0) < 20) || nearGate(gr); gr.gate = g; gr.key = g ? 'lever:' + lk(this.id, g.to) : 'lever:' + this.id + ':' + gr.x0 + ',' + gr.y0; }
+    for (const gr of this.groups[BRK]) {
+      const g = this.gates.find((q) => q.object && q.object.kind === 'breakable' && Math.abs(q.x - (gr.x0 + gr.x1) / 2) + Math.abs(q.y - (gr.y0 + gr.y1) / 2) < 10);
+      gr.key = g ? 'brk:' + lk(this.id, g.to) : 'brk:' + this.id + ':' + gr.x0 + ',' + gr.y0;
+      let hits = g ? g.object.hits : 1, bd = 1e9; for (const b of this.brks) { const d = Math.abs(b.x - gr.x0) + Math.abs(b.y - gr.y0); if (d < bd && d < 8) { bd = d; hits = b.hits; } }
+      gr.hits = hits; gr.hp = hits;
+    }
+    for (const L of this.levers) { const g = this.gates.find((q) => q.id === L.opens); L.key = g ? 'lever:' + lk(this.id, g.to) : 'lever:' + this.id; }
+  }
+  // apply save flags: open seals whose abilities/tokens are owned, remove pulled lever gates and broken walls
+  applyFlags(save) {
+    const have = (a) => (a.startsWith('token:') ? save.tokens[a] : save.abilities[a]);
+    for (const gr of this.groups[SEAL]) gr.open = gr.need.length > 0 && gr.need.every(have);
+    for (const gr of this.groups[LGATE]) gr.open = !!save.flags[gr.key];
+    for (const gr of this.groups[BRK]) gr.open = !!save.flags[gr.key];
+    for (const t of [SEAL, LGATE, BRK]) for (const gr of this.groups[t]) for (const [x, y] of gr.cells) this.grid[y * this.W + x] = gr.open ? AIR : t;
+  }
+  openGroup(gr) { gr.open = true; for (const [x, y] of gr.cells) this.grid[y * this.W + x] = AIR; }
+
+  // ---------- art ----------
+  build(R) {
+    const { W, H } = this; const meta = this.meta; const kitTiles = this.g.assets.kit[this.biome];
+    // tile mesh (dual grid): one render tile per grid vertex, corners from the four cells around it
+    const byMask = new Map(meta.tiles.map((t) => [t.c.join(''), t]));
+    const quads = []; const atlas = 128;
+    for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) {
+      const tl = this.rockArt(i - 1, j) ? 1 : 0, tr = this.rockArt(i, j) ? 1 : 0, bl = this.rockArt(i - 1, j - 1) ? 1 : 0, br = this.rockArt(i, j - 1) ? 1 : 0;
+      if (!(tl | tr | bl | br)) continue;
+      const t = byMask.get('' + tl + tr + bl + br);
+      let u0 = t.x / atlas, u1 = (t.x + 32) / atlas; const v0 = 1 - (t.y + 32) / atlas, v1 = 1 - t.y / atlas;
+      // mirror tiles whose mask is symmetric left-right for variety (edges stay compatible)
+      if (tl === tr && bl === br && (hashStr(this.id + i * 7 + ',' + j) & 1)) [u0, u1] = [u1, u0];
+      quads.push(i * T - 16, j * T - 16, T, T, u0, v0, u1, v1);
+    }
+    const tm = R.tileMesh(kitTiles.tiles, new Float32Array(quads), 0);
+    R.sceneA.add(tm.a); R.sceneE.add(tm.e); this.meshes.push(tm.a, tm.e); this.disposers.push(() => { tm.geo.dispose(); tm.a.material.dispose(); tm.e.material.dispose(); });
+    this.buildLayers(R); this.buildDecor(R); this.buildPlatforms(R); this.buildLights();
+  }
+  buildLayers(R) {
+    const kit = this.g.assets.kit[this.biome]; const meta = this.meta; const sky = meta.sky.map(hex).map((c) => c.map((v) => v / 255));
+    const Hp = this.H * T, Wp = this.W * T; const R0 = this.R;
+    this.layers = [];
+    const mk = (tex, f, order, hazeAmt, scale = 1) => {
+      const L = R.layer(tex, { order, haze: sky[1], hazeAmt, scale, occlude: order >= 3 });
+      L.f = f; L.ox = Math.floor(R0() * 941); this.layers.push(L); this.disposers.push(L.dispose);
+    };
+    mk(kit.base, 0.02, 0, 0, 0.25 * 4 / 4 * 4);    // base gradient (stored at 1/4 size, drawn x4)
+    this.layers[0].u.scale.value = 4;
+    mk(kit.far, meta.layers.far ?? 0.15, 1, 0.25);
+    mk(kit.mid, meta.layers.mid ?? 0.35, 2, 0.12);
+    mk(kit.near, meta.layers.near ?? 0.65, 3, 0.0);
+    this.Hp = Hp; this.Wp = Wp;
+  }
+  updateLayers(cx, cy) {   // cx, cy: camera bottom-left in world px
+    for (const L of this.layers) {
+      const img = L.u.lsize.value; const sc = L.u.scale.value; const Lh = img.y * sc;
+      const range = Math.max(1, this.Hp - 540); const fy = Math.min(L.f, Math.max(0, (Lh - 540) / range));
+      L.u.off.value.set(cx * L.f + L.ox, Math.max(0, cy) * fy);
+    }
+  }
+  buildDecor(R) {
+    const D = this.g.assets.decor[this.biome]; const { W, H } = this; const R0 = this.R;
+    const byKind = {}; for (const it of D.items) (byKind[it.kind] ||= []).push(it);
+    const back = [], front = [], glow = [], fg = [];
+    const q = (arr, it, x, y, flip = false) => { let u0 = it.x / D.W, u1 = (it.x + it.r.w) / D.W; const v0 = 1 - (it.y + it.r.h) / D.H, v1 = 1 - it.y / D.H; if (flip) [u0, u1] = [u1, u0]; arr.push(Math.round(x), Math.round(y), it.r.w, it.r.h, u0, v0, u1, v1); };
+    const pick = (k) => byKind[k][Math.floor(R0() * byKind[k].length)];
+    const isAir = (x, y) => !this.solid(x, y) && this.cell(x, y) !== SPIKE;
+    const gateNear = (x, y) => this.gates.some((g) => g.x != null && Math.abs(g.x - x) < 3 && Math.abs(g.y - y) < 4);
+    const dens = Math.min(1.6, (this.rd.look?.decorPer100Tiles || 25) / 25);
+    for (let y = 1; y < H - 1; y++) for (let x = 0; x < W; x++) {
+      if (!isAir(x, y)) continue;
+      const floor = this.cell(x, y - 1) === ROCK && !this.island[(y - 1) * W + x];
+      const ceil = this.cell(x, y + 1) === ROCK && !this.island[(y + 1) * W + x];
+      if (floor) {
+        if (R0() < 0.75 * dens) { const it = pick('tuft'); q(R0() < 0.3 ? front : back, it, x * T + R0() * (T - it.r.w), y * T - 3, R0() < 0.5); }
+        if (R0() < 0.3 * dens) { const it = pick('tuft'); q(back, it, x * T + R0() * (T - it.r.w), y * T - 3, R0() < 0.5); }
+        if (R0() < 0.08 * dens) { const it = pick('stone'); q(back, it, x * T + R0() * 20, y * T - 2); }
+        let room = 0; for (let k = 0; k < 4; k++) if (isAir(x, y + k)) room++;
+        if (room >= 3 && !gateNear(x, y) && R0() < 0.07 * dens) { const it = pick('feature'); q(back, it, x * T + 16 - it.r.w / 2, y * T - 2, R0() < 0.5); if (it.e) q(glow, it, x * T + 16 - it.r.w / 2, y * T - 2); if (it.e && R0() < 0.5) this.lights.push({ x: x * T + 16, y: y * T + it.r.h * 0.6, r: 70 + it.r.h * 2, c: hex(this.style.glow).map((v) => v / 255), i: 0.5, flick: R0() * 6 }); }
+        if (R0() < 0.025) { const it = pick('fgUp'); fg.push({ it, x: x * T + 16 - it.r.w / 2, y: y * T - it.r.h * 0.35 }); }
+      }
+      if (ceil) {
+        if (R0() < 0.35 * dens) { const it = pick('hang'); q(R0() < 0.25 ? front : back, it, x * T + R0() * (T - it.r.w), (y + 1) * T + 3 - it.r.h); if (it.e) q(glow, it, x * T, (y + 1) * T + 3 - it.r.h); }
+        if (R0() < 0.022) { const it = pick('fgDown'); fg.push({ it, x: x * T + 16 - it.r.w / 2, y: (y + 1) * T - it.r.h * 0.65 }); }
+      }
+    }
+    // hanging kit props (chandeliers, lanterns) in tall open spaces, each a light source
+    const kitProps = this.meta.props.filter((p) => p.kind === 'hang');
+    const standProps = this.meta.props.filter((p) => p.kind === 'stand' && p.h < 90 && p.w < 120);
+    this.props = [];
+    for (let y = 6; y < H - 1; y++) for (let x = 2; x < W - 2; x++) {
+      if (!(this.cell(x, y + 1) === ROCK && isAir(x, y))) continue;
+      let drop = 0; while (drop < 12 && isAir(x, y - drop)) drop++;
+      if (drop >= 8 && kitProps.length && R0() < 0.035) {
+        const p = kitProps[Math.floor(R0() * kitProps.length)]; const img = this.g.assets.kit[this.biome].props[p.i];
+        this.props.push({ img, x: x * T + 16, y: (y + 1) * T + 4, hang: true, p });
+        this.lights.push({ x: x * T + 16, y: (y + 1) * T + 4 - p.h * 0.75, r: 150 + p.w, c: this.style.light, i: 0.75, flick: R0() * 6 });
+      }
+    }
+    for (let y = 1; y < H - 3; y++) for (let x = 2; x < W - 2; x++) {
+      if (!(this.cell(x, y - 1) === ROCK && this.cell(x + 1, y - 1) === ROCK && this.cell(x - 1, y - 1) === ROCK && isAir(x, y) && isAir(x, y + 1) && isAir(x, y + 2))) continue;
+      if (standProps.length && !gateNear(x, y) && R0() < 0.012) { const p = standProps[Math.floor(R0() * standProps.length)]; const img = this.g.assets.kit[this.biome].props[p.i]; this.props.push({ img, x: x * T + 16, y: y * T, hang: false, p }); }
+    }
+    for (const pr of this.props) {
+      const sh = this.g.assets.propSheet(this.biome, pr.p.i);
+      const s = R.sprite(sh, { z: -40 }); s.place(pr.x, pr.y, false); this.sprites.push(s);
+    }
+    const addMesh = (arr, z, scene, tex, mode) => {
+      if (!arr.length) return null;
+      const tm = R.tileMesh(tex, new Float32Array(arr), z);
+      if (mode === 'glow') { tm.e.material.uniforms.mode.value = 0; tm.e.material.blending = 2; tm.e.material.transparent = true; tm.e.material.depthWrite = false; R.sceneE.add(tm.e); this.meshes.push(tm.e); }
+      else { R.sceneA.add(tm.a); R.sceneE.add(tm.e); this.meshes.push(tm.a, tm.e); }
+      this.disposers.push(() => { tm.geo.dispose(); tm.a.material.dispose(); tm.e.material.dispose(); });
+      return tm;
+    };
+    addMesh(back, -20, null, D.tex, 'a');
+    addMesh(front, 300, null, D.tex, 'a');
+    addMesh(glow, 0, null, D.gtex, 'glow');
+    // foreground silhouettes with parallax 1.15 (positions pre-scaled; the mesh offset follows the camera)
+    this.fgF = 1.15; const fq = [];
+    for (const f of fg) q(fq, f.it, f.x * this.fgF, f.y * this.fgF);
+    this.fgMesh = addMesh(fq, 500, null, D.tex, 'a');
+  }
+  updateFg(ccx, ccy) { if (!this.fgMesh) return; const k = 1 - this.fgF; this.fgMesh.a.position.set(ccx * k, ccy * k, 0); this.fgMesh.e.position.copy(this.fgMesh.a.position); }
+  buildPlatforms(R) {
+    if (!this.islands) return;
+    const plats = this.meta.plats;
+    for (const is of this.islands) {
+      const wpx = (is.x1 - is.x0 + 1) * T; let best = 0, bd = 1e9;
+      plats.forEach((p, i) => { const vw = p.right - p.left; const d = Math.abs(vw - wpx) + (i === 2 ? 40 : 0); if (d < bd) { bd = d; best = i; } });
+      const p = plats[best]; const sh = this.g.assets.platSheet(this.biome, best);
+      const s = R.sprite(sh, { z: 2 });
+      const cx = ((is.x0 + is.x1 + 1) / 2) * T; const topY = (is.y1 + 1) * T;
+      s.place(cx, topY, false); this.sprites.push(s);
+    }
+  }
+  buildLights() {
+    const st = this.style;
+    if (this.bench) this.lights.push({ x: this.bench.x * T + 16, y: this.bench.y * T + 40, r: 220, c: [1.0, 0.82, 0.55], i: 0.9, flick: 1 });
+    for (const g of this.grants) this.lights.push({ x: g.x * T + 16, y: g.y * T + 48, r: 260, c: hex(st.glow).map((v) => v / 255), i: 1.1, flick: 2 });
+    for (const g of this.tokens) this.lights.push({ x: g.x * T + 16, y: g.y * T + 40, r: 200, c: [0.95, 0.85, 0.6], i: 0.9, flick: 3 });
+  }
+  dispose(R) {
+    for (const m of this.meshes) m.parent && m.parent.remove(m);
+    for (const d of this.disposers) d();
+    for (const s of this.sprites) s.dispose();
+  }
+}

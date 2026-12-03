@@ -1,0 +1,127 @@
+// Placeholder hero, drawn in code: a small hooded lantern-bearer. Teal cloak, bone face-plate with an
+// ember eye slit, ember scarf, a slim blade and a hip lantern whose glow is the room kit's "hero light".
+// Every frame is posed from a handful of parameters, then outlined and shaded as pixel art.
+import { Raster, sheetOf } from './raster.js';
+
+const FW = 72, FH = 80, AX = 36, AY = 76;   // frame size, anchor at the feet
+const P = {
+  ol: '#0a0910', cloakD: '#142a33', cloak: '#1f4450', cloakL: '#2f6a70', cloakH: '#4b9590',
+  mask: '#ebe4d2', maskS: '#b9ae97', eye: '#ffd27a', scarf: '#b8432a', scarfL: '#e0703a', scarfD: '#7c2a1e',
+  leg: '#26222e', legL: '#3b3646', boot: '#191620', blade: '#d9e3ea', bladeD: '#8a98a6', hilt: '#c79a4a',
+  lantern: '#c79a4a', lanternG: '#ffcf6b', inner: '#0f1c22',
+};
+const rad = (d) => (d * Math.PI) / 180;
+
+function drawHero(p) {
+  const R = new Raster(FW, FH), E = new Raster(FW, FH);
+  const cx = AX + (p.dx || 0), fy = AY - (p.crouch || 0) + (p.dy || 0);
+  const bob = p.bob || 0; const lean = p.lean || 0;
+  const hipY = fy - 20 + bob, hipX = cx;
+  const shY = fy - 42 + bob + (p.crouch ? p.crouch * 0.3 : 0), shX = cx + lean;
+  // --- scarf tail (behind everything) ---
+  const sw = p.scarf || 0; const sl = p.scarfLen ?? 14;
+  const tail = [[shX - 1, shY + 1], [shX - 6, shY + 2 + Math.sin(sw) * 1.5 + (p.scarfLift || 0) * -3], [shX - 11, shY + 3 + Math.sin(sw + 1.2) * 2.5 + (p.scarfLift || 0) * -5], [shX - sl, shY + 4 + Math.sin(sw + 2.3) * 3 + (p.scarfLift || 0) * -7]];
+  R.stroke(tail, 4, 2, P.scarfD, 3);
+  // --- back leg ---
+  const leg = (a, k, col, colL, tag) => {
+    const kx = hipX + Math.sin(rad(a)) * 11, ky = hipY + Math.cos(rad(a)) * 11;
+    const fx = kx + Math.sin(rad(a - k)) * 11, fyy = ky + Math.cos(rad(a - k)) * 11;
+    R.stroke([[hipX, hipY], [kx, ky]], 5, 4, col, tag); R.stroke([[kx, ky], [fx, fyy]], 4, 3, colL, tag);
+    R.ellipse(fx + 2, fyy - 0.5, 3.5, 2, P.boot, tag);
+    return [fx, fyy];
+  };
+  leg(p.legB?.[0] ?? -4, p.legB?.[1] ?? 6, P.leg, P.leg, 4);
+  // --- lantern at the back hip ---
+  const lx = hipX - 7 + (p.lanternDx || 0), ly = hipY - 2 + (p.lanternDy || 0);
+  R.line(lx, ly - 4, lx + 1, ly - 1, P.ol); R.rect(lx - 2, ly, 5, 6, P.lantern, 5); R.rect(lx - 1, ly + 1, 3, 4, P.lanternG, 6); R.px(lx, ly + 6, P.lantern, 5);
+  E.rect(lx - 1, ly + 1, 3, 4, P.lanternG, 6); E.px(lx, ly + 2, '#fff2c0', 6);
+  // --- cloak body ---
+  const fl = p.flare || 0, lift = p.cloakLift || 0;
+  const hemB = [shX - 10 - fl * 9, fy - 12 - fl * 5 - lift * 9], hemF = [shX + 6 - fl * 2, fy - 13 - lift * 4];
+  const body = [[shX - 4, shY - 1], [shX + 4, shY - 1], [shX + 7, shY + 6], hemF, [shX + 2, fy - 11 - lift * 3], [shX - 3, fy - 10 - fl * 3 - lift * 6], hemB, [shX - 8, shY + 8]];
+  R.poly(body, P.cloak, 2);
+  // cloak folds
+  R.line(shX - 3, shY + 6, hemB[0] + 3, hemB[1] - 1, P.cloakD, 1, 2); R.line(shX + 1, shY + 8, shX - 1 - fl * 3, fy - 11 - lift * 4, P.cloakD, 1, 2);
+  // --- front leg ---
+  leg(p.legF?.[0] ?? 4, p.legF?.[1] ?? 4, P.legL, P.legL, 4);
+  // --- head: pointed hood + face-plate ---
+  const hx = shX + 1 + (p.headDx || 0), hy = shY - 9 + (p.headDy || 0);
+  R.ellipse(hx, hy, 8.5, 9, P.cloak, 2);
+  R.poly([[hx - 7, hy - 3], [hx - 13 - fl * 3, hy - 10 - lift * 2], [hx - 2, hy - 8]], P.cloak, 2);      // hood tip, swept back
+  R.ellipse(hx + 3, hy + 1, 5, 6, P.inner, 7);                                                       // shadowed opening
+  R.ellipse(hx + 3.5, hy + 1.5, 3.8, 5, P.mask, 8);                                                  // face plate
+  R.rect(Math.round(hx + 2), Math.round(hy + 4), 4, 2, P.maskS, 8);
+  R.rect(Math.round(hx + 4), Math.round(hy - 1), 2, 3, P.eye, 9); E.rect(Math.round(hx + 4), Math.round(hy - 1), 2, 3, P.eye, 9);
+  // --- scarf wrap at the neck ---
+  R.ellipse(shX, shY + 1, 6, 2.5, P.scarf, 3); R.line(shX - 3, shY, shX + 3, shY, P.scarfL, 1, 3);
+  // --- arm + blade ---
+  const aa = rad(p.arm ?? 15), ab = rad((p.arm ?? 15) + (p.armBend ?? 25));
+  const ex = shX + 3 + Math.sin(aa) * 7, ey = shY + 3 + Math.cos(aa) * 7;
+  const hx2 = ex + Math.sin(ab) * 7, hy2 = ey + Math.cos(ab) * 7;
+  if (p.blade !== null) {
+    const ba = rad(p.blade ?? 160); const bl = p.bladeLen ?? 22;
+    const tx = hx2 + Math.sin(ba) * bl, ty = hy2 + Math.cos(ba) * bl;
+    R.line(hx2 - Math.sin(ba) * 3, hy2 - Math.cos(ba) * 3, hx2, hy2, P.hilt, 2, 10);
+    R.line(hx2, hy2, tx, ty, P.bladeD, 2, 11); R.line(hx2, hy2, tx, ty, P.blade, 1, 11);
+  }
+  if (p.bow) {   // bow held forward
+    const bx = hx2 + 2, by = hy2;
+    R.stroke([[bx - 2, by - 11], [bx + 3, by - 6], [bx + 4, by], [bx + 3, by + 6], [bx - 2, by + 11]], 2, 2, '#7a5230', 12);
+    R.line(bx - 2 - (p.draw || 0), by, bx - 2, by - 11, '#d8d0c0', 1, 12); R.line(bx - 2 - (p.draw || 0), by, bx - 2, by + 11, '#d8d0c0', 1, 12);
+  }
+  R.stroke([[shX + 3, shY + 2], [ex, ey]], 4, 3, P.cloakL, 2);
+  R.stroke([[ex, ey], [hx2, hy2]], 3, 3, P.leg, 4);
+  if (p.castGlow) { E.ellipse(hx2 + 2, hy2, 3, 3, '#a8f0ff', 13); R.ellipse(hx2 + 2, hy2, 2, 2, '#e6fbff', 13); }
+  R.outline(P.ol);
+  R.shade(1.3, 0.7, (t) => t === 2 || t === 3 || t === 4);
+  return { R, E };
+}
+
+const anims = {};
+function add(name, poses, fps, loop = true) { anims[name] = { poses, fps, loop }; }
+
+export function buildHero() {
+  // idle: slow breath, scarf sway
+  add('idle', [0, 1, 2, 3, 4, 5].map((i) => ({ bob: [0, 0, 1, 1, 1, 0][i], scarf: i * 1.05, flare: 0.05, arm: 12, armBend: 30, blade: 165 })), 6);
+  // run: 8-frame cycle
+  const run = [];
+  for (let i = 0; i < 8; i++) {
+    const ph = (i / 8) * Math.PI * 2; const s = Math.sin(ph);
+    run.push({ bob: Math.abs(Math.cos(ph)) > 0.7 ? 1 : 0, lean: 3, flare: 0.65 + 0.15 * Math.sin(ph * 2), legF: [s * 32, 12 + Math.max(0, -s) * 40], legB: [-s * 32, 12 + Math.max(0, s) * 40], arm: -10 - s * 22, armBend: 40, blade: 205, scarf: i * 0.9, scarfLift: 0.6, lanternDx: -1 - s, headDy: Math.abs(Math.cos(ph)) > 0.7 ? 0 : 0 });
+  }
+  add('run', run, 14);
+  add('rise', [{ flare: 0.2, lift: 0, cloakLift: 0.1, legF: [20, 50], legB: [-12, 30], arm: 40, armBend: 20, blade: 200, scarf: 1, scarfLift: -0.5 }, { flare: 0.3, cloakLift: 0.25, legF: [24, 60], legB: [-8, 34], arm: 50, armBend: 20, blade: 210, scarf: 2, scarfLift: -0.4 }], 10, false);
+  add('apex', [{ flare: 0.4, cloakLift: 0.6, legF: [18, 40], legB: [-6, 30], arm: 70, armBend: 10, blade: 220, scarf: 3, scarfLift: 0.4 }], 1, false);
+  add('fall', [{ flare: 0.45, cloakLift: 1, legF: [10, 20], legB: [-10, 16], arm: 95, armBend: 5, blade: 230, scarf: 4, scarfLift: 1 }, { flare: 0.5, cloakLift: 1.1, legF: [12, 22], legB: [-12, 18], arm: 100, armBend: 5, blade: 232, scarf: 5, scarfLift: 1.1 }], 10);
+  add('land', [{ crouch: 5, flare: 0.3, legF: [30, 70], legB: [-20, 60], arm: 25, armBend: 40, blade: 175, scarf: 0 }], 1, false);
+  add('dash', [{ lean: 8, flare: 1.1, cloakLift: 0.3, legF: [40, 60], legB: [-50, 40], arm: -40, armBend: 20, blade: 250, scarf: 0, scarfLen: 20, scarfLift: 0.3, headDx: 2 }, { lean: 9, flare: 1.2, cloakLift: 0.4, legF: [44, 64], legB: [-54, 44], arm: -44, armBend: 20, blade: 252, scarf: 1.5, scarfLen: 22, scarfLift: 0.2, headDx: 2 }], 16);
+  add('wall', [{ dx: 3, lean: -2, flare: 0.2, cloakLift: 0.5, legF: [20, 40], legB: [-6, 50], arm: 150, armBend: -20, blade: 200, scarf: 2, scarfLift: 1 }, { dx: 3, lean: -2, flare: 0.25, cloakLift: 0.6, legF: [22, 44], legB: [-6, 52], arm: 152, armBend: -20, blade: 202, scarf: 3, scarfLift: 1.1 }], 8);
+  add('slash', [
+    { lean: -2, flare: 0.2, arm: 160, armBend: 10, blade: 140, legF: [16, 20], legB: [-14, 16], scarf: 0 },
+    { lean: 4, flare: 0.5, arm: 95, armBend: 0, blade: 92, legF: [22, 30], legB: [-22, 20], scarf: 1, scarfLift: 0.4 },
+    { lean: 6, flare: 0.6, arm: 60, armBend: -10, blade: 45, legF: [24, 30], legB: [-24, 20], scarf: 2, scarfLift: 0.6 },
+    { lean: 4, flare: 0.4, arm: 30, armBend: 10, blade: 30, legF: [18, 24], legB: [-18, 18], scarf: 3, scarfLift: 0.3 }], 22, false);
+  add('slashUp', [
+    { lean: 0, flare: 0.2, arm: 60, armBend: 10, blade: 70, legF: [10, 20], legB: [-10, 16] },
+    { lean: 1, flare: 0.3, arm: 170, armBend: 0, blade: 178, legF: [12, 20], legB: [-12, 18], headDy: -1 },
+    { lean: 0, flare: 0.3, arm: 190, armBend: -10, blade: 200, legF: [10, 20], legB: [-10, 16], headDy: -1 }], 20, false);
+  add('slashDown', [
+    { flare: 0.4, cloakLift: 0.6, arm: 120, armBend: 10, blade: 110, legF: [30, 70], legB: [-10, 60] },
+    { flare: 0.5, cloakLift: 0.8, arm: 20, armBend: 0, blade: 2, legF: [34, 80], legB: [-14, 70] },
+    { flare: 0.5, cloakLift: 0.9, arm: 10, armBend: 0, blade: 355, legF: [34, 80], legB: [-14, 70] }], 20, false);
+  add('hurt', [{ lean: -5, flare: 0.8, cloakLift: 0.6, arm: 140, armBend: 30, blade: 120, legF: [-10, 30], legB: [-30, 20], headDx: -2, scarf: 4, scarfLift: 1 }], 1, false);
+  add('cast', [{ lean: 2, flare: 0.5, cloakLift: 0.3, arm: 90, armBend: -10, blade: null, castGlow: true, legF: [18, 20], legB: [-18, 16] }, { lean: 4, flare: 0.7, cloakLift: 0.4, arm: 88, armBend: -6, blade: null, castGlow: true, legF: [20, 22], legB: [-20, 18] }], 12);
+  add('bow', [{ lean: 0, flare: 0.2, arm: 88, armBend: 0, blade: null, bow: true, draw: 6, legF: [16, 16], legB: [-16, 12] }, { lean: -1, flare: 0.3, arm: 88, armBend: 0, blade: null, bow: true, draw: 1, legF: [16, 16], legB: [-16, 12] }], 10, false);
+  add('grapple', [{ lean: 6, flare: 1, cloakLift: 0.6, arm: 120, armBend: 0, blade: null, legF: [30, 50], legB: [-30, 40], scarfLift: 0.8, scarfLen: 20 }], 1, false);
+  add('sit', [{ crouch: 9, flare: 0.1, legF: [80, 90], legB: [70, 90], arm: 20, armBend: 40, blade: 120, scarf: 0 }], 1, false);
+  add('focus', [{ crouch: 2, flare: 0.3, arm: 40, armBend: 90, blade: null, castGlow: true, legF: [8, 10], legB: [-8, 10], scarf: 0 }, { crouch: 2, flare: 0.35, arm: 40, armBend: 92, blade: null, castGlow: true, legF: [8, 10], legB: [-8, 10], scarf: 1 }], 8);
+  add('dead', [{ crouch: 18, flare: 0.1, cloakLift: -0.2, legF: [90, 100], legB: [80, 100], arm: 0, armBend: 0, blade: null }], 1, false);
+
+  const frames = [], glow = []; const index = {};
+  for (const [name, a] of Object.entries(anims)) {
+    index[name] = { start: frames.length, n: a.poses.length, fps: a.fps, loop: a.loop };
+    for (const p of a.poses) { const { R, E } = drawHero(p); frames.push(R); glow.push(E); }
+  }
+  const s = sheetOf(frames, 8), g = sheetOf(glow, 8);
+  return { sheet: { ...s, ax: AX, ay: AY }, glow: { ...g, ax: AX, ay: AY }, anims: index };
+}

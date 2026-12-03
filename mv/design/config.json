@@ -1,0 +1,631 @@
+{
+ "name": "Vesper Reach (6 zones, 200 rooms, shaped like the reference game: start at the bottom, town hub above it, citadel-archive at the summit behind a five-token gate)",
+ "seed": 3,
+ "start": "mossbound",
+ "startAbilities": [],
+ "note": "Movement abilities open gates in this order: dash, walljump, doublejump, grapple. Each comes from a zone locked behind the one before, so they can only be earned in that order. Bow (town NPC) and spell (shrine) are combat abilities with gates:false. Grapple range is the kit default of 13 tiles. Every name is original.",
+ "tuning": {
+  "lockLoopShare": 0.45
+ },
+ "zones": [
+  {
+   "id": "mossbound",
+   "name": "Mossbound Ruins",
+   "glyph": "m",
+   "tier": 0,
+   "rooms": 31,
+   "env": "Moss",
+   "biome": "cavern",
+   "kit": "mossbound-ruins",
+   "links": [
+    "cinderwick",
+    "fungal"
+   ],
+   "requires": [],
+   "grants": [
+    {
+     "ability": "dash",
+     "via": "shrine",
+     "name": "Shrine of the Quickened Root"
+    }
+   ],
+   "darkShare": 0.2,
+   "hazards": {
+    "SPIKES": 1
+   },
+   "roster": [
+    {
+     "name": "Moss Creeper",
+     "ai": "crawler",
+     "hp": 15,
+     "scaling": "early125",
+     "shellShards": 2,
+     "rosaries": [
+      0,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 4
+    },
+    {
+     "name": "Lichen Fly",
+     "ai": "flyer",
+     "hp": 15,
+     "scaling": "early125",
+     "shellShards": 2,
+     "rosaries": [
+      0,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 3
+    },
+    {
+     "name": "Ruin Hopper",
+     "ai": "hopper",
+     "hp": 20,
+     "scaling": "early125",
+     "shellShards": 3,
+     "rosaries": [
+      3,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 2
+    },
+    {
+     "name": "Rootbound Sentry",
+     "ai": "charger",
+     "hp": 32,
+     "scaling": "steep",
+     "shellShards": 6,
+     "rosaries": [
+      4,
+      1,
+      0
+     ],
+     "contact": 1,
+     "weight": 1
+    }
+   ],
+   "boss": {
+    "name": "The Mossback Warden",
+    "ai": "boss_warden",
+    "hp": 420,
+    "contact": 1,
+    "phases": 2,
+    "scaling": "early150"
+   }
+  },
+  {
+   "id": "cinderwick",
+   "name": "Cinderwick",
+   "glyph": "c",
+   "tier": 1,
+   "rooms": 25,
+   "env": "Metal",
+   "biome": "bellfort",
+   "kit": "amber-foundry",
+   "town": true,
+   "links": [
+    "mossbound",
+    "fungal",
+    "cistern",
+    "archive"
+   ],
+   "requires": [
+    "dash"
+   ],
+   "direction": "top",
+   "grants": [
+    {
+     "ability": "walljump",
+     "via": "pickup",
+     "name": "Clinging Spurs"
+    },
+    {
+     "ability": "bow",
+     "via": "npc",
+     "name": "Orrin the Fletcher",
+     "gates": false
+    }
+   ],
+   "density": 0.35,
+   "darkShare": 0.1,
+   "hazards": {
+    "SPIKES": 2,
+    "STEAM": 1
+   },
+   "roster": [
+    {
+     "name": "Soot Mite",
+     "ai": "crawler",
+     "hp": 25,
+     "scaling": "flat80",
+     "shellShards": 3,
+     "rosaries": [
+      3,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 3
+    },
+    {
+     "name": "Bellows Bat",
+     "ai": "flyer",
+     "hp": 25,
+     "scaling": "flat80",
+     "shellShards": 2,
+     "rosaries": [
+      0,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 3
+    },
+    {
+     "name": "Slag Thrower",
+     "ai": "thrower",
+     "hp": 40,
+     "scaling": "late70",
+     "shellShards": 4,
+     "rosaries": [
+      5,
+      1,
+      0
+     ],
+     "contact": 1,
+     "weight": 1
+    }
+   ]
+  },
+  {
+   "id": "fungal",
+   "name": "Sporelight Grotto",
+   "glyph": "f",
+   "tier": 1,
+   "rooms": 33,
+   "env": "Grass",
+   "biome": "thicket",
+   "kit": "fungal-grotto",
+   "links": [
+    "mossbound",
+    "cinderwick"
+   ],
+   "requires": [
+    "dash"
+   ],
+   "direction": "left",
+   "darkShare": 0.3,
+   "hazards": {
+    "SPIKES": 2,
+    "ACID": 1
+   },
+   "roster": [
+    {
+     "name": "Sporeling",
+     "ai": "crawler",
+     "hp": 28,
+     "scaling": "flat80",
+     "shellShards": 2,
+     "rosaries": [
+      0,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 4
+    },
+    {
+     "name": "Cap Hopper",
+     "ai": "hopper",
+     "hp": 32,
+     "scaling": "flat80",
+     "shellShards": 3,
+     "rosaries": [
+      3,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 3
+    },
+    {
+     "name": "Puffball Spitter",
+     "ai": "spitter",
+     "hp": 30,
+     "scaling": "flat80",
+     "shellShards": 3,
+     "rosaries": [
+      0,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 2
+    },
+    {
+     "name": "Gill Wing",
+     "ai": "flyer",
+     "hp": 26,
+     "scaling": "flat80",
+     "shellShards": 2,
+     "rosaries": [
+      0,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 2
+    },
+    {
+     "name": "Gillback Brute",
+     "ai": "charger",
+     "hp": 70,
+     "scaling": "none",
+     "shellShards": 7,
+     "rosaries": [
+      6,
+      2,
+      0
+     ],
+     "contact": 2,
+     "weight": 1
+    }
+   ],
+   "boss": {
+    "name": "The Mycelial Matron",
+    "ai": "boss_matron",
+    "hp": 650,
+    "contact": 2,
+    "phases": 2,
+    "scaling": "early140"
+   }
+  },
+  {
+   "id": "cistern",
+   "name": "The Drowned Cistern",
+   "glyph": "d",
+   "tier": 2,
+   "rooms": 35,
+   "env": "ShallowWater",
+   "biome": "waterworks",
+   "kit": "drowned-cistern",
+   "links": [
+    "cinderwick",
+    "catacombs",
+    "archive"
+   ],
+   "requires": [
+    "walljump"
+   ],
+   "direction": "right",
+   "grants": [
+    {
+     "ability": "doublejump",
+     "via": "boss"
+    },
+    {
+     "ability": "spell",
+     "via": "shrine",
+     "name": "Shrine of the Undertow Sigil",
+     "gates": false
+    }
+   ],
+   "darkShare": 0.55,
+   "hazards": {
+    "SPIKES": 2,
+    "ZAP": 1
+   },
+   "roster": [
+    {
+     "name": "Silt Crawler",
+     "ai": "wallcrawler",
+     "hp": 40,
+     "scaling": "flat80",
+     "shellShards": 3,
+     "rosaries": [
+      4,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 3
+    },
+    {
+     "name": "Drip Wisp",
+     "ai": "flyer",
+     "hp": 35,
+     "scaling": "flat80",
+     "shellShards": 2,
+     "rosaries": [
+      0,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 3
+    },
+    {
+     "name": "Sluice Crab",
+     "ai": "charger",
+     "hp": 55,
+     "scaling": "late70",
+     "shellShards": 4,
+     "rosaries": [
+      5,
+      1,
+      0
+     ],
+     "contact": 1,
+     "weight": 2
+    },
+    {
+     "name": "Lamprey Spitter",
+     "ai": "spitter",
+     "hp": 45,
+     "scaling": "flat80",
+     "shellShards": 3,
+     "rosaries": [
+      0,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 2
+    },
+    {
+     "name": "Valve Knight",
+     "ai": "knight",
+     "hp": 90,
+     "scaling": "late70",
+     "shellShards": 6,
+     "rosaries": [
+      6,
+      3,
+      0
+     ],
+     "contact": 2,
+     "weight": 1
+    }
+   ],
+   "boss": {
+    "name": "The Sluice Abbess",
+    "ai": "boss_abbess",
+    "hp": 900,
+    "contact": 2,
+    "phases": 3,
+    "scaling": "early140"
+   }
+  },
+  {
+   "id": "catacombs",
+   "name": "Violet Catacombs",
+   "glyph": "v",
+   "tier": 3,
+   "rooms": 35,
+   "env": "Dust",
+   "biome": "abyss",
+   "kit": "violet-catacombs",
+   "links": [
+    "cistern",
+    "mossbound"
+   ],
+   "requires": [
+    "doublejump"
+   ],
+   "direction": "bot",
+   "grants": [
+    {
+     "ability": "grapple",
+     "via": "shrine",
+     "name": "Shrine of the Amethyst Tether"
+    }
+   ],
+   "darkShare": 0.65,
+   "hazards": {
+    "SPIKES": 3,
+    "COAL_SPIKES": 1
+   },
+   "roster": [
+    {
+     "name": "Bone Mite",
+     "ai": "crawler",
+     "hp": 50,
+     "scaling": "late70",
+     "shellShards": 3,
+     "rosaries": [
+      0,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 3
+    },
+    {
+     "name": "Crypt Bat",
+     "ai": "flyer",
+     "hp": 50,
+     "scaling": "late70",
+     "shellShards": 3,
+     "rosaries": [
+      0,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 3
+    },
+    {
+     "name": "Amethyst Crawler",
+     "ai": "wallcrawler",
+     "hp": 60,
+     "scaling": "late70",
+     "shellShards": 4,
+     "rosaries": [
+      4,
+      1,
+      0
+     ],
+     "contact": 1,
+     "weight": 2
+    },
+    {
+     "name": "Ossuary Thrower",
+     "ai": "thrower",
+     "hp": 75,
+     "scaling": "late70",
+     "shellShards": 5,
+     "rosaries": [
+      6,
+      2,
+      0
+     ],
+     "contact": 1,
+     "weight": 2
+    },
+    {
+     "name": "Grave Knight",
+     "ai": "knight",
+     "hp": 130,
+     "scaling": "none",
+     "shellShards": 9,
+     "rosaries": [
+      9,
+      3,
+      0
+     ],
+     "contact": 2,
+     "weight": 1
+    }
+   ],
+   "boss": {
+    "name": "The Hollow Reliquary",
+    "ai": "boss_reliquary",
+    "hp": 1150,
+    "contact": 2,
+    "phases": 3,
+    "scaling": "early125"
+   }
+  },
+  {
+   "id": "archive",
+   "name": "The Frozen Archive",
+   "glyph": "a",
+   "tier": 4,
+   "rooms": 36,
+   "env": "Bell",
+   "biome": "citadel",
+   "kit": "frozen-archive",
+   "links": [
+    "cinderwick",
+    "cistern"
+   ],
+   "requires": [
+    "grapple"
+   ],
+   "direction": "top",
+   "darkShare": 0.2,
+   "hazards": {
+    "SPIKES": 3,
+    "ZAP": 1
+   },
+   "roster": [
+    {
+     "name": "Rime Moth",
+     "ai": "flyer",
+     "hp": 70,
+     "scaling": "late70",
+     "shellShards": 4,
+     "rosaries": [
+      0,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 3
+    },
+    {
+     "name": "Index Wraith",
+     "ai": "caster",
+     "hp": 75,
+     "scaling": "late70",
+     "shellShards": 5,
+     "rosaries": [
+      6,
+      2,
+      0
+     ],
+     "contact": 1,
+     "weight": 2
+    },
+    {
+     "name": "Frost Sentry",
+     "ai": "charger",
+     "hp": 95,
+     "scaling": "late70",
+     "shellShards": 5,
+     "rosaries": [
+      6,
+      2,
+      0
+     ],
+     "contact": 2,
+     "weight": 2
+    },
+    {
+     "name": "Quill Drifter",
+     "ai": "hopper",
+     "hp": 80,
+     "scaling": "late70",
+     "shellShards": 4,
+     "rosaries": [
+      0,
+      0,
+      0
+     ],
+     "contact": 1,
+     "weight": 2
+    },
+    {
+     "name": "Glacier Knight",
+     "ai": "knight",
+     "hp": 160,
+     "scaling": "none",
+     "shellShards": 10,
+     "rosaries": [
+      12,
+      4,
+      0
+     ],
+     "contact": 2,
+     "weight": 1
+    }
+   ],
+   "boss": {
+    "name": "The Frozen Archivist",
+    "ai": "boss_archivist",
+    "hp": 1700,
+    "contact": 2,
+    "phases": 3,
+    "scaling": "none"
+   }
+  }
+ ],
+ "tokenGate": {
+  "zone": "archive",
+  "from": [
+   "mossbound",
+   "cinderwick",
+   "fungal",
+   "cistern",
+   "catacombs"
+  ],
+  "note": "every link into the Frozen Archive also needs one token from a shrine room in each of the other five zones"
+ }
+}

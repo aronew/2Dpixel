@@ -1,0 +1,335 @@
+// Placeholder enemies and bosses, drawn in code per archetype and tinted per biome. Every creature is
+// posed frame by frame (legs, wings, wind-ups, lunges), outlined and shaded, with a separate glow sheet
+// for eyes and cores so they read in dark rooms.
+import { Raster, sheetOf } from './raster.js';
+import { hex, mixc, toHex } from '../core/util.js';
+
+const OL = '#0b0a10';
+export const PAL = {
+  'mossbound-ruins': { sh: '#56622f', shL: '#86944a', shH: '#bccb70', shD: '#2c3519', belly: '#cbbb8c', eye: '#efff9e', acc: '#d9ff9a' },
+  'fungal-grotto': { sh: '#8d4a66', shL: '#c77b99', shH: '#f4b0c9', shD: '#4c2338', belly: '#ead6c2', eye: '#ffc0e4', acc: '#ff9fd0' },
+  'drowned-cistern': { sh: '#2f6159', shL: '#4f9083', shH: '#93d4c4', shD: '#173531', belly: '#b9cbb2', eye: '#9ffbee', acc: '#8ff7e8' },
+  'frozen-archive': { sh: '#6c8ca1', shL: '#a6c6d8', shH: '#e4f4fc', shD: '#394e5e', belly: '#d9e5eb', eye: '#c8f0ff', acc: '#bfe8ff' },
+  'violet-catacombs': { sh: '#4c3663', shL: '#7c5c9d', shH: '#b892e2', shD: '#25193b', belly: '#d8cdb6', eye: '#e2a8ff', acc: '#d59bff' },
+  'amber-foundry': { sh: '#6c4b25', shL: '#a9773b', shH: '#e2a85a', shD: '#3b2713', belly: '#cba97b', eye: '#ffc15a', acc: '#ffb347' },
+};
+const rad = (d) => (d * Math.PI) / 180;
+const S = Math.sin, Cc = Math.cos;
+
+function frame(w, h) { return { R: new Raster(w, h), E: new Raster(w, h) }; }
+function finish(f) { f.R.outline(OL); f.R.shade(1.22, 0.74); return f; }
+function rot90(r, k) {   // rotate a square raster by k * 90 degrees clockwise
+  let src = r;
+  for (let n = 0; n < (k & 3); n++) { const o = new Raster(src.h, src.w); for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue; const nx = src.h - 1 - y, ny = x; const j = (ny * o.w + nx) * 4; o.d.set(src.d.subarray(i, i + 4), j); o.tag[ny * o.w + nx] = src.tag[y * src.w + x]; } src = o; }
+  return src;
+}
+function legs(R, pts, col, w = 2) { for (const p of pts) R.stroke(p, w, Math.max(1, w - 1), col, 4); }
+
+// ---------- regular archetypes ----------
+function crawler(P, t, pose) {   // low shelled grub, faces right. 44x28, anchor bottom centre
+  const f = frame(44, 28); const { R, E } = f; const b = pose === 'hurt' ? 2 : Math.round(S(t * Math.PI * 2) * 0.6);
+  const ph = t * Math.PI * 2; const base = 26;
+  for (let i = 0; i < 3; i++) { const x = 14 + i * 8, sw = S(ph + i * 2.1) * 3; legs(R, [[[x, base - 6], [x + sw - 2, base - 2], [x + sw - 3, base]]], P.shD, 2); }
+  R.ellipse(22, base - 9 + b, 15, 8.5, P.sh, 2); R.ellipse(22, base - 11 + b, 12, 6, P.shL, 2);
+  for (let i = 0; i < 4; i++) R.line(13 + i * 6, base - 16 + b, 11 + i * 6, base - 4 + b, P.shD);
+  R.ellipse(18, base - 14 + b, 6, 2, P.shH, 2);
+  R.ellipse(35, base - 6 + b, 5.5, 4.5, P.belly, 2); R.px(38, base - 7 + b, P.eye, 6); R.px(38, base - 6 + b, P.eye, 6); E.px(38, base - 7 + b, P.eye); E.px(38, base - 6 + b, P.eye);
+  R.line(39, base - 9 + b, 43, base - 13 + b, P.shD); R.line(38, base - 10 + b, 41, base - 15 + b, P.shD);
+  return finish(f);
+}
+function wallcrawler(P, t, pose) {   // spiked crawler, square frame so it can be rotated onto walls/ceilings
+  const f = frame(44, 44); const { R, E } = f; const ph = t * Math.PI * 2; const base = 42; const b = pose === 'hurt' ? 2 : 0;
+  for (let i = 0; i < 4; i++) { const x = 10 + i * 7, sw = S(ph + i * 1.7) * 3; legs(R, [[[x, base - 5], [x + sw - 2, base - 2], [x + sw - 2, base]]], P.shD, 2); }
+  R.ellipse(21, base - 8 + b, 15, 7.5, P.sh, 2); R.ellipse(21, base - 10 + b, 12, 5, P.shL, 2);
+  for (let i = 0; i < 4; i++) { const x = 12 + i * 6; R.poly([[x - 2, base - 13 + b], [x + 1, base - 22 - (i % 2) * 4 + b], [x + 3, base - 13 + b]], P.shH, 7); E.poly([[x, base - 14 + b], [x + 1, base - 20 - (i % 2) * 4 + b], [x + 2, base - 14 + b]], mixc(hex(P.acc), [0, 0, 0], 0.55)); }
+  R.ellipse(35, base - 6 + b, 5, 4, P.belly, 2); R.px(38, base - 7 + b, P.eye, 6); E.px(38, base - 7 + b, P.eye); E.px(38, base - 6 + b, P.eye); R.px(38, base - 6 + b, P.eye, 6);
+  return finish(f);
+}
+function flyer(P, t, pose) {   // winged bug, 46x40, anchor centre-bottom of body
+  const f = frame(46, 40); const { R, E } = f; const ph = t * Math.PI * 2; const flap = pose === 'windup' ? -1 : pose === 'dive' ? 0.2 : S(ph * 2);
+  const cy = 20 + (pose === 'hurt' ? 1 : Math.round(S(ph) * 1.2));
+  const wing = (dx, back) => { const a = rad(-60 + flap * 55); const L = 17; const x1 = 20 + dx + Cc(a) * L * 0.4, y1 = cy - 4 - S(-a) * L; R.poly([[20 + dx, cy - 4], [x1 - 6, y1 + 1], [x1 + 2, y1 - 2], [24 + dx, cy - 3]], back ? mixc(hex(P.shH), hex(P.sh), 0.5) : P.shH, 8); };
+  wing(-4, true);
+  legs(R, [[[19, cy + 5], [17, cy + 10], [15, cy + 12]], [[24, cy + 5], [24, cy + 11], [22, cy + 13]]], P.shD, 1);
+  R.ellipse(22, cy + 1, 10, 7, P.sh, 2); R.ellipse(21, cy - 1, 8, 4.5, P.shL, 2);
+  R.poly([[12, cy + 2], [4, cy + 4 + (pose === 'dive' ? 2 : 0)], [13, cy + 5]], P.shD, 2);   // stinger tail
+  R.ellipse(32, cy + 1, 6, 5.5, P.belly, 2); R.rect(34, cy - 1, 2, 2, P.eye, 6); E.rect(34, cy - 1, 2, 2, P.eye);
+  R.line(35, cy + 4, 40, cy + 6 + (pose === 'dive' ? 2 : 0), P.shD); R.line(34, cy + 5, 38, cy + 8, P.shD);
+  wing(2, false);
+  return finish(f);
+}
+function hopper(P, t, pose) {   // squat leaper, 42x40
+  const f = frame(42, 40); const { R, E } = f; const base = 38;
+  const cr = pose === 'crouch' ? 5 : pose === 'jump' ? -4 : pose === 'land' ? 3 : Math.round(S(t * Math.PI * 2) * 1);
+  const stretch = pose === 'jump' ? 4 : 0;
+  // hind legs
+  if (pose === 'jump') { legs(R, [[[14, base - 12], [8, base - 6], [4, base - 1]]], P.shD, 4); }
+  else { legs(R, [[[14, base - 10 + cr], [6, base - 9 + cr * 0.5], [10, base - 1], [15, base]]], P.shD, 4); }
+  legs(R, [[[28, base - 9 + cr], [31, base - 4], [31, base]]], P.shD, 3);
+  R.ellipse(20, base - 14 + cr - stretch / 2, 13, 10 + stretch / 2, P.sh, 2); R.ellipse(19, base - 17 + cr - stretch, 10, 6, P.shL, 2);
+  R.ellipse(16, base - 21 + cr - stretch, 5, 2, P.shH, 2);
+  R.ellipse(30, base - 12 + cr - stretch / 2, 7, 6, P.belly, 2);
+  R.rect(32, base - 16 + cr - stretch, 3, 3, P.eye, 6); E.rect(32, base - 16 + cr - stretch, 3, 3, P.eye);
+  R.rect(28, base - 25 + cr - stretch, 2, 5, P.shD, 2); R.rect(22, base - 26 + cr - stretch, 2, 6, P.shD, 2);
+  return finish(f);
+}
+function spitter(P, t, pose) {   // rooted sac creature that lobs globs, 44x46
+  const f = frame(44, 46); const { R, E } = f; const base = 45; const inf = pose === 'windup' ? 3 + t * 3 : pose === 'spit' ? -2 : S(t * Math.PI * 2) * 1.2;
+  for (let i = 0; i < 5; i++) R.stroke([[10 + i * 6, base], [12 + i * 5, base - 6]], 3, 2, P.shD, 4);
+  R.ellipse(22, base - 15, 13 + inf * 0.6, 13 + inf, P.sh, 2); R.ellipse(20, base - 19 - inf * 0.5, 9 + inf * 0.4, 8 + inf * 0.5, P.shL, 2);
+  for (let i = 0; i < 4; i++) { const a = rad(200 + i * 40); R.ellipse(22 + Cc(a) * 10, base - 15 + S(a) * 10, 2, 2, P.shH, 7); E.px(22 + Cc(a) * 10, base - 15 + S(a) * 10, mixc(hex(P.acc), [0, 0, 0], 0.4)); }
+  const my = base - 28 - inf; R.ellipse(22, my, pose === 'spit' ? 7 : 5, pose === 'spit' ? 5 : 3, P.shD, 2); R.ellipse(22, my, pose === 'spit' ? 5 : 3, pose === 'spit' ? 3 : 1.5, P.acc, 6); E.ellipse(22, my, pose === 'spit' ? 5 : 3, pose === 'spit' ? 3 : 1.5, P.acc);
+  R.rect(15, base - 21, 2, 2, P.eye, 6); R.rect(27, base - 21, 2, 2, P.eye, 6); E.rect(15, base - 21, 2, 2, P.eye); E.rect(27, base - 21, 2, 2, P.eye);
+  return finish(f);
+}
+function charger(P, t, pose) {   // horned heavy beetle, 64x44
+  const f = frame(64, 44); const { R, E } = f; const base = 42; const ph = t * Math.PI * 2;
+  const low = pose === 'charge' ? 5 : pose === 'windup' ? -3 : pose === 'stun' ? 3 : 0; const sp = pose === 'charge' ? 2.2 : 1;
+  for (let i = 0; i < 3; i++) { const x = 18 + i * 11, sw = S(ph * sp + i * 2.1) * (pose === 'charge' ? 6 : 3); legs(R, [[[x, base - 10], [x + sw - 3, base - 5], [x + sw - 5, base]]], P.shD, 3); }
+  R.ellipse(28, base - 17 + low * 0.3, 20, 13, P.sh, 2); R.ellipse(26, base - 21 + low * 0.3, 16, 8, P.shL, 2); R.ellipse(22, base - 25 + low * 0.3, 8, 2.5, P.shH, 2);
+  R.line(28, base - 30, 28, base - 6, P.shD);
+  const hx = 46, hy = base - 14 + low;
+  R.ellipse(hx, hy, 8, 7, P.belly, 2);
+  R.poly([[hx + 2, hy - 4], [hx + 17, hy - 12 - low * 0.8], [hx + 7, hy + 1]], P.shH, 7);   // horn
+  R.rect(hx + 3, hy - 2, 2, 2, P.eye, 6); E.rect(hx + 3, hy - 2, 2, 2, P.eye);
+  if (pose === 'stun') { for (let i = 0; i < 3; i++) E.px(hx - 2 + i * 4, hy - 12 - (i % 2) * 2, P.acc); }
+  return finish(f);
+}
+function knight(P, t, pose) {   // shielded bug knight with a long blade, 64x64, anchor bottom centre (32)
+  const f = frame(64, 64); const { R, E } = f; const base = 62; const ph = t * Math.PI * 2;
+  const walk = pose === 'walk'; const sw = walk ? S(ph) * 5 : 0; const lunge = pose === 'slash' ? 6 : pose === 'windup' ? -4 : 0; const cr = pose === 'leap' ? -2 : pose === 'land' ? 4 : 0;
+  const hipY = base - 16 + cr, hipX = 30 + lunge * 0.5;
+  legs(R, [[[hipX - 2, hipY], [hipX - 4 - sw, hipY + 8], [hipX - 3 - sw, base]], [[hipX + 3, hipY], [hipX + 5 + sw, hipY + 8], [hipX + 6 + sw, base]]], P.shD, 4);
+  // cape
+  R.poly([[hipX - 6, hipY - 22], [hipX - 14 - (walk ? 2 : 0), hipY + 6], [hipX - 2, hipY + 2]], mixc(hex(P.shD), [20, 10, 20], 0.4), 3);
+  R.ellipse(hipX, hipY - 10, 9, 12, P.sh, 2); R.ellipse(hipX - 1, hipY - 13, 7, 8, P.shL, 2);
+  // head with horned helm
+  const hx = hipX + 3 + lunge * 0.3, hy = hipY - 26;
+  R.ellipse(hx, hy, 7, 7, P.belly, 2); R.poly([[hx - 6, hy - 3], [hx - 12, hy - 13], [hx - 3, hy - 6]], P.shH, 7); R.poly([[hx + 4, hy - 5], [hx + 9, hy - 14], [hx + 7, hy - 3]], P.shH, 7);
+  R.rect(hx + 1, hy - 1, 5, 2, '#141018', 2); R.rect(hx + 3, hy - 1, 2, 2, P.eye, 6); E.rect(hx + 3, hy - 1, 2, 2, P.eye);
+  // blade arm
+  let a = pose === 'windup' ? -150 : pose === 'slash' ? 15 : pose === 'leap' ? -110 : -40; if (walk) a += S(ph) * 6;
+  const sx = hipX + 5, sy = hipY - 18; const ex = sx + Cc(rad(a)) * 22, ey = sy + S(rad(a)) * 22;
+  R.stroke([[sx, sy], [sx + Cc(rad(a)) * 6, sy + S(rad(a)) * 6]], 4, 3, P.shD, 4);
+  R.line(sx + Cc(rad(a)) * 5, sy + S(rad(a)) * 5, ex, ey, '#d8dee6', 2, 7); R.line(sx + Cc(rad(a)) * 6, sy + S(rad(a)) * 6 + 1, ex, ey + 1, '#8792a0', 1, 7);
+  // shield on the front arm
+  if (pose !== 'slash') { const shx = hipX + 9 + (pose === 'block' ? 4 : 0), shy = hipY - 12; R.ellipse(shx, shy, 4, 9, P.shH, 7); R.ellipse(shx + 1, shy, 2, 6, P.sh, 7); }
+  return finish(f);
+}
+function thrower(P, t, pose) {   // hunched lobber, 48x52
+  const f = frame(48, 52); const { R, E } = f; const base = 50; const ph = t * Math.PI * 2; const walk = pose === 'walk'; const sw = walk ? S(ph) * 4 : 0;
+  legs(R, [[[20, base - 14], [18 - sw, base - 6], [18 - sw, base]], [[26, base - 14], [28 + sw, base - 6], [29 + sw, base]]], P.shD, 4);
+  R.ellipse(23, base - 22, 11, 11, P.sh, 2); R.ellipse(20, base - 26, 9, 6, P.shL, 2); R.ellipse(16, base - 29, 5, 2, P.shH, 2);
+  R.ellipse(32, base - 22, 6, 5, P.belly, 2); R.rect(34, base - 24, 2, 2, P.eye, 6); E.rect(34, base - 24, 2, 2, P.eye);
+  const a = pose === 'windup' ? -160 : pose === 'throw' ? -20 : -70 + S(ph) * 5; const sx = 22, sy = base - 28; const ex = sx + Cc(rad(a)) * 15, ey = sy + S(rad(a)) * 15;
+  R.stroke([[sx, sy], [ex, ey]], 4, 3, P.shD, 4);
+  if (pose === 'windup') { R.ellipse(ex, ey, 4, 4, P.acc, 6); E.ellipse(ex, ey, 3, 3, P.acc); }
+  return finish(f);
+}
+function caster(P, t, pose) {   // floating robed wraith, 46x58
+  const f = frame(46, 58); const { R, E } = f; const ph = t * Math.PI * 2; const by = Math.round(S(ph) * 2);
+  const robe = [[23, 12 + by], [10, 44 + by], [14 + S(ph * 2) * 2, 54 + by], [20, 48 + by], [26, 55 + by], [31 - S(ph * 2) * 2, 50 + by], [36, 44 + by]];
+  R.poly(robe, P.sh, 2); R.poly([[23, 14 + by], [15, 40 + by], [31, 40 + by]], P.shL, 2);
+  R.ellipse(23, 13 + by, 8, 8, P.shD, 2); R.ellipse(23, 15 + by, 5, 5, '#120e16', 2);
+  R.rect(20, 14 + by, 2, 2, P.eye, 6); R.rect(25, 14 + by, 2, 2, P.eye, 6); E.rect(20, 14 + by, 2, 2, P.eye); E.rect(25, 14 + by, 2, 2, P.eye);
+  const cast = pose === 'cast'; const ax = cast ? 40 : 34, ay = cast ? 22 + by : 30 + by;
+  R.stroke([[29, 24 + by], [ax, ay]], 3, 2, P.sh, 4); R.stroke([[17, 24 + by], [8, 30 + by]], 3, 2, P.sh, 4);
+  const orb = cast ? 4.5 : 2.5; R.ellipse(ax + 2, ay - 1, orb, orb, P.acc, 6); E.ellipse(ax + 2, ay - 1, orb, orb, P.acc); E.px(ax + 2, ay - 1, '#ffffff');
+  R.ellipse(23, 32 + by, 3, 3, P.acc, 6); E.ellipse(23, 32 + by, 3, 3, P.acc);
+  return finish(f);
+}
+
+const ARCH = {
+  crawler: { fn: crawler, anims: { walk: ['walk', 4, 8], hurt: ['hurt', 1, 1] } },
+  wallcrawler: { fn: wallcrawler, anims: { walk: ['walk', 4, 8], hurt: ['hurt', 1, 1] }, rot: true },
+  flyer: { fn: flyer, anims: { fly: ['fly', 4, 12], windup: ['windup', 1, 1], dive: ['dive', 2, 10], hurt: ['hurt', 1, 1] } },
+  hopper: { fn: hopper, anims: { idle: ['idle', 4, 4], crouch: ['crouch', 1, 1], jump: ['jump', 1, 1], land: ['land', 1, 1], hurt: ['land', 1, 1] } },
+  spitter: { fn: spitter, anims: { idle: ['idle', 4, 5], windup: ['windup', 3, 6], spit: ['spit', 1, 1], hurt: ['spit', 1, 1] } },
+  charger: { fn: charger, anims: { walk: ['walk', 4, 7], windup: ['windup', 2, 10], charge: ['charge', 4, 16], stun: ['stun', 1, 1], hurt: ['stun', 1, 1] } },
+  knight: { fn: knight, anims: { idle: ['idle', 2, 2], walk: ['walk', 6, 9], windup: ['windup', 1, 1], slash: ['slash', 1, 1], block: ['block', 1, 1], leap: ['leap', 1, 1], land: ['land', 1, 1], hurt: ['land', 1, 1] } },
+  thrower: { fn: thrower, anims: { idle: ['idle', 3, 4], walk: ['walk', 4, 7], windup: ['windup', 1, 1], throw: ['throw', 1, 1], hurt: ['idle', 1, 1] } },
+  caster: { fn: caster, anims: { float: ['float', 6, 6], cast: ['cast', 2, 6], hurt: ['float', 1, 1] } },
+};
+
+export function buildEnemy(ai, biome) {
+  const A = ARCH[ai] || ARCH.crawler; const P = PAL[biome] || PAL['mossbound-ruins'];
+  const frames = [], glows = [], anims = {};
+  for (const [name, [pose, n, fps]] of Object.entries(A.anims)) {
+    anims[name] = { start: frames.length, n, fps, loop: n > 1 };
+    for (let i = 0; i < n; i++) { const f = A.fn(P, i / n, pose); frames.push(f.R); glows.push(f.E); }
+  }
+  let rotStarts = null;
+  if (A.rot) {   // three extra copies rotated onto right wall, ceiling, left wall
+    const n = frames.length; rotStarts = [0];
+    for (let k = 1; k < 4; k++) { rotStarts.push(frames.length); for (let i = 0; i < n; i++) { frames.push(rot90(frames[i], 4 - k)); glows.push(rot90(glows[i], 4 - k)); } }
+  }
+  const s = sheetOf(frames, 8), g = sheetOf(glows, 8);
+  const w = frames[0].w, h = frames[0].h;
+  return { sheet: { ...s, ax: Math.floor(w / 2), ay: h - 1 }, glow: { ...g, ax: Math.floor(w / 2), ay: h - 1 }, anims, rotStarts, w, h };
+}
+
+// ---------- bosses ----------
+function warden(P, t, pose) {   // The Mossback Warden: a towering moss-backed beetle knight with a stone maul
+  const f = frame(150, 120); const { R, E } = f; const base = 118; const ph = t * Math.PI * 2;
+  const walk = pose === 'walk'; const sw = walk ? S(ph) * 7 : 0; const cr = pose === 'windup' ? 6 : pose === 'slam' ? 8 : pose === 'leap' ? -6 : pose === 'stagger' ? 10 : 0;
+  const lean = pose === 'charge' ? 14 : pose === 'windup' ? -6 : 0;
+  const hipX = 68 + lean * 0.4, hipY = base - 30 + cr;
+  legs(R, [[[hipX - 12, hipY], [hipX - 18 - sw, hipY + 16], [hipX - 16 - sw, base]], [[hipX + 10, hipY], [hipX + 16 + sw, hipY + 15], [hipX + 18 + sw, base]]], P.shD, 9);
+  R.ellipse(hipX - 17 - sw, base - 2, 8, 3, P.shD, 4); R.ellipse(hipX + 19 + sw, base - 2, 8, 3, P.shD, 4);
+  // carapace with moss mantle
+  R.ellipse(hipX - 4 + lean * 0.3, hipY - 26, 36, 30, P.sh, 2); R.ellipse(hipX - 8 + lean * 0.3, hipY - 34, 28, 20, P.shL, 2);
+  for (let i = 0; i < 7; i++) { const x = hipX - 34 + i * 10 + lean * 0.3; R.ellipse(x, hipY - 52 + Math.abs(i - 3) * 4, 7, 5, mixc(hex(P.shH), [90, 140, 60], 0.35), 7); }
+  for (let i = 0; i < 9; i++) { const x = hipX - 34 + i * 8 + lean * 0.3; R.stroke([[x, hipY - 10], [x - 2, hipY - 2 + (i % 3) * 3]], 3, 1, mixc(hex(P.shL), [60, 100, 40], 0.4), 3); }
+  R.line(hipX - 4 + lean * 0.3, hipY - 56, hipX - 4 + lean * 0.3, hipY - 2, P.shD, 2);
+  // head
+  const hx = hipX + 30 + lean, hy = hipY - 24 + cr * 0.3;
+  R.ellipse(hx, hy, 13, 12, P.belly, 2); R.ellipse(hx + 2, hy + 2, 9, 7, mixc(hex(P.belly), [0, 0, 0], 0.25), 2);
+  R.poly([[hx - 6, hy - 9], [hx + 12, hy - 36], [hx + 6, hy - 8]], P.shH, 7);   // great horn
+  R.rect(hx + 4, hy - 4, 4, 3, P.eye, 6); R.rect(hx + 10, hy - 3, 3, 3, P.eye, 6); E.rect(hx + 4, hy - 4, 4, 3, P.eye); E.rect(hx + 10, hy - 3, 3, 3, P.eye);
+  // maul arm
+  const a = pose === 'windup' ? -125 : pose === 'slam' ? 60 : pose === 'leap' ? -100 : pose === 'charge' ? 20 : -20 + S(ph) * 4;
+  const sx = hipX + 18 + lean * 0.5, sy = hipY - 30; const ex = sx + Cc(rad(a)) * 34, ey = sy + S(rad(a)) * 34;
+  R.stroke([[sx, sy], [sx + Cc(rad(a)) * 14, sy + S(rad(a)) * 14]], 9, 7, P.shD, 4);
+  R.line(sx + Cc(rad(a)) * 12, sy + S(rad(a)) * 12, ex, ey, '#3b3326', 4, 4);
+  R.ellipse(ex, ey, 11, 11, '#6d6a5e', 7); R.ellipse(ex - 2, ey - 2, 7, 7, '#8f8b7c', 7);
+  for (let i = 0; i < 3; i++) { R.px(ex - 4 + i * 4, ey - 6 + (i % 2) * 8, mixc(hex(P.acc), [0, 0, 0], 0.3), 7); }
+  if (pose === 'stagger') { for (let i = 0; i < 4; i++) E.px(hx - 6 + i * 5, hy - 40 - (i % 2) * 3, P.acc); }
+  return finish(f);
+}
+function matron(P, t, pose) {   // The Mycelial Matron: a vast cap-crowned fungal queen with gilled skirts
+  const f = frame(150, 130); const { R, E } = f; const base = 128; const ph = t * Math.PI * 2;
+  const cr = pose === 'windup' ? 8 : pose === 'slam' ? 12 : pose === 'leap' ? -8 : pose === 'stagger' ? 12 : Math.round(S(ph) * 2);
+  const puff = pose === 'spit' ? 6 : pose === 'summon' ? 4 : 0;
+  // gilled skirt
+  for (let i = 0; i < 12; i++) { const x = 40 + i * 6; R.stroke([[75, base - 46 + cr], [x + S(ph + i) * 2, base]], 4, 6, i % 2 ? P.shD : P.sh, 3); }
+  R.ellipse(75, base - 40 + cr, 26, 22, P.sh, 2); R.ellipse(73, base - 46 + cr, 18, 14, P.belly, 2);
+  // arms
+  const arm = (dir) => { const a = pose === 'summon' ? -60 - dir * 30 : pose === 'spit' ? 10 : 30 + S(ph + dir) * 8; const sx = 75 + dir * 18, sy = base - 56 + cr; const ex = sx + dir * Cc(rad(a)) * 22, ey = sy + S(rad(a)) * 22; R.stroke([[sx, sy], [ex, ey]], 6, 3, P.shD, 4); R.ellipse(ex, ey, 4, 4, P.shL, 4); if (pose === 'summon') { E.ellipse(ex, ey, 3, 3, P.acc); } };
+  arm(-1); arm(1);
+  // head and cap
+  const hy = base - 72 + cr;
+  R.ellipse(75, hy, 11, 12, P.belly, 2); R.rect(68, hy - 2, 14, 4, '#1a1016', 2); R.rect(70, hy - 1, 3, 2, P.eye, 6); R.rect(78, hy - 1, 3, 2, P.eye, 6); E.rect(70, hy - 1, 3, 2, P.eye); E.rect(78, hy - 1, 3, 2, P.eye);
+  const cw = 56 + puff, ch = 22 + puff * 0.5;
+  R.ellipse(75, hy - 16, cw, ch, P.sh, 2); R.ellipse(73, hy - 21, cw - 8, ch - 8, P.shL, 2); R.ellipse(68, hy - 28, 20, 5, P.shH, 2);
+  for (let x = 22; x < 128; x += 3) R.px(x, hy - 2 - Math.abs(x - 75) * 0.12, P.shD, 2);
+  for (let i = 0; i < 9; i++) { const x = 30 + i * 11, y = hy - 22 - S(i * 1.7) * 7; R.ellipse(x, y, 3, 2, '#fff0f6', 7); E.ellipse(x, y, 2, 1, P.acc); }
+  if (pose === 'spit') { R.ellipse(75, hy + 7, 5, 4, P.acc, 6); E.ellipse(75, hy + 7, 5, 4, P.acc); }
+  return finish(f);
+}
+function abbess(P, t, pose) {   // The Sluice Abbess: a tall veiled sister with a hooked sluice-key staff
+  const f = frame(130, 130); const { R, E } = f; const base = 128; const ph = t * Math.PI * 2;
+  const lean = pose === 'dash' ? 16 : pose === 'slash' ? 10 : pose === 'windup' ? -6 : 0; const cr = pose === 'stagger' ? 10 : pose === 'cast' ? -4 : 0;
+  const cx = 60 + lean * 0.3;
+  const hem = [[cx - 22 - lean * 0.6, base], [cx - 6 + S(ph) * 3, base - 4], [cx + 6, base], [cx + 18 - lean * 0.2, base - 2]];
+  R.poly([[cx - 4 + lean * 0.5, base - 92 + cr], ...hem.reverse(), [cx + 12 + lean * 0.3, base - 60 + cr]], P.sh, 2);
+  R.poly([[cx + lean * 0.5, base - 90 + cr], [cx - 10 - lean * 0.4, base - 10], [cx + 8, base - 30]], P.shL, 2);
+  // veil + head
+  const hx = cx + 4 + lean * 0.6, hy = base - 96 + cr;
+  R.poly([[hx - 12, hy + 4], [hx - 2, hy - 16], [hx + 12, hy - 8], [hx + 14, hy + 20], [hx - 18, hy + 26]], P.shD, 2);
+  R.ellipse(hx + 3, hy - 1, 7, 8, P.belly, 2); R.rect(hx + 3, hy - 2, 5, 2, '#0e1a18', 2); R.rect(hx + 5, hy - 2, 2, 2, P.eye, 6); E.rect(hx + 5, hy - 2, 2, 2, P.eye);
+  R.poly([[hx - 4, hy - 10], [hx + 2, hy - 22], [hx + 9, hy - 10]], P.shH, 7);
+  // staff
+  const a = pose === 'windup' ? -150 : pose === 'slash' ? 25 : pose === 'dash' ? -10 : pose === 'cast' ? -95 : -80; const sx = cx + 10 + lean * 0.4, sy = base - 70 + cr;
+  const ex = sx + Cc(rad(a)) * 50, ey = sy + S(rad(a)) * 50, bx = sx - Cc(rad(a)) * 30, by2 = sy - S(rad(a)) * 30;
+  R.line(bx, by2, ex, ey, '#3a3328', 3, 4); R.ellipse(ex, ey, 6, 6, P.shH, 7); R.ellipse(ex, ey, 3, 3, P.acc, 6); E.ellipse(ex, ey, 4, 4, P.acc);
+  R.stroke([[ex, ey], [ex + Cc(rad(a + 90)) * 10, ey + S(rad(a + 90)) * 10], [ex + Cc(rad(a + 150)) * 12, ey + S(rad(a + 150)) * 12]], 3, 2, P.shH, 7);
+  // water veil glow at hem
+  for (let i = 0; i < 6; i++) E.px(cx - 18 + i * 7, base - 3 - (i % 2), mixc(hex(P.acc), [0, 0, 0], 0.4));
+  return finish(f);
+}
+function reliquary(P, t, pose) {   // The Hollow Reliquary: a floating ossuary cage of bone around an amethyst heart
+  const f = frame(140, 140); const { R, E } = f; const ph = t * Math.PI * 2; const by = Math.round(S(ph) * 3) + (pose === 'slam' ? 8 : pose === 'stagger' ? 6 : 0);
+  const cx = 70, cy = 66 + by; const open = pose === 'cast' ? 6 : 0;
+  // ribs
+  for (let i = 0; i < 7; i++) { const a = rad(-160 + i * 23.3); R.stroke([[cx, cy - 44 - open], [cx + Cc(a) * (36 + open), cy + S(a) * 30 - 10], [cx + Cc(a) * 28, cy + 36 + open]], 4, 3, P.belly, 7); }
+  R.ellipse(cx, cy, 16 + open, 18 + open, mixc(hex(P.acc), [0, 0, 0], 0.25), 6);
+  R.poly([[cx, cy - 18 - open], [cx + 11 + open, cy], [cx, cy + 20 + open], [cx - 11 - open, cy]], P.acc, 6); E.poly([[cx, cy - 15 - open], [cx + 9 + open, cy], [cx, cy + 17 + open], [cx - 9 - open, cy]], P.acc); E.ellipse(cx, cy, 4, 6, '#ffffff');
+  // skull crown
+  R.ellipse(cx, cy - 52 - open, 18, 15, P.belly, 2); R.ellipse(cx, cy - 46 - open, 12, 6, mixc(hex(P.belly), [0, 0, 0], 0.2), 2);
+  R.ellipse(cx - 7, cy - 54 - open, 5, 4, '#120c18', 2); R.ellipse(cx + 7, cy - 54 - open, 5, 4, '#120c18', 2); R.rect(cx - 8, cy - 55 - open, 2, 2, P.eye, 6); R.rect(cx + 6, cy - 55 - open, 2, 2, P.eye, 6); E.rect(cx - 8, cy - 55 - open, 2, 2, P.eye); E.rect(cx + 6, cy - 55 - open, 2, 2, P.eye);
+  for (let i = 0; i < 5; i++) { const x = cx - 16 + i * 8; R.poly([[x - 3, cy - 62 - open], [x, cy - 76 - (i % 2) * 6 - open], [x + 3, cy - 62 - open]], P.shH, 7); E.px(x, cy - 70 - open, mixc(hex(P.acc), [0, 0, 0], 0.4)); }
+  // dangling chains and crystals below
+  for (let i = 0; i < 4; i++) { const x = cx - 18 + i * 12; for (let k = 0; k < 14 + (i % 2) * 8; k += 2) R.px(x + S(ph + k * 0.3 + i) * 1.5, cy + 34 + k + open, P.shL, 4); R.poly([[x - 3, cy + 50 + (i % 2) * 8], [x, cy + 60 + (i % 2) * 8], [x + 3, cy + 50 + (i % 2) * 8]], P.acc, 6); }
+  return finish(f);
+}
+function archivist(P, t, pose) {   // The Frozen Archivist: a towering frost-robed scholar with a quill-lance and an open tome
+  const f = frame(140, 140); const { R, E } = f; const base = 138; const ph = t * Math.PI * 2;
+  const lean = pose === 'dash' ? 18 : pose === 'windup' ? -8 : pose === 'slam' ? 8 : 0; const cr = pose === 'stagger' ? 12 : pose === 'slam' ? 8 : 0;
+  const cx = 66 + lean * 0.3;
+  R.poly([[cx - 8 + lean * 0.4, base - 100 + cr], [cx - 34 - lean * 0.5, base], [cx - 10 + S(ph) * 3, base - 6], [cx + 6, base], [cx + 26 - lean * 0.2, base - 2], [cx + 16 + lean * 0.4, base - 96 + cr]], P.sh, 2);
+  R.poly([[cx + lean * 0.4, base - 98 + cr], [cx - 18, base - 10], [cx + 12, base - 40]], P.shL, 2);
+  for (let i = 0; i < 6; i++) R.poly([[cx - 30 + i * 10, base - 2], [cx - 27 + i * 10, base - 12 - (i % 3) * 4], [cx - 24 + i * 10, base - 2]], P.shH, 7);   // frost fringe
+  // mantle and hood
+  const hx = cx + 4 + lean * 0.6, hy = base - 104 + cr;
+  R.ellipse(hx - 2, hy + 14, 22, 12, P.shD, 2);
+  R.poly([[hx - 14, hy + 8], [hx - 6, hy - 18], [hx + 10, hy - 22], [hx + 16, hy + 6]], P.shL, 2); R.ellipse(hx + 3, hy - 2, 8, 9, '#0e1620', 2);
+  R.rect(hx, hy - 3, 3, 2, P.eye, 6); R.rect(hx + 6, hy - 3, 3, 2, P.eye, 6); E.rect(hx, hy - 3, 3, 2, P.eye); E.rect(hx + 6, hy - 3, 3, 2, P.eye);
+  for (let i = 0; i < 4; i++) R.poly([[hx - 8 + i * 6, hy - 18], [hx - 6 + i * 6, hy - 30 - (i % 2) * 5], [hx - 4 + i * 6, hy - 18]], P.shH, 7);
+  // tome
+  const tx = cx - 24, ty = base - 66 + cr + Math.round(S(ph) * 2); R.rect(tx - 10, ty - 6, 20, 12, '#3a2d40', 4); R.rect(tx - 9, ty - 5, 8, 10, '#e8e2d4', 7); R.rect(tx + 1, ty - 5, 8, 10, '#e8e2d4', 7);
+  if (pose === 'cast') { E.rect(tx - 9, ty - 5, 18, 10, mixc(hex(P.acc), [0, 0, 0], 0.4)); for (let i = 0; i < 5; i++) E.px(tx - 6 + i * 3, ty - 12 - (i % 2) * 4, P.acc); }
+  // quill lance
+  const a = pose === 'windup' ? -160 : pose === 'slam' ? 70 : pose === 'dash' ? 0 : -60; const sx = cx + 14 + lean * 0.4, sy = base - 78 + cr;
+  const ex = sx + Cc(rad(a)) * 56, ey = sy + S(rad(a)) * 56; R.line(sx - Cc(rad(a)) * 10, sy - S(rad(a)) * 10, ex, ey, '#cfe8f5', 3, 7);
+  R.poly([[ex, ey], [ex - Cc(rad(a - 20)) * 14, ey - S(rad(a - 20)) * 14], [ex - Cc(rad(a + 20)) * 14, ey - S(rad(a + 20)) * 14]], P.acc, 6); E.poly([[ex, ey], [ex - Cc(rad(a - 15)) * 10, ey - S(rad(a - 15)) * 10], [ex - Cc(rad(a + 15)) * 10, ey - S(rad(a + 15)) * 10]], P.acc);
+  return finish(f);
+}
+const BOSS = {
+  boss_warden: { fn: warden, biome: 'mossbound-ruins', anims: { idle: ['idle', 4, 4], walk: ['walk', 6, 8], windup: ['windup', 1, 1], charge: ['charge', 4, 14], leap: ['leap', 1, 1], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1] } },
+  boss_matron: { fn: matron, biome: 'fungal-grotto', anims: { idle: ['idle', 4, 4], windup: ['windup', 1, 1], spit: ['spit', 1, 1], summon: ['summon', 2, 4], leap: ['leap', 1, 1], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1], walk: ['idle', 4, 8], charge: ['slam', 1, 1] } },
+  boss_abbess: { fn: abbess, biome: 'drowned-cistern', anims: { idle: ['idle', 4, 4], windup: ['windup', 1, 1], slash: ['slash', 1, 1], dash: ['dash', 1, 1], cast: ['cast', 2, 4], stagger: ['stagger', 1, 1], walk: ['idle', 4, 8], leap: ['cast', 1, 1], slam: ['slash', 1, 1], charge: ['dash', 1, 1] } },
+  boss_reliquary: { fn: reliquary, biome: 'violet-catacombs', anims: { idle: ['idle', 6, 5], cast: ['cast', 2, 4], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1], windup: ['cast', 1, 1], walk: ['idle', 6, 8], leap: ['idle', 1, 1], charge: ['slam', 1, 1] } },
+  boss_archivist: { fn: archivist, biome: 'frozen-archive', anims: { idle: ['idle', 4, 4], windup: ['windup', 1, 1], cast: ['cast', 2, 4], dash: ['dash', 1, 1], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1], walk: ['idle', 4, 8], leap: ['windup', 1, 1], charge: ['dash', 1, 1] } },
+};
+export function buildBoss(ai) {
+  const B = BOSS[ai] || BOSS.boss_warden; const P = PAL[B.biome];
+  const frames = [], glows = [], anims = {};
+  for (const [name, [pose, n, fps]] of Object.entries(B.anims)) {
+    anims[name] = { start: frames.length, n, fps, loop: n > 1 };
+    for (let i = 0; i < n; i++) { const f = B.fn(P, i / n, pose); frames.push(f.R); glows.push(f.E); }
+  }
+  const s = sheetOf(frames, 6), g = sheetOf(glows, 6); const w = frames[0].w, h = frames[0].h;
+  return { sheet: { ...s, ax: Math.floor(w / 2), ay: h - 2 }, glow: { ...g, ax: Math.floor(w / 2), ay: h - 2 }, anims, w, h };
+}
+
+// ---------- NPCs, shrines, benches, pickups ----------
+export function buildProps(biome) {
+  const P = PAL[biome]; const out = {};
+  // bench: carved stone seat with a small brazier
+  { const f = frame(64, 34); const { R, E } = f; R.rect(6, 18, 52, 5, '#5b5246', 7); R.rect(4, 16, 56, 3, '#857a68', 7); R.rect(10, 23, 5, 11, '#4a4238', 7); R.rect(49, 23, 5, 11, '#4a4238', 7); R.rect(8, 6, 48, 4, '#6e6455', 7); R.rect(10, 10, 3, 6, '#4a4238', 7); R.rect(51, 10, 3, 6, '#4a4238', 7);
+    for (let i = 0; i < 5; i++) R.px(14 + i * 9, 7, '#a89a80', 7); R.ellipse(32, 4, 5, 3, '#2a221c', 4); R.ellipse(32, 2, 3, 2, '#ffb347', 6); E.ellipse(32, 2, 3, 2, '#ffb347'); E.px(32, 0, '#fff0c0');
+    finish(f); out.bench = f; }
+  // shrine: tall arch with a floating glyph
+  { const f = frame(80, 110); const { R, E } = f; const st = '#4f5560', stL = '#78808c';
+    R.rect(8, 100, 64, 10, st, 7); R.rect(12, 96, 56, 5, stL, 7); R.rect(14, 22, 10, 74, st, 7); R.rect(56, 22, 10, 74, st, 7); R.ellipse(40, 24, 26, 18, st, 7);
+    for (let y = 14; y < 96; y++) for (let x = 24; x < 56; x++) { const d = ((x - 40) / 16) ** 2 + ((y - 30) / 16) ** 2; if (y > 30 || d < 1) { R.px(x, y, '#141821', 2); } }
+    for (let i = 0; i < 6; i++) { R.rect(15, 30 + i * 11, 8, 1, stL, 7); R.rect(57, 30 + i * 11, 8, 1, stL, 7); }
+    R.poly([[40, 40], [48, 56], [40, 72], [32, 56]], P.acc, 6); E.poly([[40, 42], [46, 56], [40, 70], [34, 56]], P.acc); E.ellipse(40, 56, 3, 5, '#ffffff');
+    for (let i = 0; i < 9; i++) E.px(28 + i * 3, 90 - (i % 3) * 2, mixc(hex(P.acc), [0, 0, 0], 0.5));
+    finish(f); out.shrine = f; }
+  // token altar: smaller pedestal with a relic
+  { const f = frame(48, 56); const { R, E } = f; R.rect(10, 44, 28, 12, '#5a5048', 7); R.rect(14, 26, 20, 18, '#6e6458', 7); R.rect(12, 24, 24, 4, '#8a7f70', 7);
+    R.ellipse(24, 14, 7, 9, '#e9d9a8', 6); R.ellipse(24, 14, 4, 6, '#ffe8a0', 6); E.ellipse(24, 14, 6, 8, '#ffd27a'); E.ellipse(24, 14, 3, 4, '#ffffff'); finish(f); out.altar = f; }
+  // NPC: hooded wanderer (generic), fletcher variant gets a bow
+  const npc = (bow) => { const f = frame(48, 60); const { R, E } = f; const cl = bow ? '#7a5a3a' : mixc(hex(P.sh), [90, 80, 70], 0.4);
+    R.poly([[24, 10], [10, 58], [38, 58]], cl, 2); R.poly([[24, 12], [16, 50], [30, 46]], mixc(hex(cl), [255, 255, 255], 0.15), 2);
+    R.ellipse(24, 14, 8, 8, mixc(hex(cl), [0, 0, 0], 0.2), 2); R.ellipse(25, 16, 5, 5, '#16121a', 2); R.rect(26, 15, 2, 2, '#ffe2a0', 6); E.rect(26, 15, 2, 2, '#ffd27a');
+    if (bow) { R.stroke([[36, 14], [42, 30], [36, 46]], 2, 2, '#c8a06a', 7); R.line(36, 14, 36, 46, '#e8e0d0'); R.rect(10, 22, 4, 18, '#5a3a20', 4); for (let i = 0; i < 3; i++) R.line(11 + i, 22, 10 + i, 16, '#d0d0c0'); }
+    else { R.line(36, 8, 34, 58, '#5a4a3a', 2, 4); R.ellipse(36, 8, 3, 3, '#ffc15a', 6); E.ellipse(36, 8, 3, 3, '#ffb347'); }
+    finish(f); return f; };
+  out.npc = npc(false); out.fletcher = npc(true);
+  // shopkeeper with a lantern pack
+  { const f = frame(56, 60); const { R, E } = f; R.ellipse(28, 40, 16, 18, '#6a4f3a', 2); R.ellipse(26, 36, 12, 12, '#8a6a4a', 2); R.rect(10, 22, 12, 20, '#4a3a2a', 4); R.ellipse(16, 20, 5, 4, '#ffc15a', 6); E.ellipse(16, 20, 5, 4, '#ffb347');
+    R.ellipse(34, 22, 8, 8, '#e6dccb', 2); R.rect(34, 21, 5, 2, '#1a1418', 2); R.px(37, 21, '#ffe2a0', 6); E.px(37, 21, '#ffd27a'); finish(f); out.shop = f; }
+  // grapple anchor ring
+  { const f = frame(20, 20); const { R, E } = f; R.ellipse(10, 10, 8, 8, '#8a8f9a', 7);
+    for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) { const d = Math.hypot(x + 0.5 - 10, y + 0.5 - 10); if (d < 5) R.px(x, y, [0, 0, 0, 0], 0); }
+    R.ellipse(10, 10, 2, 2, P.acc, 6); E.ellipse(10, 10, 2, 2, P.acc); for (let a = 0; a < 8; a++) E.px(10 + Cc(a * 0.785) * 7, 10 + S(a * 0.785) * 7, mixc(hex(P.acc), [0, 0, 0], 0.55)); finish(f); out.hook = f; }
+  // lever
+  { const f = frame(24, 40); const { R, E } = f; R.rect(4, 32, 16, 8, '#4a4540', 7); R.rect(6, 30, 12, 3, '#6a645a', 7); R.line(12, 31, 18, 6, '#8a7a5a', 3, 4); R.ellipse(18, 6, 4, 4, '#c79a4a', 7); E.px(18, 6, '#ffd27a'); finish(f); out.lever = f; }
+  { const f = frame(24, 40); const { R } = f; R.rect(4, 32, 16, 8, '#4a4540', 7); R.rect(6, 30, 12, 3, '#6a645a', 7); R.line(12, 31, 5, 8, '#8a7a5a', 3, 4); R.ellipse(5, 8, 4, 4, '#7a6a4a', 7); finish(f); out.leverOn = f; }
+  // item orb (mask shard / relic)
+  { const f = frame(20, 24); const { R, E } = f; R.ellipse(10, 12, 7, 9, '#e9e2cf', 7); R.ellipse(9, 10, 3, 4, '#ffffff', 7); E.ellipse(10, 12, 6, 8, '#a8c8ff'); finish(f); out.item = f; }
+  return out;
+}
+export { toHex };
