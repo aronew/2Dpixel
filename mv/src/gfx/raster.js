@@ -72,3 +72,18 @@ export function sheetOf(frames, cols = 8) {
   frames.forEach((f, i) => g.putImageData(new ImageData(f.d, fw, fh), (i % cols) * fw, Math.floor(i / cols) * fh));
   return { canvas: c, fw, fh, cols: Math.min(cols, frames.length), n: frames.length };
 }
+
+// Scaled drawing: art functions draw in their own small coordinates; SRaster renders every primitive at
+// k times the size into a native-density raster (`inner`), so bigger sprites keep 1px outlines and fine edges.
+export class SRaster {
+  constructor(w, h, k) { this.k = k; this.w = w; this.h = h; this.inner = new Raster(Math.round(w * k), Math.round(h * k)); }
+  px(x, y, c, tag) { const k = this.k; this.inner.rect(Math.round(x * k), Math.round(y * k), Math.max(1, Math.round(k)), Math.max(1, Math.round(k)), c, tag); }
+  rect(x, y, w, h, c, tag) { const k = this.k; this.inner.rect(Math.round(x * k), Math.round(y * k), Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), c, tag); }
+  ellipse(cx, cy, rx, ry, c, tag) { const k = this.k; this.inner.ellipse(cx * k, cy * k, rx * k, ry * k, c, tag); }
+  poly(pts, c, tag) { const k = this.k; this.inner.poly(pts.map(([x, y]) => [x * k, y * k]), c, tag); }
+  line(x0, y0, x1, y1, c, w = 1, tag) { const k = this.k; this.inner.line(x0 * k, y0 * k, x1 * k, y1 * k, c, w * k > 1.6 ? w * k : 1, tag); }
+  stroke(pts, w0, w1, c, tag) { const k = this.k; this.inner.stroke(pts.map(([x, y]) => [x * k, y * k]), w0 * k, w1 * k, c, tag); }
+  a(x, y) { return this.inner.a(Math.round(x * this.k), Math.round(y * this.k)); }
+  get(x, y) { return this.inner.get(Math.round(x * this.k), Math.round(y * this.k)); }
+  blit(src, ox, oy, flip) { this.inner.blit(src.inner || src, Math.round(ox * this.k), Math.round(oy * this.k), flip); }
+}

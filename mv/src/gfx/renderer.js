@@ -90,7 +90,12 @@ void main(){
   float sp = h2(floor(p / 2.0));
   float tex = 1.0 + (h2(bc) - 0.5) * 1.2 + (sp > 0.94 ? 1.0 : 0.0) - seam * 0.9;
   col = rock + (rim - rock) * 0.22 * tex * smoothstep(2.0, 6.0, d);
-  col = mix(col, deep, smoothstep(14.0, 56.0, d) * 0.85);
+  // deep interior: big dim stones and the odd root, never a flat void
+  vec2 sp2 = vec2(p.x + floor(p.y / 26.0) * 17.0, p.y); vec2 sc = floor(sp2 / vec2(44.0, 26.0)); vec2 sf = fract(sp2 / vec2(44.0, 26.0));
+  float seam2 = (sf.x < 0.04 || sf.y < 0.06) ? 1.0 : 0.0; float stone = 0.75 + h2(sc + 31.0) * 0.5 - seam2 * 0.7;
+  float root = abs(sin(p.x * 0.045 + vn(p * 0.02) * 6.0) * 30.0 - mod(p.y, 60.0) + 30.0) < 1.2 && vn(p * 0.013 + 5.0) > 0.55 ? 1.0 : 0.0;
+  vec3 inner = rock * 0.9 + (rim - rock) * (0.13 * stone + 0.1 * root);
+  col = mix(col, inner, smoothstep(10.0, 30.0, d));
   // inner bands: a lit rim, then a soft lighter band
   float lightDir = 0.55 + 0.45 * n.y;
   if (d < 8.0) col = mix(col, mix(rock, rim, 0.6), (1.0 - d / 8.0) * 0.5 * lightDir);
@@ -98,7 +103,7 @@ void main(){
   // moss lip on floors and grass blades
   if (up > 0.3 && d < 4.0 + bladePx) { float m = vn(q * 0.2 + 3.0); col = mix(col, (m > 0.5 ? mossL : moss) * (d < 2.2 + bladePx ? 1.25 : 0.8), up * (d < 2.2 + bladePx ? 1.0 : 0.6)); }
   if (gem > 0.0) col = mix(col, glowCol, gem);
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col, 0.62);
 }`;
 
 // parallax layer: full-screen quad; UV = (screen px + camera offset) / layer size, mirrored in x

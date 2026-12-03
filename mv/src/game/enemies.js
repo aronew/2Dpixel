@@ -17,7 +17,7 @@ export class Enemy {
   constructor(game, spec, x, y, opt = {}) {
     this.g = game; this.spec = spec; this.ai = spec.ai; this.name = spec.name;
     this.maxHp = spec.hp; this.hp = spec.hp; this.contact = spec.contact || 1; this.scaling = spec.scaling || 'none';
-    [this.w, this.h] = SIZE[this.ai] || [1, 1];
+    [this.w, this.h] = (SIZE[this.ai] || [1, 1]).map((v) => v * 1.4);
     this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.face = Math.random() < 0.5 ? -1 : 1; this.ground = false;
     this.state = 'idle'; this.t = rnd(0, 1); this.st = 0; this.anim = 'idle'; this.animT = 0; this.flash = 0; this.stun = 0; this.dead = false;
     this.home = { x, y }; this.aggro = false; this.cd = rnd(0.5, 1.5); this.kb = 0; this.arena = opt.arena || false; this.spawnT = opt.spawnIn ? 0.6 : 0;

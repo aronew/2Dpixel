@@ -1,7 +1,7 @@
 // Placeholder enemies and bosses, drawn in code per archetype and tinted per biome. Every creature is
 // posed frame by frame (legs, wings, wind-ups, lunges), outlined and shaded, with a separate glow sheet
 // for eyes and cores so they read in dark rooms.
-import { Raster, sheetOf } from './raster.js';
+import { Raster, SRaster, sheetOf } from './raster.js';
 import { hex, mixc, toHex } from '../core/util.js';
 
 const OL = '#0b0a10';
@@ -16,8 +16,18 @@ export const PAL = {   // dark shells with bone masks and eyes in a hue that com
 const rad = (d) => (d * Math.PI) / 180;
 const S = Math.sin, Cc = Math.cos;
 
-function frame(w, h) { return { R: new Raster(w, h), E: new Raster(w, h) }; }
-function finish(f) { f.R.outline(OL); f.R.shade(1.22, 0.74); return f; }
+// Scaled drawing: art functions draw in their own small coordinates; SRaster renders every primitive at
+// K times the size into a native-density raster, so bigger creatures keep 1px outlines and fine edges.
+let K = 1;
+function frame(w, h) { return K === 1 ? { R: new Raster(w, h), E: new Raster(w, h) } : { R: new SRaster(w, h, K), E: new SRaster(w, h, K) }; }
+function texture(r) {   // faint speckle on shells and cloth so large bodies read as a material
+  for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+    const i = (y * r.w + x) * 4; if (!r.d[i + 3]) continue; const t = r.tag[y * r.w + x]; if (t !== 2 && t !== 3 && t !== 4) continue;
+    const h = ((x * 73856093) ^ (y * 19349663)) >>> 0; const n = (h % 1000) / 1000; const k = n > 0.9 ? 1.12 : n < 0.08 ? 0.86 : 1;
+    if (k !== 1) { r.d[i] *= k; r.d[i + 1] *= k; r.d[i + 2] *= k; }
+  }
+}
+function finish(f) { if (f.R.inner) { f.R = f.R.inner; f.E = f.E.inner; } f.R.outline(OL); f.R.shade(1.22, 0.74); if (K > 1) texture(f.R); return f; }
 function rot90(r, k) {   // rotate a square raster by k * 90 degrees clockwise
   let src = r;
   for (let n = 0; n < (k & 3); n++) { const o = new Raster(src.h, src.w); for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue; const nx = src.h - 1 - y, ny = x; const j = (ny * o.w + nx) * 4; o.d.set(src.d.subarray(i, i + 4), j); o.tag[ny * o.w + nx] = src.tag[y * src.w + x]; } src = o; }
@@ -151,21 +161,22 @@ const ARCH = {
   caster: { fn: caster, anims: { float: ['float', 6, 6], cast: ['cast', 2, 6], hurt: ['float', 1, 1] } },
 };
 
+export const ENEMY_K = 1.5, BOSS_K = 1.8;
 export function buildEnemy(ai, biome) {
-  const A = ARCH[ai] || ARCH.crawler; const P = PAL[biome] || PAL['mossbound-ruins'];
+  const A = ARCH[ai] || ARCH.crawler; const P = PAL[biome] || PAL['mossbound-ruins']; K = ENEMY_K;
   const frames = [], glows = [], anims = {};
   for (const [name, [pose, n, fps]] of Object.entries(A.anims)) {
     anims[name] = { start: frames.length, n, fps, loop: n > 1 };
-    for (let i = 0; i < n; i++) { const f = A.fn(P, i / n, pose); frames.push(f.R); glows.push(f.E); }
+    for (let i = 0; i < n; i++) { const f = A.fn(P, i / n, pose); frames.push(f.R.inner || f.R); glows.push(f.E.inner || f.E); }
   }
   let rotStarts = null;
   if (A.rot) {   // three extra copies rotated onto right wall, ceiling, left wall
     const n = frames.length; rotStarts = [0];
     for (let k = 1; k < 4; k++) { rotStarts.push(frames.length); for (let i = 0; i < n; i++) { frames.push(rot90(frames[i], 4 - k)); glows.push(rot90(glows[i], 4 - k)); } }
   }
-  const s = sheetOf(frames, 8), g = sheetOf(glows, 8);
+  const s = sheetOf(frames, 8), g = sheetOf(glows, 8); const off = Math.round(K); K = 1;
   const w = frames[0].w, h = frames[0].h;
-  return { sheet: { ...s, ax: Math.floor(w / 2), ay: h - 1 }, glow: { ...g, ax: Math.floor(w / 2), ay: h - 1 }, anims, rotStarts, w, h };
+  return { sheet: { ...s, ax: Math.floor(w / 2), ay: h - off }, glow: { ...g, ax: Math.floor(w / 2), ay: h - off }, anims, rotStarts, w, h };
 }
 
 // ---------- bosses ----------
@@ -282,14 +293,14 @@ const BOSS = {
   boss_archivist: { fn: archivist, biome: 'frozen-archive', anims: { idle: ['idle', 4, 4], windup: ['windup', 1, 1], cast: ['cast', 2, 4], dash: ['dash', 1, 1], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1], walk: ['idle', 4, 8], leap: ['windup', 1, 1], charge: ['dash', 1, 1] } },
 };
 export function buildBoss(ai) {
-  const B = BOSS[ai] || BOSS.boss_warden; const P = PAL[B.biome];
+  const B = BOSS[ai] || BOSS.boss_warden; const P = PAL[B.biome]; K = BOSS_K;
   const frames = [], glows = [], anims = {};
   for (const [name, [pose, n, fps]] of Object.entries(B.anims)) {
     anims[name] = { start: frames.length, n, fps, loop: n > 1 };
-    for (let i = 0; i < n; i++) { const f = B.fn(P, i / n, pose); frames.push(f.R); glows.push(f.E); }
+    for (let i = 0; i < n; i++) { const f = B.fn(P, i / n, pose); frames.push(f.R.inner || f.R); glows.push(f.E.inner || f.E); }
   }
-  const s = sheetOf(frames, 6), g = sheetOf(glows, 6); const w = frames[0].w, h = frames[0].h;
-  return { sheet: { ...s, ax: Math.floor(w / 2), ay: h - 2 }, glow: { ...g, ax: Math.floor(w / 2), ay: h - 2 }, anims, w, h };
+  const s = sheetOf(frames, 6), g = sheetOf(glows, 6); const w = frames[0].w, h = frames[0].h; const off = Math.round(2 * K); K = 1;
+  return { sheet: { ...s, ax: Math.floor(w / 2), ay: h - off }, glow: { ...g, ax: Math.floor(w / 2), ay: h - off }, anims, w, h };
 }
 
 // ---------- NPCs, shrines, benches, pickups ----------

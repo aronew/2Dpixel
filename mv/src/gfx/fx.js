@@ -72,7 +72,7 @@ export class FX {
   streaks(x, y, n, col, len = 60, life = 0.12) {   // radial light streaks for impacts
     for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2); this.add({ x, y, vx: Math.cos(a) * len / life, vy: Math.sin(a) * len / life, life, size: 2, c: col, glow: true, drag: 14, streak: true, sl: 3 }); }
   }
-  flash(x, y, r, col = [1, 1, 1], life = 0.09) { this.add({ x, y, vx: 0, vy: 0, life, size: 2, c: col, glow: true, disc: r }); }
+  flash(x, y, r, col = [1, 1, 1], life = 0.09, ang) { this.add({ x, y, vx: 0, vy: 0, life, size: 2, c: col, glow: true, disc: r, rot: ang ?? rnd(0, Math.PI) }); }
   ring(x, y, r0, r1, col, life = 0.25, w = 2) { this.add({ x, y, vx: 0, vy: 0, life, size: w, c: col, glow: true, ring: [r0, r1] }); }
   dust(x, y, n = 6, col = [0.72, 0.68, 0.6], spread = 1, up = 1) {
     for (let i = 0; i < n; i++) { const s = rnd(-1, 1); this.add({ x: x + s * 8 * spread, y: y + rnd(0, 4), vx: s * rnd(40, 120) * spread, vy: rnd(10, 60) * up, life: rnd(0.25, 0.55), size: Math.random() < 0.4 ? 3 : 2, c: col, grav: -30, drag: 4, fadeShrink: true }); }
@@ -148,7 +148,12 @@ export class FX {
         const life = 1 - p.t / p.max; let a = glow ? Math.min(1, life * 1.6) : 1; if (p.blink != null) a *= 0.45 + 0.55 * Math.max(0, Math.sin(p.t * 2.2 + p.blink)); if (p.amb) a *= Math.min(1, p.t * 2, (p.max - p.t) * 2);
         let s = p.size; if (p.fadeShrink && life < 0.5) s = Math.max(1, s - 1);
         if (!glow && p.fadeShrink && life < 0.25) continue;
-        if (p.disc) { const r = p.disc * (0.6 + 0.4 * life); const st = 2; for (let yy = -r; yy <= r; yy += st) for (let xx = -r; xx <= r; xx += st) if (xx * xx + yy * yy <= r * r) put(p.x + xx, p.y + yy, p.c, st, a); continue; }
+        if (p.disc) {   // impact star: a small hot core and four tapered rays (long along the hit, short across it)
+          const r = p.disc * (0.55 + 0.45 * life); const rc = Math.max(2, r * 0.32); const st = 2;
+          for (let yy = -rc; yy <= rc; yy += st) for (let xx = -rc; xx <= rc; xx += st) if (xx * xx + yy * yy <= rc * rc) put(p.x + xx, p.y + yy, p.c, st, a);
+          for (let k = 0; k < 4; k++) { const an = p.rot + k * Math.PI / 2; const L = r * (k % 2 ? 0.9 : 2.0) * (0.6 + 0.4 * life); const cx = Math.cos(an), cy = Math.sin(an);
+            for (let d = rc; d < L; d += 2) { const f = 1 - d / L; put(p.x + cx * d, p.y + cy * d, p.c, f > 0.55 ? 3 : f > 0.2 ? 2 : 1, a); } }
+          continue; }
         if (p.ring) { const r = p.ring[0] + (p.ring[1] - p.ring[0]) * (1 - life * life); const nn = Math.max(8, Math.floor(r * 0.9)); for (let i = 0; i < nn; i++) { const an = (i / nn) * Math.PI * 2; put(p.x + Math.cos(an) * r, p.y + Math.sin(an) * r, p.c, p.size, a); } continue; }
         if (p.streak || p.trail) { const L = p.sl || 2; const sp = Math.hypot(p.vx, p.vy) || 1; const steps = Math.min(8, Math.ceil(sp * 0.012 * L)); for (let i = 0; i <= steps; i++) put(p.x - p.vx / sp * i * 2, p.y - p.vy / sp * i * 2, p.c, Math.max(1, s - (i > steps / 2 ? 1 : 0)), a * (1 - i / (steps + 1))); continue; }
         put(p.x, p.y, p.c, s, a);

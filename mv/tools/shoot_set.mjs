@@ -6,13 +6,13 @@ const prefix = process.argv[2] || 'shots/tmp/c0';
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
 const errs = []; page.on('pageerror', (e) => errs.push(e.message));
-await page.goto('http://localhost:5174/?notitle&fresh&scale=2&abil=dash,walljump,doublejump,grapple,bow,spell&rosaries=342');
+await page.goto('http://localhost:5174/?notitle&fresh&scale=2&abil=dash,walljump,doublejump,grapple,bow,spell&rosaries=342&shards=3&silk=58');
 await page.waitForFunction(() => window.__game && window.__sim, null, { timeout: 30000 });
 await page.waitForTimeout(800);
 const frame = async (fn, file, arg) => {
   await page.evaluate(() => { window.__freeze = false; });
   await page.evaluate(fn, arg);
-  await page.evaluate(() => { __game.card = null; __game.toast = null; window.__freeze = true; });
+  await page.evaluate(() => { __game.card = null; __game.toast = null; __game.player.hurtT = 0; __game.player.invul = 0; window.__freeze = true; });
   await page.waitForTimeout(900);
   await page.screenshot({ path: file });
 };

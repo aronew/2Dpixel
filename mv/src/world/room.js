@@ -218,6 +218,16 @@ export class Room {
         if (!ok) continue; const px = d > 0 ? (x + 1) * T - it.r.w - 9 : x * T + 9; q(back, it, px, y * T - 1);
       }
     }
+    // lantern posts flanking side gates: walk down from the gate mouth to its floor, step inward
+    for (const gt of this.gates) {
+      if (gt.x == null || (gt.dir !== 'left' && gt.dir !== 'right')) continue;
+      const inward = gt.dir === 'left' ? 1 : -1; const lx = Math.round(gt.x + inward * 4); let ly = Math.round(gt.y);
+      for (let k = 0; k < 8 && ly > 1 && isAir(lx, ly - 1); k++) ly--;
+      if (!(isAir(lx, ly) && isAir(lx, ly + 1) && this.solid(lx, ly - 1))) continue;
+      const it = byKind.lamp[(hashStr(this.id + gt.id) >>> 0) % byKind.lamp.length]; const px = inward > 0 ? lx * T + 16 - 8 : lx * T + 16 - (it.r.w - 8);
+      q(back, it, px, ly * T - 1, inward < 0); q(glow, it, px, ly * T - 1, inward < 0);
+      this.lights.push({ x: lx * T + 16 + inward * 15, y: ly * T + it.r.h - 27, r: 250, c: [1.0, 0.66, 0.34], i: 1.7, flick: R0() * 6, core: 1.8 });
+    }
     // chandeliers on chains in tall open spaces, each a light
     for (let y = 8; y < H - 1; y++) for (let x = 3; x < W - 3; x++) {
       if (!(art(x, y + 1) && isAir(x, y) && isAir(x - 1, y) && isAir(x + 1, y))) continue;

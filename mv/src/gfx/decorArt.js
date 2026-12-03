@@ -2,7 +2,7 @@
 // floor tufts, hanging strands, stones, signature features (mushrooms, crystals, icicles, pipes,
 // chains, bones) and dark foreground silhouettes. The room builder scatters these along rock edges the
 // way the reference rooms do (foreground hugs the rock outline; room-construction.md §9).
-import { Raster } from './raster.js';
+import { Raster, SRaster } from './raster.js';
 import { hex, mixc, scalec, rng } from '../core/util.js';
 
 export const BIOME_STYLE = {
@@ -144,5 +144,15 @@ export function buildDecor(biome, meta, seed = 1) {
     push('chand', r, e);
   }
   { const r = new Raster(3, 8); const c = mixc(rk, rim, 0.3); r.rect(1, 0, 1, 8, c, 1); r.rect(0, 1, 3, 2, c, 1); r.rect(0, 5, 3, 2, c, 1); push('chain', r); }
+  // lantern posts: an iron post with a crook arm and a caged warm lantern (doorway lights)
+  for (let v = 0; v < 2; v++) {
+    const w = 22, h = 52 + v * 10; const r = new SRaster(w, h, 1.5), e = new SRaster(w, h, 1.5); const iron = mixc(rk, rim, 0.3), ironL = mixc(rk, rim, 0.6);
+    r.rect(4, 8, 3, h - 8, iron, 1); r.rect(4, 8, 1, h - 10, ironL, 2); r.rect(2, h - 4, 7, 4, iron, 1); r.rect(1, h - 2, 9, 2, iron, 1);
+    r.rect(4, 6, 12, 2, iron, 1); r.rect(14, 6, 2, 5, iron, 1);
+    r.rect(11, 11, 8, 2, iron, 1); r.rect(11, 22, 8, 2, iron, 1); r.rect(11, 13, 1, 9, iron, 1); r.rect(18, 13, 1, 9, iron, 1); r.rect(13, 9, 4, 2, iron, 1);
+    r.rect(12, 13, 6, 9, [255, 214, 140, 255], 3); r.rect(14, 14, 2, 6, [255, 248, 220, 255], 3); r.rect(15, 13, 1, 9, iron, 1);
+    e.rect(12, 13, 6, 9, [255, 170, 80]); e.rect(14, 15, 2, 5, [255, 240, 200]);
+    push('lamp', r.inner, e.inner);
+  }
   return pack(items);
 }

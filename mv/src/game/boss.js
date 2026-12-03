@@ -17,7 +17,7 @@ export class Boss {
   constructor(game, spec, x, y, arena) {
     this.g = game; this.spec = spec; this.ai = spec.ai; this.name = spec.name; this.maxHp = spec.hp; this.hp = spec.hp;
     this.contact = spec.contact || 1; this.scaling = spec.scaling || 'none'; this.phases = spec.phases || 2; this.phase = 0;
-    const M = MOVES[this.ai] || MOVES.boss_warden; this.M = M; [this.w, this.h] = M.size; this.flying = M.fly;
+    const M = MOVES[this.ai] || MOVES.boss_warden; this.M = M; [this.w, this.h] = M.size.map((v) => v * 1.55); this.flying = M.fly;
     this.x = x; this.y = y; this.vx = 0; this.vy = 0; this.face = -1; this.ground = false; this.arena = arena;
     this.state = 'intro'; this.st = 0; this.t = 0; this.anim = 'idle'; this.animT = 0; this.flash = 0; this.dead = false; this.isBoss = true;
     this.queue = []; this.speed = 1; this.atkDmg = Math.max(this.contact, 2); this.fade = 0; this.hover = y;

@@ -1,7 +1,8 @@
 // Placeholder hero, drawn in code: a small hooded lantern-bearer. Teal cloak, bone face-plate with an
 // ember eye slit, ember scarf, a slim blade and a hip lantern whose glow is the room kit's "hero light".
 // Every frame is posed from a handful of parameters, then outlined and shaded as pixel art.
-import { Raster, sheetOf } from './raster.js';
+import { Raster, SRaster, sheetOf } from './raster.js';
+export const HERO_K = 1.35;
 
 const FW = 72, FH = 80, AX = 36, AY = 76;   // frame size, anchor at the feet
 const P = {
@@ -13,7 +14,7 @@ const P = {
 const rad = (d) => (d * Math.PI) / 180;
 
 function drawHero(p) {
-  const R = new Raster(FW, FH), E = new Raster(FW, FH);
+  const SR = new SRaster(FW, FH, HERO_K), SE = new SRaster(FW, FH, HERO_K); const R = SR, E = SE;
   const cx = AX + (p.dx || 0), fy = AY - (p.crouch || 0) + (p.dy || 0);
   const bob = p.bob || 0; const lean = p.lean || 0;
   const hipY = fy - 20 + bob, hipX = cx;
@@ -72,9 +73,9 @@ function drawHero(p) {
   R.stroke([[shX + 3, shY + 2], [ex, ey]], 4, 3, P.cloakL, 2);
   R.stroke([[ex, ey], [hx2, hy2]], 3, 3, P.leg, 4);
   if (p.castGlow) { E.ellipse(hx2 + 2, hy2, 3, 3, '#a8f0ff', 13); R.ellipse(hx2 + 2, hy2, 2, 2, '#e6fbff', 13); }
-  R.outline(P.ol);
-  R.shade(1.3, 0.7, (t) => t === 2 || t === 3 || t === 4);
-  return { R, E };
+  SR.inner.outline(P.ol);
+  SR.inner.shade(1.3, 0.7, (t) => t === 2 || t === 3 || t === 4);
+  return { R: SR.inner, E: SE.inner };
 }
 
 const anims = {};
@@ -123,5 +124,6 @@ export function buildHero() {
     for (const p of a.poses) { const { R, E } = drawHero(p); frames.push(R); glow.push(E); }
   }
   const s = sheetOf(frames, 8), g = sheetOf(glow, 8);
-  return { sheet: { ...s, ax: AX, ay: AY }, glow: { ...g, ax: AX, ay: AY }, anims: index };
+  const ax = Math.round(AX * HERO_K), ay = Math.round(AY * HERO_K);
+  return { sheet: { ...s, ax, ay }, glow: { ...g, ax, ay }, anims: index };
 }

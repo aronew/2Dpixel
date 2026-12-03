@@ -19,11 +19,15 @@ const boot = document.getElementById('boot');
   const A = await loadAssets(R, (k) => { boot.textContent = 'LOADING ' + Math.round(k * 100) + '%'; });
   const world = new World(A.world, A.index);
   let save = (!Q.has('fresh') && loadSave()) || freshSave(A.world.start);
-  if (Q.has('abil')) for (const a of Q.get('abil').split(',')) save.abilities[a] = true;
-  if (Q.get('tokens') === 'all') for (const z of ['mossbound', 'cinderwick', 'fungal', 'cistern', 'catacombs']) save.tokens['token:' + z] = true;
-  if (Q.has('needle')) save.needle = Number(Q.get('needle'));
-  if (Q.has('rosaries')) save.rosaries = Number(Q.get('rosaries'));
-  if (Q.has('silk')) save.silk = Number(Q.get('silk'));
+  const debugSave = (sv) => {
+    if (Q.has('abil')) for (const a of Q.get('abil').split(',')) sv.abilities[a] = true;
+    if (Q.get('tokens') === 'all') for (const z of ['mossbound', 'cinderwick', 'fungal', 'cistern', 'catacombs']) sv.tokens['token:' + z] = true;
+    if (Q.has('needle')) sv.needle = Number(Q.get('needle'));
+    if (Q.has('rosaries')) sv.rosaries = Number(Q.get('rosaries'));
+    if (Q.has('shards')) sv.shards = Number(Q.get('shards'));
+    if (Q.has('silk')) sv.silk = Number(Q.get('silk'));
+  };
+  debugSave(save);
   const game = new Game(R, A, input, world, save);
   window.__game = game;
   // test hook: run n logic steps with the given actions held (and `hit` pressed on the first step)
@@ -31,7 +35,7 @@ const boot = document.getElementById('boot');
   boot.remove();
 
   const start = (fresh) => {
-    if (fresh) { save = freshSave(A.world.start); game.save = save; writeSave(save); }
+    if (fresh) { save = freshSave(A.world.start); debugSave(save); game.save = save; writeSave(save); }
     game.titleMode = false; game.lastZone = null;
     const room = Q.get('room') || (fresh ? A.world.start : save.bench.room || save.room);
     const at = Q.get('at'); const entry = at ? { x: Number(at.split(',')[0]), y: Number(at.split(',')[1]) } : Q.has('gate') ? { gate: Q.get('gate') } : fresh ? {} : { bench: true };

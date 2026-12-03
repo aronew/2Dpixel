@@ -45,6 +45,8 @@ export class HUD {
         c.fillStyle = col; c.fillRect(x, y, 1, 1);
       }
     }
+    // idle silk threads drifting inside the vessel
+    for (let i = 0; i < 3; i++) { const ph = g.time * (0.6 + i * 0.25) + i * 2.1; for (let k = 0; k < 26; k++) { const t = k / 26 * Math.PI * 2; const rr = (R - 6) * (0.45 + 0.4 * Math.sin(t * 2 + ph)); const xx = Math.round(sx + Math.cos(t + ph) * rr), yy = Math.round(sy + Math.sin(t + ph) * rr * 0.8); if (yy < top) { c.fillStyle = k % 3 === 0 ? 'rgba(220,214,250,0.55)' : 'rgba(160,150,200,0.35)'; c.fillRect(xx, yy, 1, 1); } } }
     for (let k = 1; k < 3; k++) { const yy = Math.round(sy + R - (33 * k / mx) * 2 * R); c.fillStyle = INK; c.fillRect(sx - R, yy, 4, 1); c.fillRect(sx + R - 3, yy, 4, 1); }
     // glass glint
     c.fillStyle = 'rgba(255,255,255,0.55)'; for (let a = 200; a < 250; a += 4) { const xx = Math.round(sx + Math.cos(a * Math.PI / 180) * (R - 4)), yy = Math.round(sy + Math.sin(a * Math.PI / 180) * (R - 4)); c.fillRect(xx, yy, 1, 1); }
@@ -55,7 +57,7 @@ export class HUD {
     // ---- rosaries + shards ----
     const ry = 46; const rx = sx + R + 14;
     this.bead(c, rx, ry + 4); text(c, String(sv.rosaries), rx + 9, ry, { sc: 2, col: this.bump > 0 ? '#ffffff' : '#f2dca4', outline: INK });
-    const sx2 = rx + 14 + textWidth(String(sv.rosaries)) * 2 + 12; this.shard(c, sx2, ry + 4); text(c, String(sv.shards), sx2 + 8, ry, { sc: 2, col: '#cfe0f0', outline: INK });
+    if (sv.shards > 0) { const sx2 = rx + 14 + textWidth(String(sv.rosaries)) * 2 + 12; this.shard(c, sx2, ry + 4); text(c, String(sv.shards), sx2 + 8, ry, { sc: 2, col: '#cfe0f0', outline: INK }); }
     // ability glyphs: small bone diamonds with a coloured core
     const ab = ['dash', 'walljump', 'doublejump', 'grapple', 'bow', 'spell']; const ac = { dash: '#7fd4ff', walljump: '#c8f08a', doublejump: '#f0f0ff', grapple: '#c79cf0', bow: '#ffc46b', spell: '#8ff7e8' };
     let ax = rx + 2; for (const a of ab) { if (!sv.abilities[a]) continue; this.diamond(c, ax, 72, 5, INK); this.diamond(c, ax, 72, 4, BONED); this.diamond(c, ax, 72, 3, ac[a]); c.fillStyle = '#ffffff'; c.fillRect(ax - 1, 70, 1, 1); ax += 13; }

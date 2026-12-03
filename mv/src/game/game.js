@@ -133,7 +133,7 @@ export class Game {
         let o = SP.UP; if (room.solid(x, y - 1)) o = SP.UP; else if (room.solid(x, y + 1)) o = SP.DOWN; else if (room.solid(x - 1, y)) o = SP.RIGHT; else if (room.solid(x + 1, y)) o = SP.LEFT;
         if (h === 'COAL_SPIKES' && o === SP.UP) o = SP.COAL; q(qa, o, x, y); if (o === SP.COAL) q(qe, o, x, y);
       } else if (c === SEAL) { q(qa, SP.SEAL, x, y); q(qe, SP.SEAL, x, y); }
-      else if (c === BRK) { q(qa, room.solid(x, y + 1) ? SP.BRK : SP.BRK_TOP, x, y); }
+      else if (c === BRK) { const t = room.solid(x, y + 1) ? SP.BRK : SP.BRK_TOP; q(qa, t, x, y); q(qe, t, x, y); }
       else if (c === LGATE) { const bar = this.arena && this.arena.cells && this.arena.cells.has(x + ',' + y); q(qa, bar ? SP.BARRIER : SP.LGATE, x, y); if (bar) q(qe, SP.BARRIER, x, y); }
     }
     if (this.specMesh) this.disposeSpecial();
@@ -373,7 +373,7 @@ export class Game {
     const ang = Math.atan2(diry, dirx || 1);
     if (!e.spec.doNotGiveSilk) this.gainSilk(11);
     sfx(res === 'kill' ? 'kill' : 'hit', clamp((e.x - this.player.x) / 15, -1, 1), res === 'kill');
-    this.fx.flash(x, y, res === 'kill' ? 26 : 16, [1, 1, 1], 0.07); this.fx.spark(x, y, ang, res === 'kill' ? 22 : 12, [1, 0.96, 0.85], 380); this.fx.streaks(x, y, res === 'kill' ? 10 : 5, [1, 1, 1], 50, 0.09);
+    this.fx.flash(x, y, res === 'kill' ? 26 : 16, [1, 1, 1], 0.07, ang); this.fx.spark(x, y, ang, res === 'kill' ? 22 : 12, [1, 0.96, 0.85], 380); this.fx.streaks(x, y, res === 'kill' ? 10 : 5, [1, 1, 1], 50, 0.09);
     this.fx.blood(x, y, ang, res === 'kill' ? 26 : 10, ichor.map((v) => v * 1.2));
     this.pulse(x, y, 140, [1, 0.95, 0.85], 1.4, 0.12);
     if (res === 'kill') {
@@ -385,7 +385,7 @@ export class Game {
   }
   onBossHit(b, res, dirx, diry) {
     const x = b.x * T + (this.player.x < b.x ? -20 : 20), y = this.player.y * T + 32; const acc = colf(PAL[this.room.biome].acc);
-    this.gainSilk(11); sfx('hit', 0, true); this.fx.flash(x, y, 18, [1, 1, 1], 0.07); this.fx.spark(x, y, Math.atan2(diry, dirx || 1), 14, [1, 0.96, 0.85], 380); this.fx.blood(x, y, Math.atan2(diry, dirx || 1), 12, acc);
+    this.gainSilk(11); sfx('hit', 0, true); this.fx.flash(x, y, 18, [1, 1, 1], 0.07, Math.atan2(diry, dirx || 1)); this.fx.spark(x, y, Math.atan2(diry, dirx || 1), 14, [1, 0.96, 0.85], 380); this.fx.blood(x, y, Math.atan2(diry, dirx || 1), 12, acc);
     this.hitstopT = 0.05; this.shake(0.16); this.pulse(x, y, 150, [1, 0.95, 0.85], 1.2, 0.12);
     if (res === 'kill') this.bossKilled(b);
   }
@@ -600,7 +600,7 @@ export class Game {
     for (const e of this.enemies) {
       if (!e.spr) continue; const a = e.sh.anims[e.anim] || e.sh.anims[Object.keys(e.sh.anims)[0]]; let i = Math.floor(e.animT * a.fps); i = a.loop ? i % a.n : Math.min(i, a.n - 1); let f = a.start + i;
       let ex = Math.round(e.x * T), ey = Math.round(e.y * T), flip = e.face < 0;
-      if (e.ai === 'wallcrawler' && e.n) { const [nx, ny] = e.n; const [tx2, ty2] = e.tg; const cross = tx2 * ny - ty2 * nx; const mirror = cross < 0; const t2 = mirror ? [-tx2, ty2] : [tx2, ty2]; const k = t2[0] === 1 ? 0 : t2[1] === 1 ? 1 : t2[0] === -1 ? 2 : 3; f = e.sh.rotStarts[k] + (f - a.start) % a.n + a.start; flip = mirror; const k2 = Math.min(1, e.prog); const fx2 = e.from[0] + (e.to[0] - e.from[0]) * k2, fy2 = e.from[1] + (e.to[1] - e.from[1]) * k2; ex = Math.round((fx2 + 0.5) * T - nx * 6); ey = Math.round((fy2 + 0.5) * T - ny * 6); }
+      if (e.ai === 'wallcrawler' && e.n) { const [nx, ny] = e.n; const [tx2, ty2] = e.tg; const cross = tx2 * ny - ty2 * nx; const mirror = cross < 0; const t2 = mirror ? [-tx2, ty2] : [tx2, ty2]; const k = t2[0] === 1 ? 0 : t2[1] === 1 ? 1 : t2[0] === -1 ? 2 : 3; f = e.sh.rotStarts[k] + (f - a.start) % a.n + a.start; flip = mirror; const k2 = Math.min(1, e.prog); const fx2 = e.from[0] + (e.to[0] - e.from[0]) * k2, fy2 = e.from[1] + (e.to[1] - e.from[1]) * k2; const off = e.sh.h / 2 - 16; ex = Math.round((fx2 + 0.5) * T - nx * off); ey = Math.round((fy2 + 0.5) * T - ny * off); }
       e.spr.setFrame(f); e.gspr.setFrame(f); e.spr.place(ex, ey, flip); e.gspr.place(ex, ey, flip);
       e.spr.u.flash.value = e.flash > 0 ? 1 : 0; e.spr.u.flashCol.value.set(1, 1, 1); e.spr.u.dissolve.value = e.spawnT > 0 ? Math.min(1, e.spawnT / 0.6) : e.fade || 0; e.gspr.u.alpha.value = 1 - (e.fade || 0);
       const warn = e.state === 'windup' || e.state === 'leapWind' || e.state === 'crouch'; e.spr.u.tint.value.set(warn ? 1.25 : 1, warn ? 1.15 : 1, warn ? 1.15 : 1);
