@@ -73,7 +73,7 @@ async function loadHeroPack(R) {
   }
   const gc = document.createElement('canvas'); gc.width = cv.width; gc.height = cv.height; gc.getContext('2d').putImageData(g, 0, 0);
   const B = H.body, F = H.fx; const anims = {};
-  for (const [k, a] of Object.entries(H.anims)) { let t = 0; const ends = a.durs.map((v) => (t += v)); anims[k] = { start: a.start, n: a.n, fps: a.n / t, loop: a.loop, ends }; }
+  for (const [k, a] of Object.entries(H.anims)) { let t = 0; const ends = a.durs.map((v) => (t += v)); anims[k] = { start: a.start, n: a.n, fps: a.n / t, loop: a.loop, ends, off: a.off }; }
   return {
     pack: true,
     sheet: { tex: R.tex(body, 'hero'), fw: B.fw, fh: B.fh, cols: B.cols, n: B.n, ax: B.ax, ay: B.ay, canvas: cv },

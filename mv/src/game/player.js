@@ -7,6 +7,7 @@
 import { clamp, approach, sign } from '../core/util.js';
 import { AIR, ROCK, SPIKE } from '../world/room.js';
 
+export const LEDGE = { DROP: 54 / 32, STAND: 17 / 32, UP: 0.25, DOWN: 0.8, LOCK: 0.3 };   // from the ledge frames: the feet hang 54 px under the corner and stand 17 px past it; the catch window around the hands (tiles)
 export const MV = {
   G: 60, RUN: 8.25, JUMP: 18.6, JUMP_HOLD: 0.16, JUMP_MIN: 0.04, DJ: 18.6 * 1.1, DJ_HOLD: 0.08,
   DASH: 28, DASH_T: 0.1, DASH_CD: 0.425, WJ_KICK: 12, WJ_LOCK: 0.1, SLIDE_MAX: 7, SLIDE_ACC: 24, MAX_FALL: 30,
@@ -20,7 +21,7 @@ export class Player {
     this.ground = false; this.wall = 0; this.coyote = 0; this.buffer = 0; this.hold = 0; this.djHold = 0;
     this.canDJ = true; this.canAirDash = true; this.dashT = 0; this.dashCD = 0; this.dashDir = 1; this.wjLock = 0; this.wjDir = 0;
     this.grap = null; this.state = 'idle'; this.anim = 'idle'; this.animT = 0; this.landT = 0; this.atk = null; this.atkCD = 0;
-    this.invul = 0; this.hurtT = 0; this.focusT = 0; this.castT = 0; this.bowT = 0; this.bowCD = 0; this.frozen = 0; this.sitting = false;
+    this.invul = 0; this.hurtT = 0; this.focusT = 0; this.castT = 0; this.bowT = 0; this.bowCD = 0; this.frozen = 0; this.sitting = false; this.ledge = null; this.ledgeLock = 0;
     this.lastSafe = null; this.airT = 0; this.fallPeak = 0; this.stepT = 0; this.trail = [];
   }
   get has() { return this.g.save.abilities; }
@@ -76,6 +77,7 @@ export class Player {
     const L = inp.held('left'), Rr = inp.held('right'), U = inp.held('up'), D = inp.held('down');
     let ix = (Rr ? 1 : 0) - (L ? 1 : 0);
     if (this.hurtT > 0.25) ix = 0;
+    this.ledgeLock -= dt; if (this.ledge) return this.updateLedge(dt, inp, ix, U, D);
     // ---- grapple pull ----
     if (this.grap) return this.updateGrapple(dt, inp);
     // ---- timers ----
@@ -153,6 +155,7 @@ export class Player {
         }
       }
     }
+    if (!this.ground && this.vy <= 0 && ix && hx === ix) this.tryLedge(ix);
     this.postMove(dt);
   }
   postMove(dt) {
@@ -167,6 +170,7 @@ export class Player {
     else if (this.bowT > 0) { this.bowT -= dt; this.setAnim('bow'); }
     else if (this.atk) this.setAnim(this.atk.dir === 'up' ? 'slashUp' : this.atk.dir === 'down' ? 'slashDown' : !this.ground && A && A.jslash ? 'jslash' : this.atk.combo ? 'slash2' : 'slash');
     else if (this.dashT > 0) this.setAnim('dash');
+    else if (this.ledge) this.setAnim(this.ledge.phase === 'pull' ? 'ledgePull' : this.ledge.phase === 'hang' ? 'ledgeHang' : 'ledgeGrab');
     else if (this.wall) this.setAnim('wall');
     else if (!this.ground) this.setAnim(this.djT > 0 && A && A.djump ? 'djump' : this.vy > 6 ? 'rise' : this.vy > -4 ? 'apex' : 'fall');
     else if (this.landT > 0) this.setAnim('land');
@@ -175,6 +179,35 @@ export class Player {
     for (const t of this.trail) t.t -= dt; this.trail = this.trail.filter((t) => t.t > 0);
   }
   setAnim(a) { if (a !== this.anim) { this.anim = a; this.animT = 0; } }
+  // Ledge grab (hero pack only): falling against a wall whose top corner is at the hands, catch it, hang by one hand, then
+  // pull up. The body stays put while the frames draw the climb around the corner; the last frame is the idle pose on top.
+  tryLedge(side) {
+    const g = this.g, r = g.room, A = g.A && g.A.hero && g.A.hero.anims; if (!A || !A.ledgeHang || this.ledgeLock > 0 || this.atk || this.dashT > 0 || this.inNoClamber()) return false;
+    const tx = Math.floor(this.x + side * (MV.W / 2 + 0.1)); const hands = this.y + LEDGE.DROP;
+    for (let ty = Math.floor(hands - LEDGE.DOWN); ty <= Math.floor(hands + LEDGE.UP); ty++) {
+      const top = ty + 1; if (!(r.solid(tx, ty) && !r.solid(tx, ty + 1) && !r.solid(tx, ty + 2) && !r.solid(tx, ty + 3))) continue;
+      if (top < hands - LEDGE.DOWN || top > hands + LEDGE.UP || r.cell(tx, ty) === SPIKE || r.cell(tx, ty + 1) === SPIKE) continue;
+      const fx = side > 0 ? tx : tx + 1; const hx = fx - side * (MV.W / 2 + 0.01), hy = top - LEDGE.DROP, sx = fx + side * LEDGE.STAND;
+      if (this.hitsSolid(hx - MV.W / 2, hy + 0.01, hx + MV.W / 2, hy + MV.H) || this.hitsSolid(sx - MV.W / 2, top + 0.01, sx + MV.W / 2, top + MV.H)) continue;
+      this.ledge = { x: fx, y: top, side, phase: 'grab', t: 0 }; this.x = hx; this.y = hy; this.vx = this.vy = 0; this.face = side; this.wall = 0; this.wallStick = 0; this.hold = 0; this.djHold = 0;
+      this.canAirDash = true; this.canDJ = true; this.setAnim('ledgeGrab'); g.onLedge && g.onLedge(this, 'grab'); return true;
+    }
+    return false;
+  }
+  updateLedge(dt, inp, ix, U, D) {
+    const g = this.g, L = this.ledge, A = g.A.hero.anims; L.t += dt; this.vx = this.vy = 0; this.face = L.side; this.ground = false;
+    if (inp.hit('jump')) this.buffer = MV.BUFFER; else this.buffer -= dt;
+    const tw = inp.hit(L.side > 0 ? 'right' : 'left');
+    if (L.phase === 'grab' && L.t >= A.ledgeGrab.ends[A.ledgeGrab.n - 1]) { L.phase = 'hang'; L.t = 0; }
+    if (L.phase === 'pull') {
+      if (L.t >= A.ledgePull.ends[A.ledgePull.n - 1]) { this.x = L.x + L.side * LEDGE.STAND; this.y = L.y; this.ledge = null; this.ground = true; this.coyote = MV.COYOTE || 0; this.setAnim('idle'); this.landT = 0; return; }
+      this.setAnim('ledgePull'); return;
+    }
+    if (this.buffer > 0 && ix === -L.side) { this.buffer = 0; this.ledge = null; this.ledgeLock = LEDGE.LOCK; if (this.has.walljump) { this.doJump(MV.JUMP, MV.JUMP_HOLD); this.vx = -L.side * MV.WJ_KICK; this.wjLock = MV.WJ_LOCK; this.face = -L.side; g.onJump(this, 'wall', L.side); } return; }   // jump away: a wall jump once it is learned, a drop before
+    if (this.buffer > 0 || U || tw) { this.buffer = 0; L.phase = 'pull'; L.t = 0; this.setAnim('ledgePull'); g.onLedge && g.onLedge(this, 'pull'); return; }
+    if (D || ix === -L.side) { this.ledge = null; this.ledgeLock = LEDGE.LOCK; return; }
+    this.setAnim(L.phase === 'hang' ? 'ledgeHang' : 'ledgeGrab');
+  }
   findAnchor(ix, U, D) {
     const r = this.g.room; const px = this.x, py = this.y + MV.H * 0.6; let best = null, bs = -1e9;
     const aim = [ix || this.face, U ? 1 : D ? -0.5 : 0.65]; const al = Math.hypot(aim[0], aim[1]);
@@ -216,7 +249,7 @@ export class Player {
   }
   hurt(src, dmg, kx) {
     if (this.invul > 0 || this.g.dead) return false;
-    this.invul = MV.INVUL; this.hurtT = 0.6; this.vx = (kx || -this.face) * 10; this.vy = 9; this.hold = 0; this.djHold = 0; this.grap = null; this.dashT = 0; this.atk = null; this.focusT = 0;
+    this.invul = MV.INVUL; this.hurtT = 0.6; this.vx = (kx || -this.face) * 10; this.vy = 9; this.hold = 0; this.djHold = 0; this.grap = null; this.ledge = null; this.dashT = 0; this.atk = null; this.focusT = 0;
     this.g.onPlayerHurt(this, dmg, src);
     return true;
   }

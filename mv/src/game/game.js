@@ -73,7 +73,7 @@ export class Game {
     };
     this.buildRoomObjects(); this.buildSpecialMesh(); this.spawnRoomEnemies();
     // place the hero
-    const p = this.player; p.vx = 0; p.vy = 0; p.grap = null; p.dashT = 0; p.atk = null; p.hold = 0; p.djHold = 0; this.autoWalk = 0;
+    const p = this.player; p.vx = 0; p.vy = 0; p.grap = null; p.ledge = null; p.dashT = 0; p.atk = null; p.hold = 0; p.djHold = 0; this.autoWalk = 0;
     if (entry.gate) {
       const g = room.gates.find((q) => q.id === entry.gate) || room.gates[0]; const d = g.dir;
       if (d === 'left' || d === 'right') { p.x = g.x + 0.5; p.y = g.y; p.face = d === 'left' ? 1 : -1; p.vx = p.face * MV.RUN; this.autoWalk = 0.22; this.fixFloor(p); }
@@ -576,6 +576,7 @@ export class Game {
   onLand(p, v) { const k = clamp(v / 30, 0, 1); sfx('land', 0, k); if (k > 0.3) { if (!this.vfx('Dust_Land', p.x * T, p.y * T, { z: 117, lit: 1, glow: 0 }) || k > 0.75) this.fx.dust(p.x * T, p.y * T, Math.round(4 + k * 10), undefined, 0.6 + k); if (k > 0.75) this.shake(0.12); } }
   onDash(p) { sfx('dash'); if (!(p.ground && this.vfx('Dust_Dash', p.x * T, p.y * T, { z: 117, lit: 1, glow: 0, flip: p.dashDir < 0 }))) this.fx.dust(p.x * T - p.dashDir * 8, p.y * T + 4, 6, undefined, 0.8); this.fx.ring(p.x * T, p.y * T + 30, 4, 24, [0.7, 0.9, 1], 0.15, 1); }
   onClamber() { sfx('step'); }
+  onLedge(p, k) { sfx('step'); if (k === 'grab') this.fx.sparks && this.vfx('Dust_Land', p.ledge.x * T, p.ledge.y * T, { z: 117, lit: 1, glow: 0 }); }
   // The hero pack's standalone effects (hero.json vfx): pooled sprite pairs, a crisp core in the albedo pass plus the painted glow added on top.
   vfx(name, x, y, o = {}) {   // x, y: world px of the effect's anchor. Returns the instance (move it by setting .x/.y), or null without the pack
     const V = this.A.hero.vfx, sh = V && V[name]; if (!sh) return null;
@@ -661,7 +662,8 @@ export class Game {
       for (const L of room.layers) { if (L.baseDim == null) L.baseDim = L.u.dim.value; L.u.dim.value = L.baseDim * (1 - 0.3 * this.bossDim); } }
     // hero
     const fr = p.frame(A.hero.anims); this.heroSpr.setFrame(fr); this.heroGlow.setFrame(fr); this.heroBloom.setFrame(fr); this.heroBloom.show(this.heroSpr.vis);
-    const hx = Math.round(p.x * T), hy = Math.round(p.y * T); this.heroSpr.place(hx, hy, p.face < 0); this.heroGlow.place(hx, hy, p.face < 0); this.heroBloom.place(hx, hy, p.face < 0);
+    let hx = Math.round(p.x * T), hy = Math.round(p.y * T); if (p.ledge) { const la = A.hero.anims[p.anim], o = la && la.off && la.off[fr - la.start]; if (o) { hx = Math.round(p.ledge.x * T) + p.ledge.side * o[0]; hy = Math.round(p.ledge.y * T) + o[1]; } }   // ledge frames hang off the held corner, not the feet
+    this.heroSpr.place(hx, hy, p.face < 0); this.heroGlow.place(hx, hy, p.face < 0); this.heroBloom.place(hx, hy, p.face < 0);
     if (this.heroFxA) { const fm = this.dead ? null : A.hero.fx.map[fr]; for (const q of [this.heroFxA, this.heroFxG]) { if (fm == null) { if (q.vis) q.show(false); continue; } q.setFrame(fm); q.place(hx, hy, p.face < 0); q.show(true); } }
     this.drawVfx();
     { let fy = Math.floor(p.y + 0.01); for (let k = 0; k < 5 && fy > 0 && !room.solid(Math.floor(p.x), fy - 1); k++) fy--; const hgt = p.y - fy;   // shadow on the floor below, shrinking with height

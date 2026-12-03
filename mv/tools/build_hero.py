@@ -15,6 +15,8 @@
 import json, os, sys
 from PIL import Image
 
+LEDGE = None   # --ledge <dir>: the ledge extension's sheets (Seeker_Bone_Ledge{Grab,Hang,PullUp}_Right_480x480_*f.png)
+if '--ledge' in sys.argv: i = sys.argv.index('--ledge'); LEDGE = sys.argv[i + 1]; del sys.argv[i:i + 2]
 PACK = sys.argv[1]
 NUM, DEN = (int(sys.argv[2]), int(sys.argv[3])) if len(sys.argv) > 3 else (3, 8)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'public', 'hero')
@@ -80,6 +82,20 @@ for name, (src, idx, durs, loop) in MAP.items():
   d = durs or [a['durations_ms'][i] for i in idx]
   if isinstance(d, str): d = json.loads(d)
   anims[name] = {'start': start, 'n': len(idx), 'durs': [x / 1000 for x in d], 'loop': loop}
+
+# ---- ledge extension: catch, one-hand hang, pull-up. 480-square frames whose fixed point is the ledge corner (330, 240);
+# the climb is drawn in the frames. Each frame is re-anchored on its own feet so it fits the body cell, and the offset
+# from the ledge corner to that anchor is recorded (px, x toward the wall, y up) for the game to place it.
+if LEDGE:
+  import glob
+  CX, CY = 330, 240
+  for name, key, durs, loop in (('ledgeGrab', 'LedgeGrab', [70, 70, 90, 90], False), ('ledgeHang', 'LedgeHang', [140] * 4, True), ('ledgePull', 'LedgePullUp', [70, 80, 90, 90, 90, 90, 100, 100, 100, 140], False)):
+    sh = Image.open(glob.glob(os.path.join(LEDGE, 'Seeker_Bone_%s_Right_480x480_*f.png' % key))[0]).convert('RGBA'); n = sh.width // 480; start = len(frames); off = []
+    for i in range(n):
+      body = scaled(sh.crop((i * 480, 0, i * 480 + 480, 480))); body.putalpha(body.getchannel('A').point(lambda v: 255 if v >= 110 else 0))
+      bb = body.getbbox(); pv = ((bb[0] + bb[2]) / 2, bb[3])
+      frames.append((body, pv, None, pv)); off.append([round(pv[0] - CX * NUM / DEN), round(CY * NUM / DEN - pv[1])])
+    anims[name] = {'start': start, 'n': n, 'durs': [d / 1000 for d in durs[:n]], 'loop': loop, 'off': off}
 
 def cell(items):
   L = U = 10 ** 9; R = D = -10 ** 9
