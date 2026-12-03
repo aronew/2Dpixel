@@ -26,6 +26,8 @@ const boot = document.getElementById('boot');
   if (Q.has('silk')) save.silk = Number(Q.get('silk'));
   const game = new Game(R, A, input, world, save);
   window.__game = game;
+  // test hook: run n logic steps with the given actions held (and `hit` pressed on the first step)
+  window.__sim = (n, held = [], hit = [], dt = 1 / 60) => { for (let i = 0; i < n; i++) { input.down = new Set(held); if (i === 0) for (const h of hit) input.pressed.add(h); game.update(dt); input.endFrame(); } const p = game.player; return { room: game.room.id, x: +p.x.toFixed(2), y: +p.y.toFixed(2), vx: +p.vx.toFixed(2), vy: +p.vy.toFixed(2), ground: p.ground, anim: p.anim, masks: game.save.masks, en: game.enemies.length }; };
   boot.remove();
 
   const start = (fresh) => {

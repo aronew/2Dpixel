@@ -100,5 +100,49 @@ export function buildDecor(biome, meta, seed = 1) {
     r.ellipse(w / 2, up ? h : 0, w / 2, h * 0.18, fgc, 1);
     push(up ? 'fgUp' : 'fgDown', r);
   }
+  // --- silhouette fringe in the exact rock colour: ceiling drips, floor clumps, wall bumps (kit style:
+  //     dark terrain with organic dripping edges and a faint rim) ---
+  const rk = meta.rockPx ? meta.rockPx.slice(0, 3) : rock; const rimL = mixc(rk, rim, 0.55), rimS = mixc(rk, rim, 0.28);
+  const mossy = S.hang === 'moss' || S.hang === 'mycel' || S.hang === 'root';
+  for (let v = 0; v < 14; v++) {
+    const w = 14 + Math.floor(R0() * 22), h = 8 + Math.floor(R0() * 26); const r = new Raster(w, h); const e = new Raster(w, h);
+    r.rect(0, 0, w, 3, rk, 1);
+    const n = 2 + Math.floor(R0() * 4);
+    for (let i = 0; i < n; i++) { const cx = 2 + R0() * (w - 4), len = 4 + R0() * (h - 4), bw = 2 + R0() * 5; const lean = (R0() - 0.5) * 3; r.poly([[cx - bw, 2], [cx + lean, len], [cx + bw, 2]], rk, 1); if (R0() < 0.6) r.px(Math.round(cx - bw * 0.5), Math.floor(len * 0.4), rimS, 2); }
+    for (let i = 0; i < 2 + R0() * 3; i++) { let x = Math.floor(R0() * w); const len = 4 + Math.floor(R0() * (h - 2)); for (let k = 2; k < len; k++) { if (R0() < 0.2) x += R0() < 0.5 ? -1 : 1; r.px(x, k, rk, 1); } if (R0() < 0.5) { r.rect(x - 1, len - 1, 2, 2, rk, 1); } if (mossy && R0() < 0.5) { r.px(x, len, leafL, 3); r.px(x, len - 1, mixc(leafL, rk, 0.4), 3); } if (S.hang === 'mycel' && R0() < 0.5) e.px(x, len, hex(S.glow)); }
+    for (let x = 0; x < w; x++) if (R0() < 0.25) r.px(x, 3, rimS, 2);
+    push('drip', r, e);
+  }
+  for (let v = 0; v < 12; v++) {
+    const w = 12 + Math.floor(R0() * 22), h = 9; const r = new Raster(w, h);
+    let y = 6 - Math.floor(R0() * 2); const top = [];
+    for (let x = 0; x < w; x++) { if (R0() < 0.35) y += R0() < 0.5 ? -1 : 1; y = Math.max(3, Math.min(6, y)); const edge = Math.min(x, w - 1 - x); const yy = Math.max(y, 6 - edge); top.push(yy); r.rect(x, yy, 1, h - yy, rk, 1); }
+    for (let x = 0; x < w; x++) { r.px(x, top[x], mossy ? (R0() < 0.6 ? leafL : leaf) : rimL, 2); if (R0() < 0.35) r.px(x, top[x] + 1, rimS, 2); if (mossy && R0() < 0.25) r.px(x, top[x] - 1, leafL, 2); }
+    push('clump', r);
+  }
+  for (let v = 0; v < 8; v++) {
+    const w = 7, h = 10 + Math.floor(R0() * 20); const r = new Raster(w, h);   // bump protruding to +x from a wall on its left
+    let x = 2; for (let y = 0; y < h; y++) { if (R0() < 0.3) x += R0() < 0.5 ? -1 : 1; const edge = Math.min(y, h - 1 - y); const xx = Math.max(0, Math.min(x, edge, 5)); r.rect(0, y, xx + 1, 1, rk, 1); if (R0() < 0.4) r.px(xx, y, rimS, 2); }
+    if (mossy) for (let y = 2; y < h - 2; y += 3 + Math.floor(R0() * 3)) r.px(1 + Math.floor(R0() * 3), y, leafL, 3);
+    push('side', r);
+  }
+  // ledge railings (posts, rails, balusters), drawn just lighter than the rock so they read on the haze
+  for (let v = 0; v < 4; v++) {
+    const w = 34 + Math.floor(R0() * 40), h = 12 + Math.floor(R0() * 4); const r = new Raster(w, h); const c = mixc(rk, rim, 0.22), cl = mixc(rk, rim, 0.5);
+    r.rect(0, 0, 3, h, c, 1); r.rect(w - 3, 0, 3, h, c, 1); r.rect(0, 0, w, 2, c, 1); r.rect(0, 1, 3, 1, cl, 2); r.rect(w - 3, 1, 3, 1, cl, 2); r.rect(3, 0, w - 6, 1, cl, 2);
+    for (let x = 5; x < w - 4; x += 4) { r.rect(x, 2, 1, h - 3, c, 1); r.px(x, Math.floor(h / 2), cl, 2); }
+    r.rect(0, h - 2, w, 2, c, 1); if (v % 2) { const mx = Math.floor(w / 2); r.rect(mx - 1, 0, 3, h, c, 1); }
+    push('railing', r);
+  }
+  // chandeliers (tiered, with candles) and a chain link piece
+  const glow = hex(S.glow);
+  for (let v = 0; v < 3; v++) {
+    const w = 24 + v * 10, h = 22 + v * 8; const r = new Raster(w, h); const e = new Raster(w, h); const c = mixc(rk, rim, 0.25), cl = mixc(rk, rim, 0.55); const cx = w / 2;
+    r.rect(Math.floor(cx) - 1, 0, 2, 5, c, 1);
+    const tiers = 2 + v; for (let t = 0; t < tiers; t++) { const ty = 5 + t * Math.floor((h - 10) / tiers); const tw = (w / 2 - 2) * (1 - t * 0.18); r.ellipse(cx, ty + 3, tw, 2.5, c, 1); r.rect(Math.round(cx - tw), ty + 2, Math.round(tw * 2), 1, cl, 2); for (let k = -tw + 2; k <= tw - 2; k += 4) { r.rect(Math.round(cx + k), ty - 1, 1, 3, mixc(c, [255, 255, 255], 0.35), 2); r.px(Math.round(cx + k), ty - 2, glow, 2); e.px(Math.round(cx + k), ty - 2, glow); e.px(Math.round(cx + k), ty - 3, scalec(glow, 0.5)); } }
+    r.poly([[cx - 3, h - 6], [cx, h], [cx + 3, h - 6]], c, 1);
+    push('chand', r, e);
+  }
+  { const r = new Raster(3, 8); const c = mixc(rk, rim, 0.3); r.rect(1, 0, 1, 8, c, 1); r.rect(0, 1, 3, 2, c, 1); r.rect(0, 5, 3, 2, c, 1); push('chain', r); }
   return pack(items);
 }

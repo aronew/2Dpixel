@@ -24,7 +24,7 @@ void main(){
   }
   if (c.a < 0.5) discard;
   if (dissolve > 0.0 && h21(floor(gl_FragCoord.xy)) < dissolve) discard;
-  if (mode > 0.5) { gl_FragColor = vec4(flashCol * flash * 0.6, 1.0); return; }   // occluder in emissive scene
+  if (mode > 0.5) { gl_FragColor = vec4(flashCol * flash * 0.16, 1.0); return; }   // occluder in emissive scene
   vec3 col = mix(c.rgb * tint, flashCol, flash);
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -36,7 +36,7 @@ void main(){ vec4 c = texture2D(map, vUv); if (c.a < 0.5) discard; gl_FragColor 
 // parallax layer: full-screen quad; UV = (screen px + camera offset) / layer size, mirrored in x
 const layerVS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const layerFS = `
-uniform sampler2D map; uniform vec2 lsize; uniform vec2 off; uniform vec3 haze; uniform float hazeAmt; uniform float scale; uniform float mode;
+uniform sampler2D map; uniform vec2 lsize; uniform vec2 off; uniform vec3 haze; uniform float hazeAmt; uniform float scale; uniform float mode; uniform float litK;
 uniform vec2 nres; varying vec2 vUv;
 void main(){
   vec2 sp = floor(vUv * nres);
@@ -47,7 +47,7 @@ void main(){
   vec4 c = texture2D(map, vec2(fu, v));
   if (c.a < 0.5) discard;
   if (mode > 0.5) { gl_FragColor = vec4(0.0,0.0,0.0,1.0); return; }
-  gl_FragColor = vec4(mix(c.rgb, haze, hazeAmt), 1.0);
+  gl_FragColor = vec4(mix(c.rgb, haze, hazeAmt), litK);
 }`;
 
 const pointsVS = `
@@ -78,7 +78,7 @@ uniform vec2 nres; uniform float scale; uniform vec2 offs; uniform vec2 cam; uni
 uniform vec3 ambient; uniform int nl; uniform vec4 lpos[MAXL]; uniform vec3 lcol[MAXL];
 uniform vec3 fogCol; uniform float fogAmt; uniform float vign; uniform float sat; uniform vec3 gr; uniform vec3 gg; uniform vec3 gb;
 uniform float flashAmt; uniform vec3 flashCol; uniform float rays; uniform vec3 rayCol; uniform float bloomAmt; uniform float hudOn;
-uniform float chroma; uniform float darkness;
+uniform float chroma; uniform float darkness; uniform vec3 bgLight;
 varying vec2 vUv;
 float bayer2(vec2 a){ a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
 float bayer4(vec2 p){ return bayer2(0.5 * p) * 0.25 + bayer2(p); }
@@ -98,7 +98,7 @@ void main(){
   if (sp.x < 0.0 || sp.y < 0.0 || sp.x >= nres.x || sp.y >= nres.y) { gl_FragColor = vec4(0.0,0.0,0.0,1.0); return; }
   vec2 np = floor(sp);
   vec2 uv = (np + 0.5) / nres;
-  vec3 alb = texture2D(tAlb, uv).rgb;
+  vec4 alb4 = texture2D(tAlb, uv); vec3 alb = alb4.rgb; float litK = alb4.a;
   if (chroma > 0.0) { alb.r = texture2D(tAlb, uv + vec2(chroma/nres.x, 0.0)).r; alb.b = texture2D(tAlb, uv - vec2(chroma/nres.x, 0.0)).b; }
   vec3 emi = texture2D(tEmi, uv).rgb;
   vec2 wp = cam + np + 0.5;                       // world pixel, y up
@@ -109,7 +109,7 @@ void main(){
     float t = clamp(1.0 - length(d) / r, 0.0, 1.0);
     acc += lcol[i] * (t * t * (1.0 + lpos[i].w * t));
   }
-  vec3 L = ambient + acc;
+  vec3 L = mix(bgLight + acc * 0.25, ambient + acc, litK);
   L = L / (1.0 + max(vec3(0.0), L - 1.15) * 0.7);
   // quantise light into soft bands with an ordered dither (pixel-art lighting)
   float lum = max(max(L.r, L.g), L.b) + 1e-4;
@@ -125,7 +125,7 @@ void main(){
   // drifting fog banks, lit by the lights
   float f = fbm(wp * 0.0045 + vec2(time * 0.012, time * 0.004));
   float f2 = fbm(wp * 0.013 - vec2(time * 0.025, -time * 0.008));
-  float bank = smoothstep(0.42, 0.85, f * 0.72 + f2 * 0.42) * fogAmt;
+  float bank = smoothstep(0.42, 0.85, f * 0.72 + f2 * 0.42) * fogAmt * (1.0 - 0.72 * litK);
   bank = floor(bank * 8.0 + bayer4(np + 3.0)) / 8.0;
   col = mix(col, fogCol * (0.5 + ambient * 0.5) + acc * fogCol * 1.4, clamp(bank, 0.0, 0.7));
   // emissive + bloom
@@ -178,7 +178,7 @@ export class Renderer {
         fogCol: { value: new THREE.Vector3(0.6, 0.6, 0.6) }, fogAmt: { value: 0.3 }, vign: { value: 0.9 }, sat: { value: 0.85 },
         gr: { value: new THREE.Vector3(0.25, 0.5, 0.75) }, gg: { value: new THREE.Vector3(0.25, 0.5, 0.75) }, gb: { value: new THREE.Vector3(0.25, 0.5, 0.75) },
         flashAmt: { value: 0 }, flashCol: { value: new THREE.Vector3(1, 1, 1) }, rays: { value: 0 }, rayCol: { value: new THREE.Vector3(1, 1, 1) }, bloomAmt: { value: 1 }, hudOn: { value: 1 },
-        chroma: { value: 0 }, darkness: { value: 0 },
+        chroma: { value: 0 }, darkness: { value: 0 }, bgLight: { value: new THREE.Vector3(1, 1, 1) },
       },
     });
     this.compScene = new THREE.Scene(); this.compScene.add(new THREE.Mesh(quad, this.compMat));
@@ -267,7 +267,7 @@ export class Renderer {
   }
   // ---------- parallax layer ----------
   layer(tex, opt) {
-    const u = { map: { value: tex }, lsize: { value: new THREE.Vector2(tex.image.width, tex.image.height) }, off: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector3(...(opt.haze || [0, 0, 0])) }, hazeAmt: { value: opt.hazeAmt || 0 }, scale: { value: opt.scale || 1 }, nres: { value: new THREE.Vector2(NW, NH) }, mode: { value: 0 } };
+    const u = { map: { value: tex }, lsize: { value: new THREE.Vector2(tex.image.width, tex.image.height) }, off: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector3(...(opt.haze || [0, 0, 0])) }, hazeAmt: { value: opt.hazeAmt || 0 }, scale: { value: opt.scale || 1 }, nres: { value: new THREE.Vector2(NW, NH) }, mode: { value: 0 }, litK: { value: opt.litK ?? 1 } };
     const mat = new THREE.ShaderMaterial({ vertexShader: layerVS, fragmentShader: layerFS, uniforms: u, depthTest: false, depthWrite: false });
     const m = new THREE.Mesh(this.quad, mat); m.frustumCulled = false; m.renderOrder = opt.order || 0;
     this.bgA.add(m);
@@ -316,7 +316,7 @@ export class Renderer {
     U.ambient.value.set(...look.ambient); U.fogCol.value.set(...look.fogCol); U.fogAmt.value = look.fog; U.sat.value = look.sat;
     U.gr.value.set(...look.gr); U.gg.value.set(...look.gg); U.gb.value.set(...look.gb); U.vign.value = look.vign ?? 0.9;
     U.rays.value = look.rays || 0; U.rayCol.value.set(...(look.rayCol || [1, 1, 1])); U.bloomAmt.value = look.bloom ?? 1;
-    U.flashAmt.value = look.flash || 0; U.flashCol.value.set(...(look.flashCol || [1, 1, 1])); U.chroma.value = look.chroma || 0;
+    U.flashAmt.value = look.flash || 0; U.flashCol.value.set(...(look.flashCol || [1, 1, 1])); U.chroma.value = look.chroma || 0; U.bgLight.value.set(...(look.bgLight || [1, 1, 1]));
     this.hudTex.needsUpdate = true;
     gl.setRenderTarget(this.rtC); gl.render(this.compScene, this.screenCam);
     const B = this.blitMat.uniforms; B.scale.value = this.scale; B.offs.value.set(this.offX, this.H - this.offY - NH * this.scale);

@@ -142,7 +142,7 @@ export class Room {
     const Hp = this.H * T, Wp = this.W * T; const R0 = this.R;
     this.layers = [];
     const mk = (tex, f, order, hazeAmt, scale = 1) => {
-      const L = R.layer(tex, { order, haze: sky[1], hazeAmt, scale, occlude: order >= 3 });
+      const L = R.layer(tex, { order, haze: sky[1], hazeAmt, scale, occlude: order >= 3, litK: [0, 0.08, 0.16, 0.3][order] });
       L.f = f; L.ox = Math.floor(R0() * 941); this.layers.push(L); this.disposers.push(L.dispose);
     };
     mk(kit.base, 0.02, 0, 0, 0.25 * 4 / 4 * 4);    // base gradient (stored at 1/4 size, drawn x4)
@@ -202,10 +202,6 @@ export class Room {
       if (!(this.cell(x, y - 1) === ROCK && this.cell(x + 1, y - 1) === ROCK && this.cell(x - 1, y - 1) === ROCK && isAir(x, y) && isAir(x, y + 1) && isAir(x, y + 2))) continue;
       if (standProps.length && !gateNear(x, y) && R0() < 0.012) { const p = standProps[Math.floor(R0() * standProps.length)]; const img = this.g.assets.kit[this.biome].props[p.i]; this.props.push({ img, x: x * T + 16, y: y * T, hang: false, p }); }
     }
-    for (const pr of this.props) {
-      const sh = this.g.assets.propSheet(this.biome, pr.p.i);
-      const s = R.sprite(sh, { z: -40 }); s.place(pr.x, pr.y, false); this.sprites.push(s);
-    }
     const addMesh = (arr, z, scene, tex, mode) => {
       if (!arr.length) return null;
       const tm = R.tileMesh(tex, new Float32Array(arr), z);
@@ -214,6 +210,40 @@ export class Room {
       this.disposers.push(() => { tm.geo.dispose(); tm.a.material.dispose(); tm.e.material.dispose(); });
       return tm;
     };
+    // silhouette fringe along every exposed rock edge (same colour as the rock interior)
+    const edge = [], eglow = [];
+    const art = (x, y) => this.rockArt(x, y) && !this.island[Math.max(0, Math.min(H - 1, y)) * W + Math.max(0, Math.min(W - 1, x))];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!isAir(x, y)) continue;
+      if (y + 1 < H && art(x, y + 1) && R0() < 0.8) { const it = pick('drip'); const px = x * T + Math.floor(R0() * (T - it.r.w + 8)) - 4; q(edge, it, px, (y + 1) * T + 2 - it.r.h, R0() < 0.5); if (it.e) q(eglow, it, px, (y + 1) * T + 2 - it.r.h); }
+      if (y > 0 && art(x, y - 1)) { const it = pick('clump'); q(edge, it, x * T + Math.floor(R0() * (T - it.r.w + 6)) - 3, y * T - 3, R0() < 0.5); if (R0() < 0.5) { const it2 = pick('clump'); q(edge, it2, x * T + Math.floor(R0() * (T - it2.r.w)), y * T - 3, R0() < 0.5); } }
+      if (art(x - 1, y) && R0() < 0.6) { const it = pick('side'); q(edge, it, x * T - 1, y * T + Math.floor(R0() * Math.max(1, T - it.r.h)), false); }
+      if (art(x + 1, y) && R0() < 0.6) { const it = pick('side'); q(edge, it, (x + 1) * T - it.r.w + 1, y * T + Math.floor(R0() * Math.max(1, T - it.r.h)), true); }
+    }
+    // railings at ledge edges
+    for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) {
+      if (!(isAir(x, y) && art(x, y - 1) && isAir(x, y + 1))) continue;
+      for (const d of [1, -1]) {
+        if (!(isAir(x + d, y) && isAir(x + d, y - 1))) continue; if (gateNear(x, y) || R0() > 0.4) continue;
+        const it = pick('railing'); const cells = Math.ceil(it.r.w / T); let ok = true; for (let k = 0; k < cells; k++) if (!(art(x - d * k, y - 1) && isAir(x - d * k, y) && isAir(x - d * k, y + 1))) ok = false;
+        if (!ok) continue; const px = d > 0 ? (x + 1) * T - it.r.w - 2 : x * T + 2; q(back, it, px, y * T - 1);
+      }
+    }
+    // chandeliers on chains in tall open spaces, each a light
+    for (let y = 8; y < H - 1; y++) for (let x = 3; x < W - 3; x++) {
+      if (!(art(x, y + 1) && isAir(x, y) && isAir(x - 1, y) && isAir(x + 1, y))) continue;
+      let drop = 0; while (drop < 14 && isAir(x, y - drop) && isAir(x - 1, y - drop) && isAir(x + 1, y - drop)) drop++;
+      if (drop < 8 || R0() > 0.05) continue;
+      const L = 1 + Math.floor(R0() * Math.min(5, drop - 6)); const cx = x * T + 16; const chain = pick('chain');
+      for (let k = 0; k < L * 4; k++) q(back, chain, cx - 1, (y + 1) * T - (k + 1) * 8);
+      const it = pick('chand'); const top = (y + 1) * T - L * 32; q(back, it, cx - Math.floor(it.r.w / 2), top - it.r.h); if (it.e) q(glow, it, cx - Math.floor(it.r.w / 2), top - it.r.h);
+      this.lights.push({ x: cx, y: top - it.r.h * 0.5, r: 150 + it.r.w * 2, c: this.style.light, i: 0.9, flick: R0() * 6 });
+    }
+    addMesh(edge, 1, null, D.tex, 'a'); addMesh(eglow, 1, null, D.gtex, 'glow');
+    for (const pr of this.props) {
+      const sh = this.g.assets.propSheet(this.biome, pr.p.i);
+      const s = R.sprite(sh, { z: -40 }); s.place(pr.x, pr.y, false); this.sprites.push(s);
+    }
     addMesh(back, -20, null, D.tex, 'a');
     addMesh(front, 300, null, D.tex, 'a');
     addMesh(glow, 0, null, D.gtex, 'glow');

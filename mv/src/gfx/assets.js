@@ -22,6 +22,7 @@ export async function loadAssets(R, onProgress) {
     ]);
     const plats = rest.slice(0, m.plats.length), props = rest.slice(m.plats.length);
     A.kit[b] = { tiles: R.tex(tiles, b + 'tiles'), base: R.tex(baseImg, b + 'base'), far: R.tex(far, b + 'far'), mid: R.tex(mid, b + 'mid'), near: R.tex(near, b + 'near'), platImgs: plats, props, meta: m };
+    { const cv = document.createElement('canvas'); cv.width = tiles.width; cv.height = tiles.height; const cx = cv.getContext('2d'); cx.drawImage(tiles, 0, 0); const t = m.tiles.find((q) => q.c.join('') === '1111'); m.rockPx = [...cx.getImageData(t.x + 16, t.y + 16, 1, 1).data]; }
     const d = buildDecor(b, m, 7);
     A.decor[b] = { ...d, tex: R.tex(d.canvas, b + 'decor'), gtex: R.tex(d.glow, b + 'decorg') };
     onProgress && onProgress(++done / total);

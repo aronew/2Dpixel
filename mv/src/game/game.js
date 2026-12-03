@@ -55,7 +55,7 @@ export class Game {
     this.look = {
       ambient: amb.map((v) => v * inten * 0.95), fogCol: mixc(sky, [1, 1, 1], 0.1), fog: rd.dark ? 0.16 : 0.26, sat: Math.min(1.1, (L.saturation ?? 0.8) * 1.12),
       gr: gc.r, gg: gc.g, gb: gc.b, vign: rd.dark ? 1.25 : 0.95, rays: ({ 'mossbound-ruins': 0.2, 'frozen-archive': 0.16, 'amber-foundry': 0.1, 'drowned-cistern': 0.12, 'fungal-grotto': 0.06, 'violet-catacombs': 0.08 })[room.biome] * (rd.dark ? 0.2 : 1),
-      rayCol: st.light.map((v) => v * 0.16), bloom: 1.0, clear: 0x000000,
+      rayCol: st.light.map((v) => v * 0.16), bloom: 1.0, clear: 0x000000, bgLight: rd.dark ? [0.42, 0.42, 0.46] : [0.92, 0.92, 0.92],
       heroCol: hex(L.heroLight || '#d6d6d6').map((v) => v / 255), heroA: L.heroLightAlpha ?? 0.6,
     };
     this.buildRoomObjects(); this.buildSpecialMesh(); this.spawnRoomEnemies();
@@ -272,7 +272,7 @@ export class Game {
   updateArena(dt) {
     const p = this.player; const A = this.arenaDef;
     if (A && !this.arena) {
-      const b = A.box; if (p.x > b[0] + 2 && p.x < b[2] - 1 && p.y > b[1] + 1 && p.y < b[3] - 1 && (p.ground || A.boss)) {
+      const b = A.box; if (p.x > b[0] + 2 && p.x < b[2] - 1 && p.y >= b[1] + 0.5 && p.y < b[3] - 1 && (p.ground || A.boss)) {
         const dx = Math.abs(p.x - A.x); if (!A.boss || dx < 14) this.startArena(A);
       }
       return;
