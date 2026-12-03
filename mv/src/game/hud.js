@@ -101,7 +101,14 @@ export class HUD {
     c.fillStyle = INK; c.fillRect(x - 7, y - 6, w + 14, hgt + 12);
     c.fillStyle = BONE; c.fillRect(x - 5, y - 4, w + 10, 1); c.fillStyle = BONED; c.fillRect(x - 5, y + hgt + 3, w + 10, 1); c.fillRect(x - 5, y - 4, 1, hgt + 8); c.fillRect(x + w + 4, y - 4, 1, hgt + 8);
     c.fillStyle = BONEDD; c.fillRect(x - 2, y - 2, w + 4, 1); c.fillRect(x - 2, y + hgt + 1, w + 4, 1);
-    for (let k = 1; k < 10; k++) { const sx = x + Math.round(w * k / 10); c.fillStyle = BONE; c.fillRect(sx - 1, y - 5, 3, 2); c.fillStyle = BONED; c.fillRect(sx - 1, y + hgt + 3, 3, 2); }
+    const G = '#f0d08a', GM = '#c4994a', GD = '#7a5a26';   // gilt, to match the HUD orb's frame
+    c.fillStyle = GM; c.fillRect(x - 5, y - 4, w + 10, 1); c.fillStyle = G; for (let xx = x - 5; xx < x + w + 5; xx += 7) c.fillRect(xx, y - 4, 2, 1); c.fillStyle = GD; c.fillRect(x - 5, y + hgt + 3, w + 10, 1);
+    for (let k = 1; k < 10; k++) { const sx = x + Math.round(w * k / 10); c.fillStyle = G; c.fillRect(sx - 1, y - 5, 3, 2); c.fillStyle = GD; c.fillRect(sx - 1, y + hgt + 3, 3, 2); }
+    for (const side of [-1, 1]) for (const q of [0.12, 0.3]) {   // scrollwork curling off the rules: a gilt S on top, a darker one below
+      const cx = 480 + side * w * (0.5 - q); const curl = [[0, 0], [1, -1], [2, -2], [3, -2], [4, -1], [4, 0], [3, 1], [2, 0]];
+      for (const [dx, dy] of curl) { c.fillStyle = INK; c.fillRect(cx + side * dx - 1, y - 7 + dy - 1, 3, 3); }
+      for (const [dx, dy] of curl) { c.fillStyle = G; c.fillRect(cx + side * dx, y - 7 + dy, 1, 1); c.fillStyle = GD; c.fillRect(cx - side * dx, y + hgt + 6 - dy, 1, 1); }
+    }
     // fill
     c.fillStyle = '#1e0a0e'; c.fillRect(x, y, w, hgt);
     const tw0 = Math.round(w * this.trail); c.fillStyle = '#f3d6b4'; c.fillRect(x, y, tw0, hgt); c.fillStyle = '#c9a888'; c.fillRect(x, y + hgt - 2, tw0, 2);
@@ -118,6 +125,7 @@ export class HUD {
       for (let k = 0; k < 9; k++) { const hx = ex + side * (4 + k), hy = ey - 9 - Math.round(k * k * 0.12) + Math.round(k * 0.6); c.fillStyle = INK; c.fillRect(hx - 1, hy - 1, 3, 4); }   // a horn curling outward over each cap
       for (let k = 0; k < 8; k++) { const hx = ex + side * (4 + k), hy = ey - 9 - Math.round(k * k * 0.12) + Math.round(k * 0.6); c.fillStyle = k < 2 ? BONED : BONE; c.fillRect(hx, hy, 1, 2); }
     }
+    { const cx = 480, cy = y + hgt + 6; this.diamond(c, cx, cy, 7, INK); this.diamond(c, cx, cy, 5, GM); this.diamond(c, cx - 1, cy - 1, 3, G); this.diamond(c, cx, cy, 2, '#e2433f'); c.fillStyle = '#ffd0b8'; c.fillRect(cx - 1, cy - 1, 1, 1); }   // a gilt crest set with a blood gem under the bar's centre
     // name plate: an ink slab with bone rules and pointed ends
     const nm = b.name.toUpperCase(); const tw = textWidth(nm) * 2; const px = 480 - tw / 2 - 18, pw = tw + 36, py = y - 30;
     c.fillStyle = INK; c.fillRect(px, py - 2, pw, 24); for (let k = 0; k < 12; k++) { c.fillRect(px - k, py - 2 + k, 1, 24 - k * 2); c.fillRect(px + pw - 1 + k, py - 2 + k, 1, 24 - k * 2); }

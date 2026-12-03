@@ -548,3 +548,44 @@ The loop stops when the critic picks our frame as better or tied on all four pai
     light pickup raised from 0.25 to 0.34.
   - **Hits:** embers arc up and fall away from each impact, and a ground hit kicks a dust puff from under walkers.
   - **Boss plate:** the name sits on a taller plate and its rules no longer show between words.
+
+## Round 19
+
+- **Result (ours / reference):**
+
+  | Pair | Ours | Reference | Verdict |
+  |---|---|---|---|
+  | Exploration | 6.6 | 7.8 | lost, clearly |
+  | Combat | 7.1 | 7.3 | lost, barely |
+  | Boss | 6.5 | 7.8 | lost, clearly |
+  | Catacombs | 6.6 | 7.7 | lost, clearly |
+
+  - Praised: the stained glass, god rays and fog.
+  - Losses: the hero hanging in mid-air in two frames, a navy cloak lost against the background, and an "emoji"
+    mask; the Warden as a collage of parts (a fan of spider legs, dangling claws); the catacombs louse reading as a
+    teapot (handle-loop tail, spout pincers); two crawlers piled into one shape; single-hue washes; the same slash
+    in every frame; a dot-screen halftone on the light; a plain boss bar.
+- **Top fixes:**
+  1. Ground the hero; a stronger rim and cloak ramp; a mask with character.
+  2. Redesign the Warden around one mass with a clear head and planted legs. Give the louse a creature
+     silhouette. Space enemies apart.
+  3. Separate depth planes: a lighter, lower-contrast far background and a complementary accent per biome.
+  4. Heavier, more varied hit VFX.
+  5. No halftone; a grounded floor band; an ornate boss bar.
+- **Done:**
+  - **Hero:**
+    - Runs on the floor in the exploration frame and strikes from the floor beside the boss.
+    - The cloak is a step lighter and the rim light is stronger.
+    - A red war-mark runs down the mask from the eye.
+  - **Halftone removed:** surface lighting steps cleanly, with dither only at a step's edge. Light shafts step in
+    four clean bands. The air glow around lamps is smooth (hard bands made visible discs).
+  - **Warden:**
+    - The radial "spider leg" ridges are replaced by contour growth rings with a lit lip.
+    - The dangling mandibles are now a short tusk.
+    - The feet grip the floor with bone claws, and the near leg has a lit front edge.
+  - **Louse:** its tail is a thick, segmented scorpion arch over the back with a bone barb aimed forward; short
+    mandibles replace the pincers.
+  - **Depth:** far layers take more haze (0.62 to 0.68) and mid layers more (0.25 to 0.36).
+  - **Boss bar:** gilt rules with highlights, scrollwork curling off the rules, and a gilt crest with a blood gem
+    under the centre.
+- **Still open:** a complementary accent per biome; varied slash shapes.

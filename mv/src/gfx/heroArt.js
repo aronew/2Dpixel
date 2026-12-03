@@ -7,7 +7,7 @@ export const HERO_K = 1.8;   // the art's detail scale, and so its size on scree
 
 const FW = 72, FH = 80, AX = 36, AY = 76;   // frame size, anchor at the feet
 const P = {
-  ol: '#0a0910', cloakD: '#171d2e', cloak: '#2c3758', cloakL: '#4d5d8e', cloakH: '#9cb6e8',
+  ol: '#0a0910', cloakD: '#1b2236', cloak: '#333f66', cloakL: '#5668a0', cloakH: '#9cb6e8',
   mask: '#ebe4d2', maskS: '#b9ae97', eye: '#ffd27a', scarf: '#ea4f2c', scarfL: '#ff9a4a', scarfD: '#9a2c1a',
   leg: '#26222e', legL: '#3b3646', boot: '#191620', blade: '#d9e3ea', bladeD: '#8a98a6', hilt: '#c79a4a',
   lantern: '#c79a4a', lanternG: '#ffcf6b', inner: '#0f1c22',
@@ -78,6 +78,7 @@ function drawHero(p) {
   R.rect(Math.round(hx + 2), Math.round(hy + 4), 4, 2, P.maskS, 8);
   R.line(hx + 6.8, hy - 1, hx + 6.3, hy + 4.5, P.maskS, 1, 8); R.px(hx + 1.6, hy - 2.2, '#ffffff', 8); R.px(hx + 2.4, hy - 2.8, '#ffffff', 8);   // the mask: a shaded far edge, a lit crown
   R.ellipse(hx + 5, hy + 0.6, 1.7, 2.9, P.inner, 9);   // a deep oval socket so the ember eye reads at a glance
+  R.line(hx + 5.2, hy + 3, hx + 4.6, hy + 5.6, P.scarfD, 1, 9); R.px(hx + 5.2, hy + 3, P.scarf, 9);   // a red war-mark painted down from the eye: the mask reads as a face, not a blank disc
   R.rect(Math.round(hx + 4), Math.round(hy - 1), 2, 3, P.eye, 9); E.rect(Math.round(hx + 4), Math.round(hy - 1), 2, 3, P.eye, 9);
   R.px(Math.round(hx + 4), Math.round(hy - 1), '#fff6d8', 9); E.px(Math.round(hx + 4), Math.round(hy - 1), '#ffffff', 9);   // a glint in the eye
   // --- scarf wrap at the neck ---

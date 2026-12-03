@@ -669,7 +669,7 @@ export class Game {
       for (const L of lights) { if (L.self === self || (self === p && L.core === 0.4)) continue; const ddx = L.x - x, ddy = L.y - y; const d = Math.hypot(ddx, ddy); const R1 = L.r * 1.15; if (d > R1 || d < 2) continue;
         const w = L.i * (1 - d / R1) ** 2 * 2.4; dx += ddx / d * w; dy += ddy / d * w; cr += L.c[0] * w; cg += L.c[1] * w; cb += L.c[2] * w; ws += w; }
       const n = Math.hypot(dx, dy) || 1; spr.u.rimDir.value.set(dx / n, dy / n); const m = Math.max(cr, cg, cb) || 1;
-      spr.u.rimCol.value.set(cr / m * 0.75 + 0.25, cg / m * 0.75 + 0.25, cb / m * 0.75 + 0.25); spr.u.rimAmt.value = clamp((self === p ? 0.52 : 0.38) + ws * 0.3, self === p ? 0.52 : 0.38, 0.78) * amt;   // the hero always keeps a readable rim
+      spr.u.rimCol.value.set(cr / m * 0.75 + 0.25, cg / m * 0.75 + 0.25, cb / m * 0.75 + 0.25); spr.u.rimAmt.value = clamp((self === p ? 0.64 : 0.38) + ws * 0.3, self === p ? 0.64 : 0.38, 0.82) * amt;   // the hero always keeps a readable rim
     };
     rimOf(this.heroSpr, p.x * T, p.y * T + 30, p);
     for (const e of this.enemies) if (e.spr && !e.dead) rimOf(e.spr, e.x * T, e.cy * T, e, e.ai === 'wallcrawler' ? 0 : 1);

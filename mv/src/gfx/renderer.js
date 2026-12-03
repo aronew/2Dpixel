@@ -369,7 +369,7 @@ void main(){
   L = L / (1.0 + max(vec3(0.0), L - 1.15) * 0.7);
   // quantise light into soft bands with an ordered dither (pixel-art lighting)
   float lum = max(max(L.r, L.g), L.b) + 1e-4;
-  float q = mix(lum, floor(lum * 16.0 + bayer4(np) * 0.9) / 16.0, step(0.5, litK));
+  float q = mix(lum, floor(lum * 16.0 + 0.35 + bayer4(np) * 0.3) / 16.0, step(0.5, litK));   // clean light steps; dither only along a step's edge, never a dot screen
   vec3 col = alb * L * (q / lum);
   if (litK > 1.5) col = alb;                      // unlit albedo (crisp effects)
   // light shafts from above, drifting
@@ -377,7 +377,7 @@ void main(){
     float x = (wp.x * 0.9 + wp.y * 0.35) * 0.011;
     float band = pow(max(0.0, sin(x + sin(x * 0.37 + time * 0.07) * 1.7)), 6.0) * smoothstep(0.0, 1.0, uv.y);
     band *= 0.6 + 0.4 * vnoise(vec2(x * 3.0, time * 0.2));
-    band = floor(band * 4.0 + bayer4(np + 7.0) * 0.85) / 4.0;   // shafts step in four dithered bands, like painted pixel light, not a smooth gradient
+    band = floor(band * 4.0 + 0.3) / 4.0;   // shafts step in four dithered bands, like painted pixel light, not a smooth gradient
     col += rayCol * band * rays * 0.85;
   }
   // drifting fog banks, lit by the lights
@@ -386,7 +386,7 @@ void main(){
   float bank = smoothstep(0.42, 0.85, f * 0.72 + f2 * 0.42) * fogAmt * pow(1.0 - min(litK, 1.0), 1.6);
   col = mix(col, fogCol * (0.5 + ambient * 0.5) + acc * fogCol * 1.4, clamp(bank, 0.0, 0.7));
   float aL = max(max(airA.r, airA.g), airA.b) + 1e-4;   // the glow in the air steps in clean bands, barely dithered; banding the
-  col += airA * (floor(aL * 10.0 + 0.1 + bayer4(np + 3.0) * 0.6) / 10.0 / aL) * (1.0 - 0.55 * min(litK, 1.0));   // brightness, not each channel, keeps the hue
+  col += airA * (1.0 - 0.55 * min(litK, 1.0));   // brightness, not each channel, keeps the hue
   // emissive + bloom
   vec3 bl = texture2D(tB1, vUv).rgb * 0.9 + texture2D(tB2, vUv).rgb * 0.8;
   bl = bl / (1.0 + bl * 0.6);
