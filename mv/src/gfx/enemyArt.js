@@ -87,6 +87,15 @@ function boneMask(R, cx, cy, rx, ry, P, tag = 6) {   // a bone face plate lit fr
     I.px(X, Y, C[c], tag);
   }
 }
+function bugHead(R, E, fx, fy, w, P, tag = 6) {   // a low chitin wedge head pointed forward: lit brow, dark jowl, a cluster of small burning eyes. Menace from shape, not a face
+  const shM = toHex(mixc(hex(P.sh), hex(P.shL), 0.45));
+  R.poly([[fx - w * 0.6, fy - 5], [fx + w * 0.3, fy - 6.5], [fx + w, fy - 1.5], [fx + w * 0.85, fy + 3], [fx - w * 0.5, fy + 4.5]], P.shD, tag);
+  R.poly([[fx - w * 0.55, fy - 4.5], [fx + w * 0.3, fy - 6], [fx + w * 0.92, fy - 1.8], [fx + w * 0.2, fy - 1], [fx - w * 0.5, fy - 1]], P.sh, tag);
+  R.line(fx - w * 0.5, fy - 5, fx + w * 0.3, fy - 6.5, P.shH, 1, tag); R.line(fx + w * 0.3, fy - 6.5, fx + w * 0.9, fy - 2.5, shM, 1, tag);   // lit brow edge
+  R.line(fx - w * 0.3, fy - 2, fx + w * 0.75, fy - 1, '#120e10', 1, tag);   // brow crease over the eyes
+  for (const [x, y, l] of [[w * 0.55, 0, 2], [w * 0.35, 1, 1], [w * 0.72, 1, 1], [w * 0.45, -1, 1]]) { R.rect(fx + x, fy + y, l, 1, P.eye, tag); E.rect(fx + x, fy + y, l, 1, P.eye); }
+  E.px(fx + w * 0.55, fy, '#ffffff');
+}
 function ribCage(R, cx, cy, rx, ry, C, tag = 6) {   // bone ribs over a dark carapace: crown light, bone, shadow; a sternum ridge
   const k = R.k || 1, I = R.inner || R; const gap = 10;
   for (let Y = Math.floor((cy - ry) * k); Y <= Math.ceil((cy + ry) * k); Y++) for (let X = Math.floor((cx - rx) * k); X <= Math.ceil((cx + rx) * k); X++) {
@@ -126,7 +135,7 @@ function ironHead(R, ex, ey, ux, uy, hh, hw, C, moss, tag = 6) {   // beveled ma
 function legs(R, pts, col, w = 2) { for (const p of pts) R.stroke(p, w, Math.max(1, w - 1), col, 4); }
 
 // ---------- regular archetypes ----------
-function crawler(P, t, pose) {   // plated grub high on jointed legs, a bone face mask with hooked pincers, faces right. 56x38, anchor bottom centre
+function crawler(P, t, pose) {   // plated grub high on jointed legs, a chitin wedge head with hooked pale pincers, faces right. 56x38, anchor bottom centre
   const f = frame(56, 38); const { R, E } = f; const b = pose === 'hurt' ? 2 : Math.round(S(t * Math.PI * 2) * 0.6);
   const ph = t * Math.PI * 2; const base = 36; const by = base - 15 + b;
   const farC = toHex(mixc(hex(P.shD), [0, 0, 0], 0.35));
@@ -144,10 +153,7 @@ function crawler(P, t, pose) {   // plated grub high on jointed legs, a bone fac
   const pin = (dy, sp) => { R.stroke([[fx + 4, fy + dy], [fx + 10 + sp, fy + dy + 1], [fx + 13 + sp, fy + dy + 4], [fx + 10 + sp, fy + dy + 6]], 2.4, 1.2, P.belly, 6); R.px(fx + 9 + sp, fy + dy, '#fbf2dc', 6); };
   const open = pose === 'hurt' ? 0 : Math.round(Math.max(0, S(ph * 2)) * 2);
   pin(1 - open, 0); pin(4 + open, -2);
-  boneMask(R, fx, fy - 1, 8, 7, P); R.line(fx - 6, fy + 4, fx + 5, fy + 5, toHex(mixc(hex(P.belly), [60, 40, 30], 0.35)), 1, 6);
-  R.poly([[fx - 3, fy - 5], [fx + 3, fy - 2], [fx + 3, fy], [fx - 2, fy - 2]], '#140f0c', 6); R.poly([[fx + 5, fy - 2], [fx + 9, fy - 4], [fx + 8, fy - 1], [fx + 5, fy]], '#140f0c', 6);
-  R.rect(fx - 1, fy - 3, 3, 1, P.eye, 6); R.rect(fx + 5, fy - 2, 3, 1, P.eye, 6); E.rect(fx - 1, fy - 3, 3, 1, P.eye); E.rect(fx + 5, fy - 2, 3, 1, P.eye);
-  for (const x of [fx - 4, fx - 1, fx + 2, fx + 5]) R.px(x, fy + 5, '#fbf2dc', 6);   // a row of teeth under the mask
+  bugHead(R, E, fx - 1, fy, 10, P);
   R.stroke([[fx - 2, fy - 6], [fx - 1, fy - 11], [fx + 3, fy - 14], [fx + 7, fy - 13]], 2.6, 0.8, P.shD, 4); R.line(fx - 1, fy - 10, fx + 3, fy - 13, P.shL, 1, 6);   // a hooked horn over the mask
   return finish(f);
 }
@@ -188,12 +194,11 @@ function hopper(P, t, pose) {   // squat leaper: a ridged shell over a bone-mask
   R.stroke([[29, cy + 5], [33, cy + 10], [32, base - 1]], 3, 2, P.shD, 4); for (const x of [31, 33, 35]) R.px(x, base - 1, P.belly, 6);
   // bone mask: brow, deep sockets with burning eyes, a wide toothed jaw; two hooked horns
   const fx = 34, fy = cy - 2;
-  boneMask(R, fx, fy, 7.5, 6.5, P); R.line(fx - 5, fy + 3, fx + 7, fy + 3, jawD, 1, 6); for (const x of [fx - 3, fx, fx + 3, fx + 6]) R.px(x, fy + 4, '#fbf2dc', 6);
-  R.poly([[fx - 4, fy - 3], [fx + 1, fy - 1], [fx + 1, fy + 1], [fx - 3, fy]], '#140f0c', 6); R.poly([[fx + 3, fy - 1], [fx + 7, fy - 3], [fx + 6, fy], [fx + 3, fy + 1]], '#140f0c', 6);   // slanted sockets
-  R.rect(fx - 2, fy - 1, 3, 1, P.eye, 6); R.rect(fx + 3, fy - 1, 3, 1, P.eye, 6); E.rect(fx - 2, fy - 1, 3, 1, P.eye); E.rect(fx + 3, fy - 1, 3, 1, P.eye);   // narrow burning slits
+  bugHead(R, E, fx - 2, fy, 10, P);
+  R.poly([[fx - 4, fy + 4], [fx + 8, fy + 2], [fx + 7, fy + 5], [fx - 3, fy + 6]], '#120e10', 6);   // the jaw gapes under the head
   R.stroke([[fx - 3, fy - 5], [fx - 8, fy - 9], [fx - 13, fy - 9], [fx - 16, fy - 6]], 3, 0.8, P.shD, 4); R.line(fx - 4, fy - 6, fx - 12, fy - 10, P.shL, 1, 6);   // horns swept back
   R.stroke([[fx + 2, fy - 6], [fx + 1, fy - 12], [fx - 3, fy - 16]], 2.6, 0.8, P.shD, 4);
-  for (const x of [fx - 4, fx - 1, fx + 2, fx + 5]) R.line(x, fy + 4, x + 0.5, fy + 6, '#fbf2dc', 1, 6);   // fangs over the jaw
+  for (const x of [fx - 2, fx + 2, fx + 5]) R.line(x, fy + 3, x + 0.5, fy + 5, '#e9dcc0', 1, 6);   // fangs in the gape
   return finish(f);
 }
 function spitter(P, t, pose) {   // rooted sac creature that lobs globs, 44x46
@@ -330,16 +335,23 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   R.ellipse(tx + 2, ty + 6, 5, 7, '#3a0f06', 6); R.ellipse(tx + 2, ty + 6, 3.4, 5.4, '#ff7a1e', 6); R.ellipse(tx + 1.5, ty + 5, 1.8, 3, '#ffd27a', 6);
   E.ellipse(tx + 2, ty + 6, 4, 6, '#ff6a10'); E.ellipse(tx + 1.5, ty + 5, 2, 3.2, '#ffe0a0');
   for (const [ox, oy] of [[-11, 2], [-6, 14], [9, -6], [-14, -9]]) { R.px(tx + ox, ty + oy, '#ff9a3a', 6); E.px(tx + ox, ty + oy, '#ff8a2a'); }
-  // head: a bone skull mask with deep sockets and burning eyes, a great swept horn, mandibles
-  const hx = tx + 20 + lean * 0.5, hy = ty - 24 + cr * 0.4 + (pose === 'stagger' ? 8 : 0);
-  R.poly([[hx - 9, hy - 8], [hx - 6, hy - 26], [hx + 4, hy - 40], [hx + 16, hy - 46], [hx + 10, hy - 38], [hx + 4, hy - 26], [hx + 4, hy - 9]], boneD, 6);   // rhino horn, curling forward
-  R.poly([[hx - 7, hy - 9], [hx - 4, hy - 26], [hx + 5, hy - 38], [hx + 14, hy - 44], [hx + 8, hy - 36], [hx + 2, hy - 25], [hx + 2, hy - 9]], bone, 6); R.stroke([[hx - 5, hy - 10], [hx - 2.5, hy - 26], [hx + 6, hy - 37], [hx + 12, hy - 42]], 1.6, 1, '#fbf2dc', 6);
-  for (let k = 0; k < 3; k++) R.line(hx - 6 + k, hy - 14 - k * 8, hx + 2 + k, hy - 14 - k * 8, boneD, 1, 6);
-  R.ellipse(hx, hy, 14, 13, boneD, 6); R.ellipse(hx - 1.2, hy - 1.2, 12.6, 11.6, bone, 6); R.ellipse(hx - 4.5, hy - 5, 6.5, 4.2, '#fbf2dc', 6); R.ellipse(hx + 3, hy + 7, 9, 6, boneD, 6); R.line(hx - 6, hy + 4, hx + 8, hy + 5, boneD, 1, 6);
-  R.stroke([[hx + 6, hy + 9], [hx + 13, hy + 14], [hx + 10, hy + 18]], 3, 1, boneD, 7); R.stroke([[hx - 2, hy + 10], [hx + 3, hy + 17], [hx, hy + 20]], 3, 1, boneD, 7);
-  R.ellipse(hx + 2, hy - 1, 4, 4, socket, 6); R.ellipse(hx + 11, hy, 3, 3.5, socket, 6);
+  // head: an angular bone skull sunk under a spiked carapace cowl that grows out of the shell; slit eyes burn in the shadow of the brow
+  const hx = tx + 17 + lean * 0.5, hy = ty - 15 + cr * 0.4 + (pose === 'stagger' ? 8 : 0);
+  for (let k = 0; k < 3; k++) { const bx = hx - 14 + k * 9, by = hy - 18 - (k === 1 ? 3 : 0); R.poly([[bx - 4, by + 3], [bx + 4, by + 2], [bx - 12, by - 12 - k * 2]], carap, 6); R.line(bx - 3, by + 1, bx - 11, by - 11 - k * 2, '#3f5a66', 1, 6); }   // back-swept cowl spikes
+  R.poly([[hx - 24, hy + 6], [hx - 20, hy - 13], [hx - 7, hy - 22], [hx + 8, hy - 21], [hx + 18, hy - 13], [hx + 11, hy - 9], [hx - 3, hy - 11], [hx - 13, hy - 2]], carap, 6);
+  R.poly([[hx - 19, hy - 12], [hx - 7, hy - 20], [hx + 8, hy - 19], [hx + 15, hy - 13], [hx + 5, hy - 14], [hx - 8, hy - 13]], carapL, 6); R.line(hx - 17, hy - 13, hx + 6, hy - 20, '#5a7f8c', 1, 6);
+  for (let i = 0; i < 4; i++) R.ellipse(hx - 16 + i * 8, hy - 11 + Math.abs(i - 1.5) * 1.5, 2.4, 1.6, moss, 7);   // moss along the cowl's lip
+  R.poly([[hx - 11, hy - 8], [hx + 2, hy - 11], [hx + 16, hy - 8], [hx + 23, hy - 1], [hx + 21, hy + 6], [hx + 13, hy + 12], [hx + 4, hy + 10], [hx - 8, hy + 6]], boneD, 6);   // skull, a long wedge
+  R.poly([[hx - 9, hy - 7], [hx + 2, hy - 10], [hx + 15, hy - 7], [hx + 21, hy - 1], [hx + 19, hy + 4], [hx + 12, hy + 9], [hx + 3, hy + 8], [hx - 6, hy + 4]], bone, 6);
+  R.poly([[hx - 5, hy - 8], [hx + 2, hy - 9.5], [hx + 12, hy - 7], [hx + 4, hy - 6]], '#fbf2dc', 6);
+  R.poly([[hx - 5, hy + 3], [hx + 13, hy + 2], [hx + 12, hy + 9], [hx + 3, hy + 8]], boneD, 6);
+  R.line(hx - 3, hy - 4, hx + 20, hy - 3, socket, 2, 6);   // the brow's shadow
+  R.poly([[hx + 1, hy - 4], [hx + 10, hy - 3], [hx + 9, hy + 1], [hx + 2, hy + 1]], socket, 6); R.poly([[hx + 13, hy - 3], [hx + 19, hy - 2], [hx + 18, hy + 1], [hx + 13, hy + 1]], socket, 6);
+  R.poly([[hx + 12, hy - 8], [hx + 19, hy - 7], [hx + 30, hy - 19], [hx + 24, hy - 9]], boneD, 6); R.line(hx + 14, hy - 8, hx + 28, hy - 18, '#fbf2dc', 1, 6);   // a short horn hooked forward off the snout
+  for (let x = hx + 5; x <= hx + 17; x += 3) R.poly([[x, hy + 8], [x + 2, hy + 8], [x + 1, hy + 13]], '#f4ead2', 6);   // fangs along the beak
+  R.stroke([[hx + 8, hy + 9], [hx + 18, hy + 14], [hx + 22, hy + 20], [hx + 18, hy + 23]], 3.2, 1, boneD, 7); R.stroke([[hx - 1, hy + 8], [hx + 5, hy + 15], [hx + 3, hy + 20]], 3, 1, boneD, 7);   // mandibles
   const eyeOn = pose !== 'stagger' || S(ph * 6) > 0;
-  if (eyeOn) { R.rect(hx + 1, hy - 2, 3, 2, '#ffd27a', 6); R.rect(hx + 10, hy - 1, 2, 2, '#ffd27a', 6); E.ellipse(hx + 2, hy - 1, 3, 2.5, P.eye); E.ellipse(hx + 11, hy, 2, 2, P.eye); E.px(hx + 2, hy - 2, '#fff2d0'); }
+  if (eyeOn) { R.rect(hx + 3, hy - 2, 5, 1.5, '#ffd27a', 6); R.rect(hx + 14, hy - 1.5, 3, 1.2, '#ffd27a', 6); E.rect(hx + 2, hy - 2.5, 7, 2.5, P.eye); E.rect(hx + 13, hy - 2, 5, 2, P.eye); E.px(hx + 4, hy - 2, '#fff2d0'); }
   // maul: a pauldroned arm swinging a stone block on a long haft, with a glowing rune
   const a = pose === 'windup' ? -138 : pose === 'slam' ? 62 : pose === 'leap' ? -158 : pose === 'charge' ? 38 : pose === 'stagger' ? 80 : 48 + S(ph) * 3;
   const sx = tx + 6, sy = ty - 12; const L = 60; const ux = Cc(rad(a)), uy = S(rad(a)); const ex = sx + ux * L, ey = sy + uy * L;
@@ -348,7 +360,7 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   ironHead(R, ex, ey, ux, uy, 13, 21, ['#e6e4ee', '#9896a3', '#6a6875', '#43414c', '#1b1a21', '#ffffff'], [moss, mossL]);
   R.ellipse(sx + 2, sy - 2, 12, 10, '#1c262d', 2); R.ellipse(sx + 1, sy - 4, 10, 7, '#2e4350', 2); R.ellipse(sx - 2, sy - 7, 5, 2.5, '#5a7f8c', 2); R.stroke([[sx - 9, sy + 3], [sx + 2, sy + 6], [sx + 12, sy + 2]], 1.2, 1.2, '#121815', 2); for (let i = 0; i < 4; i++) R.ellipse(sx - 7 + i * 5, sy + 5 + (i % 2), 2.2, 1.6, moss, 7);   // pauldron: one domed plate with moss along its lip
   R.stroke([[sx + ux * 14, sy + uy * 14], [sx + ux * 20, sy + uy * 20]], 8, 8, carap, 4);   // gauntlet
-  if (pose === 'stagger') { for (let i = 0; i < 4; i++) E.px(hx - 6 + i * 5, hy - 30 - (i % 2) * 3, P.acc); }
+  if (pose === 'stagger') { for (let i = 0; i < 4; i++) E.px(hx - 6 + i * 5, hy - 26 - (i % 2) * 3, P.acc); }
   return finish(f);
 }
 function matron(P, t, pose) {   // The Mycelial Matron: a vast cap-crowned fungal queen with gilled skirts

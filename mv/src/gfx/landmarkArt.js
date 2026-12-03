@@ -49,9 +49,15 @@ export function buildWindow(stoneHex, leafHex, leafLHex, glassHex, seed = 1) {
     const cu = Math.floor(u / 11), cv = Math.floor(v / 11); const hh = h2(cu, cv, seed + 3);
     const inRose = Math.hypot(x - rose.x, y - rose.y) < rose.r;
     if (!inRose && hh > 0.87) { A.px(x, y, [18, 16, 15], 1); continue; }                                                // a broken pane: the dark behind
-    const gi = inRose ? (Math.floor(Math.atan2(y - rose.y, x - rose.x) / (Math.PI / 4) + 8) % 2 ? 0 : 2) : Math.floor(h2(cv, cu, seed + 7) * glass.length);
+    const seg = Math.floor(Math.atan2(y - rose.y, x - rose.x) / (Math.PI / 4) + 8), rr = Math.hypot(x - rose.x, y - rose.y);
+    // lancets: a cobalt and crimson border band along the stone, warm amber and gold quarries inside with the odd rose or accent pane
+    let edgeD = 99; for (let k = 1; k <= 6; k++) if (isStone(x - k, y) || isStone(x + k, y) || isStone(x, y - k) || isStone(x, y + k)) { edgeD = k; break; }
+    const border = !inRose && edgeD <= 5;
+    const hp = h2(cv, cu, seed + 7);
+    const gi = inRose ? (rr < rose.r * 0.55 ? (seg % 2 ? 4 : 5) : seg % 2 ? 0 : 1) : border ? (((cu + cv) & 1) ? 4 : 5) : hp < 0.44 ? 0 : hp < 0.82 ? 1 : hp < 0.92 ? 3 : 2;
     const g = glass[gi % glass.length]; const k = 0.82 + h2(cu, cv, seed + 9) * 0.3 - (y > bot - 30 ? 0.1 : 0) + (((x + y) & 7) === 0 ? 0.12 : 0);
-    A.px(x, y, sc(g, k * 0.62), 1); G.px(x, y, sc(g, k * 0.75), 1);
+    const gk = border || gi >= 4 ? 0.5 : 0.75;   // cool border glass glows less than the warm field it frames
+    A.px(x, y, sc(g, k * 0.62), 1); G.px(x, y, sc(g, k * gk), 1);
   }
   // moss on the sill and frame shoulders, dripping
   for (let x = cx - ww / 2 - 8; x <= cx + ww / 2 + 8; x++) {
@@ -60,7 +66,7 @@ export function buildWindow(stoneHex, leafHex, leafLHex, glassHex, seed = 1) {
   }
   for (let y = top + 30; y < spring + 40; y++) for (const side of [-1, 1]) { const x0 = cx + side * (ww / 2 - 2); if (h2(y, side, seed) > 0.7 && inArch(x0, y, ww / 2)) for (let k = 0; k < 3; k++) A.px(x0 + side * k - side, y + k, k ? leaf : leafL, 1); }
   // the shaft: light falling down and to the right from the glass, three bands (one per light), dithered falloff
-  const dir = [0.34, 1]; const L = H - bot - 4; const warm = glass[0];
+  const dir = [0.34, 1]; const L = H - bot - 4;
   for (let y = spring; y < H; y++) for (let x = 0; x < W; x++) {
     const t = (y - spring) / (L + bot - spring); if (t <= 0) continue;
     const xs = x - (y - spring) * dir[0]; const half = ww / 2 - fr + 6 + t * 18; if (Math.abs(xs - cx) > half) continue;
@@ -68,7 +74,8 @@ export function buildWindow(stoneHex, leafHex, leafLHex, glassHex, seed = 1) {
     const band = 0.55 + 0.45 * Math.cos(((xs - cx) / 25) * Math.PI);   // brighter under each light
     const edge = 1 - Math.abs(xs - cx) / half;
     const k = Math.pow(1 - t, 1.6) * band * Math.min(1, edge * 3) * 0.42;
-    if (k > bayer(x, y) * 0.5 + 0.02) G.px(x, y, sc(warm, 0.32 + k * 0.5), 1);
+    const lane = xs < cx - 25 ? glass[0] : xs > cx + 25 ? glass[Math.min(3, glass.length - 1)] : glass[1];   // each lancet throws its own colour
+    if (k > bayer(x, y) * 0.5 + 0.02) G.px(x, y, sc(lane, 0.32 + k * 0.5), 1);
   }
   return { A, G, W, H, ax: cx, ay: top, glassBot: bot, cx };
 }

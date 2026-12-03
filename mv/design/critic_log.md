@@ -319,3 +319,40 @@ The loop stops when the critic picks our frame as better or tied on all four pai
     - Knight: shaded skull with angular sockets, burning slit eyes and a long fanged jaw.
     - Crawler and hopper are drawn about 15% larger (1.55 and 1.5).
   - **Fog:** banks are 22% thinner in every biome.
+
+## Round 13 (same hard references; our frames split across sides A and B)
+- **Verdict:** lost all four pairs, but combat came within 0.25.
+
+  | Pair | Ours | Reference | Margin |
+  |---|---|---|---|
+  | Exploration | 5.6 | 7.25 | clearly |
+  | Combat | 6.25 | 6.5 | slightly |
+  | Boss | 6.25 | 7.0 | clearly |
+  | Catacombs | 6.25 | 7.4 | clearly |
+
+  - The critic called the window's light shaft "lovely".
+  - It said the spiked beetle had "a goofy pumpkin face that kills any menace".
+  - It called the boss "a blobby mascot" with "a stick-on root critter" for a head.
+- **Top fixes:**
+  1. Render the silhouette masses: a 4–5 step ramp, a lit top-left edge, clumps.
+  2. Threatening enemies: angular shapes, visible anatomy, no round faces. Give the boss a readable head.
+  3. One set-piece landmark per screen instead of plain brick backdrops.
+  4. Complementary colour: cool shadows against warm lights, plus a saturated accent; more varied glass.
+  5. Less dead ground at the bottom, detail in the floor face, and a sculpted boss bar.
+- **Done:**
+  - **Silhouettes:** the layer shader renders mid and near masses as lit volumes.
+    - A stepped ramp from the edge facing the upper-left light (4 steps over 11px).
+    - A teal-leaning shadow side.
+    - Clump relief from two octaves of noise, with a bright crescent on each clump and a dark fold under it.
+    - Interiors far from any edge deepen.
+  - **Enemies:** the round bone masks are gone. A new `bugHead()` draws a low chitin wedge with a lit brow, a crease and a
+    cluster of four burning eyes. The crawler keeps its pale hooked pincers. The hopper gets a gaping jaw with three fangs.
+  - **Warden:** an angular bone skull sunk under a spiked carapace cowl that grows from the shell, with moss on its lip.
+    - Slit eyes in the shadow of the brow, a fanged beak, mandibles.
+    - A short horn hooked forward off the snout replaces the tall curling horn.
+  - **Stained glass:** cobalt and crimson border bands frame warm amber and gold quarries. The rose has a cobalt and
+    crimson heart in a warm ring. Each lancet throws its own colour of light. Border glass glows at two-thirds strength.
+  - **Floor face:** roots are thicker and two-toned, buried bones are more common, and rubble is packed under every walk
+    line. The camera sits the walk line about 86% down the frame.
+  - **Boss bar:** 9px layered blood fill with a running glint and a pale chip trail, a studded double bone frame, horned
+    diamond end caps, and the name on a framed ink plate.

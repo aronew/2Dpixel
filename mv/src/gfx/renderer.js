@@ -134,19 +134,25 @@ void main(){
   col = mix(col, deep * (1.02 - 0.4 * smoothstep(120.0, 320.0, dz)) * mott + (rim - rock) * 0.075 * bigS * (1.0 - 0.6 * smoothstep(120.0, 320.0, dz)), smoothstep(34.0, 120.0, dz));
   // the odd buried bone or skull in the band just inside an edge
   vec2 bc = floor(p / 46.0); float fos = 0.0;
-  if (h2(bc + 11.3) > 0.78 && d > 7.0 && dz < 30.0) {
+  if (h2(bc + 11.3) > 0.6 && d > 7.0 && dz < 40.0) {
     vec2 c0 = bc * 46.0 + 10.0 + vec2(h2(bc + 2.2), h2(bc + 4.4)) * 26.0; vec2 rel = floor(p) - floor(c0);
     if (h2(bc + 9.9) > 0.55) { float sk = length(rel * vec2(1.0, 1.2)); if (sk < 4.6) fos = (length(rel - vec2(-2.0, 0.6)) < 1.3 || length(rel - vec2(2.0, 0.6)) < 1.3 || (rel.y < -2.5 && mod(rel.x, 2.0) < 1.0)) ? 0.35 : 1.0; }
     else { float an = h2(bc + 6.6) * 3.14159; vec2 ax = vec2(cos(an), sin(an)); float tt = clamp(dot(rel, ax), -7.0, 7.0); float dist = length(rel - ax * tt);
       float knob = min(length(rel - ax * 7.5), length(rel + ax * 7.5)); if (dist < 1.2 || knob < 2.0) fos = 1.0; }
   }
-  if (fos > 0.0) col = mix(col, mix(rock, vec3(0.66, 0.61, 0.52), 0.5) * (fos > 0.5 ? 1.0 : 0.4), 0.8);
+  if (fos > 0.0) { vec3 bone = mix(rock, vec3(0.74, 0.69, 0.58), 0.62); col = mix(col, bone * (fos > 0.5 ? 1.0 : 0.35), 0.88); }
+  // rubble packed into the soil just under a floor: small stones, lit on top, dark underneath
+  if (dz > 3.0 && dz < 16.0 && F(p + vec2(0.0, dz + 7.0)) < 0.5) {
+    vec2 rc2 = floor(p / 7.0); vec2 ro = rc2 * 7.0 + 1.0 + vec2(h2(rc2 + 3.3), h2(rc2 + 4.1)) * 3.0; vec2 rl2 = p - ro; float rr = 1.4 + h2(rc2 + 5.9) * 1.6;
+    if (h2(rc2 + 1.9) > 0.55 && length(rl2 * vec2(0.8, 1.15)) < rr) col = rl2.y > rr * 0.35 ? mix(rock, rim, 0.62) : rl2.y < -rr * 0.4 ? rock * 0.5 : mix(rock, rim, 0.36);
+  }
   // roots hanging into the soil under a floor (the point dz above is open air)
   if (dz > 3.0 && dz < 58.0 && F(p + vec2(0.0, dz + 7.0)) < 0.5) {
     float rc = floor(p.x / 29.0); float rx = rc * 29.0 + 4.0 + h2(vec2(rc, 7.0)) * 20.0 + sin(p.y * 0.09 + rc) * 2.5 + sin(p.y * 0.23) * 1.0;
-    float rl = 14.0 + h2(vec2(rc, 3.0)) * 44.0; float w = 1.4 - dz / rl;
-    if (h2(vec2(rc, 9.0)) > 0.35 && dz < rl && abs(p.x - rx) < max(0.5, w)) col = mix(col, rock * 0.45, 0.85);
-    if (h2(vec2(rc, 9.0)) > 0.35 && dz < rl && abs(p.x - rx - max(0.5, w) - 0.5) < 0.5) col = mix(col, rim, 0.25);
+    float rl = 18.0 + h2(vec2(rc, 3.0)) * 48.0; float w = 2.4 * (1.0 - dz / rl) + 0.5;
+    bool on = h2(vec2(rc, 9.0)) > 0.22 && dz < rl;
+    if (on && abs(p.x - rx) < w) col = mix(rock * 0.42, mix(rock, rim, 0.4), (p.x - rx) < -w + 1.0 ? 0.9 : 0.0);   // a dark root with a lit left edge
+    if (on && abs(p.x - rx - w - 0.5) < 0.5) col = rock * 0.55;
   }
   // soil under a floor catches bounce light from the room above
   if (dz < 150.0) { float op = 0.0; for (int k = -2; k <= 2; k++) op += F(p + vec2(float(k) * 30.0, dz + 7.0)) < 0.5 ? 0.2 : 0.0;
@@ -192,9 +198,14 @@ void main(){
 const layerVS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const layerFS = `
 uniform sampler2D map; uniform vec2 lsize; uniform vec2 off; uniform vec3 haze; uniform float hazeAmt; uniform float scale; uniform float mode; uniform float litK;
-uniform vec2 nres; uniform float rimAmt; uniform vec3 cool; uniform float coolAmt; uniform float dim; uniform float texAmt; uniform float masonry; uniform float warm; varying vec2 vUv;
+uniform vec2 nres; uniform float rimAmt; uniform vec3 cool; uniform float coolAmt; uniform float dim; uniform float texAmt; uniform float masonry; uniform float warm; uniform float shade; varying vec2 vUv;
 float lh(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 float lvn(vec2 q){ vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(lh(i), lh(i + vec2(1.0, 0.0)), f.x), mix(lh(i + vec2(0.0, 1.0)), lh(i + vec2(1.0, 1.0)), f.x), f.y); }
+float aAt(vec2 q){   // layer alpha at a layer-space pixel, with the same mirrored tiling as the main lookup
+  float u = q.x / lsize.x, v = q.y / lsize.y; if (v < 0.0 || v > 1.0) return 0.0;
+  float k = floor(u); float fu = u - k; if (mod(k, 2.0) > 0.5) fu = 1.0 - fu; return texture2D(map, vec2(fu, v)).a;
+}
+float clumps(vec2 q){ return lvn(q * 0.085) * 0.62 + lvn(q * 0.21 + 5.3) * 0.38; }
 void main(){
   vec2 sp = floor(vUv * nres);
   vec2 p = (sp + off) / scale;
@@ -214,6 +225,20 @@ void main(){
     col = col * (1.0 + rimAmt * max(top, side)) - col * bot * 0.18;
     vec2 tp = floor(p / 2.0); float n = fract(sin(dot(tp, vec2(12.99, 78.23))) * 43758.5); float n2 = fract(sin(dot(floor(p / vec2(9.0, 5.0)), vec2(41.3, 17.9))) * 9631.7);
     col *= 1.0 + (n2 - 0.5) * 0.07 + (n > 0.97 ? 0.08 : 0.0);
+  }
+  if (shade > 0.0) {   // render the silhouette as a lit mass: a stepped ramp from the edge facing the light (up-left), a cool shadow side, lumpy clumps
+    vec2 L = vec2(-0.7, 1.0);   // toward the light: left and up (layer y runs up)
+    float lit = aAt(p + L * 2.0) < 0.5 ? 1.0 : aAt(p + L * 4.0) < 0.5 ? 0.72 : aAt(p + L * 7.0) < 0.5 ? 0.46 : aAt(p + L * 11.0) < 0.5 ? 0.24 : 0.0;
+    float drk = aAt(p - L * 3.0) < 0.5 ? 1.0 : aAt(p - L * 6.0) < 0.5 ? 0.6 : 0.0;
+    float deep = (aAt(p + vec2(0.0, 26.0)) > 0.5 && aAt(p + vec2(-22.0, 0.0)) > 0.5 && aAt(p + vec2(22.0, 0.0)) > 0.5 && aAt(p - vec2(0.0, 22.0)) > 0.5) ? 1.0 : 0.0;
+    vec2 q = floor(p / 2.0) * 2.0; float c0 = clumps(q), cl = clumps(q + L * 3.0);   // clump relief: lit where the surface rises away from the light
+    float bump = clamp((c0 - cl) * 9.0, -1.0, 1.0); bump = floor(bump * 2.0 + 0.5) / 2.0;
+    float ridge = (c0 > 0.56 && clumps(q + L * 2.0) < 0.56) ? 1.0 : 0.0;   // a bright crescent on top of each clump
+    float crease = (c0 > 0.56 && clumps(q - L * 2.0) < 0.56) ? 1.0 : 0.0;   // a dark fold under each clump
+    float lum = 1.0 + shade * (0.55 * lit + 0.18 * bump + 0.26 * ridge - 0.24 * crease - 0.2 * deep);
+    vec3 hi = mix(col, col * vec3(1.12, 1.18, 0.86), 0.5 * shade * max(lit, ridge));   // lit faces lean to sunlit moss
+    col = hi * lum;
+    col = mix(col, col * vec3(0.72, 0.86, 1.02), shade * 0.55 * max(drk, 0.6 * deep));   // shadow side leans teal
   }
   if (texAmt > 0.0) {   // mottling in 3px chunks so big silhouettes read as foliage / masonry, not flat fills
     vec2 tq = floor(p / 3.0); float m = lvn(tq * 0.22) * 0.6 + lvn(tq * 0.61 + 7.0) * 0.4;
@@ -479,7 +504,7 @@ export class Renderer {
   }
   // ---------- parallax layer ----------
   layer(tex, opt) {
-    const u = { map: { value: tex }, lsize: { value: new THREE.Vector2(tex.image.width, tex.image.height) }, off: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector3(...(opt.haze || [0, 0, 0])) }, hazeAmt: { value: opt.hazeAmt || 0 }, scale: { value: opt.scale || 1 }, nres: { value: new THREE.Vector2(NW, NH) }, mode: { value: 0 }, litK: { value: opt.litK ?? 1 }, rimAmt: { value: opt.rimAmt || 0 }, dim: { value: opt.dim ?? 1 }, texAmt: { value: opt.texAmt || 0 }, masonry: { value: opt.masonry || 0 }, warm: { value: opt.warm || 0 }, cool: { value: new THREE.Vector3(...(opt.cool || [0, 0, 0])) }, coolAmt: { value: opt.coolAmt || 0 } };
+    const u = { map: { value: tex }, lsize: { value: new THREE.Vector2(tex.image.width, tex.image.height) }, off: { value: new THREE.Vector2() }, haze: { value: new THREE.Vector3(...(opt.haze || [0, 0, 0])) }, hazeAmt: { value: opt.hazeAmt || 0 }, scale: { value: opt.scale || 1 }, nres: { value: new THREE.Vector2(NW, NH) }, mode: { value: 0 }, litK: { value: opt.litK ?? 1 }, rimAmt: { value: opt.rimAmt || 0 }, dim: { value: opt.dim ?? 1 }, texAmt: { value: opt.texAmt || 0 }, masonry: { value: opt.masonry || 0 }, warm: { value: opt.warm || 0 }, shade: { value: opt.shade || 0 }, cool: { value: new THREE.Vector3(...(opt.cool || [0, 0, 0])) }, coolAmt: { value: opt.coolAmt || 0 } };
     const mat = new THREE.ShaderMaterial({ vertexShader: layerVS, fragmentShader: layerFS, uniforms: u, depthTest: false, depthWrite: false });
     const m = new THREE.Mesh(this.quad, mat); m.frustumCulled = false; m.renderOrder = opt.order || 0;
     this.bgA.add(m);

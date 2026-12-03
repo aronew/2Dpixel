@@ -596,7 +596,7 @@ export class Game {
   camTarget() {
     const p = this.player; const r = this.room; const hw = 15, hh = 540 / 64;
     this.lookAhead = approach(this.lookAhead || 0, p.face * (Math.abs(p.vx) > 1 ? 2.2 : 1.2), 0.06);
-    let tx = p.x + this.lookAhead, ty = p.y + 5.4;   // the walk line sits ~83% down the frame: little dead floor in view
+    let tx = p.x + this.lookAhead, ty = p.y + 6.0;   // the walk line sits ~86% down the frame: little dead floor in view
     if (p.ground && this.input.held('down') && Math.abs(p.vx) < 0.5) { this.lookDownT = (this.lookDownT || 0) + 1 / 60; if (this.lookDownT > 0.45 && !(this.cam.box && this.cam.box.nd)) ty -= 5; } else this.lookDownT = 0;
     if (!p.ground && p.vy < -14) ty -= 2.5;
     let box = null, ba = 1e9; for (const c of r.cams) { const b = c.b; if (p.x >= b[0] && p.x <= b[2] + 1 && p.y + 0.5 >= b[1] && p.y + 0.5 <= b[3] + 1) { const a = (b[2] - b[0]) * (b[3] - b[1]); if (a < ba) { ba = a; box = c; } } }
@@ -604,7 +604,7 @@ export class Game {
     if (this.arena && this.arena.box) { const b = this.arena.box; const cx = (b[0] + b[2] + 1) / 2, cy = (b[1] + b[3] + 1) / 2; if (b[2] - b[0] + 1 <= 31) tx = cx; if (b[3] - b[1] + 1 <= 17.5) ty = cy; }
     const padB = 2.6;   // tiles of ground the camera may show below the room's bottom row, so the action sits mid-frame
     if (cb) { const c = cb.cam; if (c[0] != null) tx = Math.max(tx, c[0]); if (c[2] != null) tx = Math.min(tx, c[2]); if (c[1] != null) ty = Math.max(ty, c[1] <= hh + 0.6 ? c[1] - padB : c[1]); if (c[3] != null) ty = Math.min(ty, c[3]); }
-    ty = Math.min(ty, p.y + hh - 2.7);   // keep the hero's feet at least ~16% up the frame even inside a locked beat
+    ty = Math.min(ty, p.y + hh - 2.3);   // keep the hero's feet at least ~14% up the frame even inside a locked beat
     tx = r.W <= 30 ? r.W / 2 : clamp(tx, hw, r.W - hw); ty = r.H <= 16.875 ? clamp(ty, r.H / 2 - padB, r.H / 2) : clamp(ty, hh - padB, r.H - hh);
     return [tx, ty];
   }

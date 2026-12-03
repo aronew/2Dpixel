@@ -37,7 +37,7 @@ export async function loadAssets(R, onProgress) {
       A.kit[b].detail = R.tex(buildDetail(b, BIOME_STYLE[b].feature, tone, 11 + BIOMES.indexOf(b) * 7), b + 'detail');
       { // the biome's landmark: a ruined stained-glass window throwing a shaft of coloured light
         const st = BIOME_STYLE[b]; const stone = toHex(mixc(tone, hex(m.rim), 0.4));
-        const glass = ['#ffb347', '#ffd98a', st.accent, '#e8705a'];
+        const glass = ['#ffb347', '#ffd98a', st.accent, '#e8705a', '#3d64c2', '#b52a3c'];
         const w = buildWindow(stone, st.leaf, st.leafL, glass, 3 + BIOMES.indexOf(b));
         const mk = (r, k) => ({ tex: R.tex(r.canvas(), k), fw: w.W, fh: w.H, cols: 1, n: 1, ax: w.ax, ay: w.ay });
         A.kit[b].window = { sheet: mk(w.A, b + 'win'), glow: mk(w.G, b + 'wing'), glass: hex('#ffb347').map((v) => v / 255), H: w.H, glassBot: w.glassBot };

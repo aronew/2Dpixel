@@ -135,7 +135,7 @@ export class Room {
     this.layers = [];
     const mk = (tex, f, order, hazeAmt, scale = 1) => {
       const cool = (this.style.cool ? hex(this.style.cool) : [120, 140, 170]).map((v) => v / 255);
-      const L = R.layer(tex, { order, haze: sky[1], hazeAmt: order === 1 ? 0.5 : order === 2 ? 0.25 : hazeAmt, scale, occlude: order >= 3, litK: [0, 0.08, 0.16, 0.3][order], rimAmt: [0, 0.16, 0.22, 0.28][order], cool, coolAmt: [0, 0.8, 0.42, 0][order], warm: [0, 0, 0, 1][order], dim: [1, 1.0, 0.86, 0.64][order], texAmt: [0, 0.1, 0.22, 0.34][order] });
+      const L = R.layer(tex, { order, haze: sky[1], hazeAmt: order === 1 ? 0.5 : order === 2 ? 0.25 : hazeAmt, scale, occlude: order >= 3, litK: [0, 0.08, 0.16, 0.3][order], rimAmt: [0, 0.16, 0.22, 0.28][order], cool, coolAmt: [0, 0.8, 0.42, 0][order], warm: [0, 0, 0, 1][order], dim: [1, 1.0, 0.86, 0.64][order], texAmt: [0, 0.1, 0.16, 0.2][order], shade: [0, 0.2, 0.75, 1][order] });
       L.f = f; L.ox = Math.floor(R0() * 941); this.layers.push(L); this.disposers.push(L.dispose);
     };
     mk(kit.base, 0.02, 0, 0, 0.25 * 4 / 4 * 4);    // base gradient (stored at 1/4 size, drawn x4)

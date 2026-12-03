@@ -63,7 +63,7 @@ export class HUD {
     let ax = rx + 2; for (const a of ab) { if (!sv.abilities[a]) continue; this.diamond(c, ax, 72, 5, INK); this.diamond(c, ax, 72, 4, BONED); this.diamond(c, ax, 72, 3, ac[a]); c.fillStyle = '#ffffff'; c.fillRect(ax - 1, 70, 1, 1); ax += 13; }
     // ---- prompt ----
     if (g.prompt && !g.dialog && !g.shop && !g.cinematic) { const p = g.prompt; const x = p.x * T - g.R.camX, y = 540 - (p.y * T - g.R.camY); this.promptBox(c, x, y, p.label); }
-    // ---- boss bar (thin, bottom) ----
+    // ---- boss bar (bottom) ----
     if (g.boss && !g.boss.dead && g.boss.state !== 'intro') this.bossBar(c, g.boss, dt); else this.trail = null;
     // ---- title cards ----
     if (g.card) this.drawCard(c, g.card);
@@ -84,17 +84,37 @@ export class HUD {
   }
   diamond(c, x, y, r, col) { c.fillStyle = col; for (let k = -r; k <= r; k++) { const w = r - Math.abs(k); c.fillRect(x - w, y + k, w * 2 + 1, 1); } }
   shard(c, x, y) { this.diamond(c, x, y, 5, '#07060a'); c.fillStyle = '#07060a'; c.fillRect(x - 2, y - 7, 5, 14); c.fillStyle = '#7fa6cc'; c.fillRect(x - 1, y - 6, 3, 12); c.fillStyle = '#cfe6ff'; c.fillRect(x - 1, y - 6, 1, 8); c.fillStyle = '#ffffff'; c.fillRect(x - 1, y - 6, 1, 2); }
-  bossBar(c, b, dt) {
-    const w = 440, x = 480 - w / 2, y = 506, INK = '#07060a', BONE = '#ece4d0', BONED = '#9c937f';
+  bossBar(c, b, dt) {   // a sculpted bar: horned bone end caps, a studded double frame, layered blood fill with a pale chip trail, a framed name plate
+    const w = 460, x = 480 - w / 2, y = 502, hgt = 9, INK = '#07060a', BONE = '#ece4d0', BONED = '#9c937f', BONEDD = '#5e5749';
     const f = Math.max(0, b.hp / b.maxHp); this.trail = this.trail == null ? f : Math.max(f, this.trail - dt * 0.35); if (this.trail > f && this.trailHold > 0) this.trailHold -= dt; if (f < (this.lastF ?? 1)) this.trailHold = 0.45; this.lastF = f; if (this.trailHold > 0) this.trail = Math.max(this.trail, this.trailPrev ?? this.trail); this.trailPrev = this.trail;
-    c.fillStyle = INK; c.fillRect(x - 6, y - 4, w + 12, 13); c.fillStyle = BONED; c.fillRect(x - 4, y - 2, w + 8, 1); c.fillRect(x - 4, y + 6, w + 8, 1); c.fillStyle = BONE; c.fillRect(x - 4, y - 3, w + 8, 1);
-    c.fillStyle = '#2a0f14'; c.fillRect(x, y, w, 5);
-    c.fillStyle = '#f3d6b4'; c.fillRect(x, y, Math.round(w * this.trail), 5);
-    const fw = Math.round(w * f); c.fillStyle = '#9a1e26'; c.fillRect(x, y, fw, 5); c.fillStyle = '#d8333a'; c.fillRect(x, y, fw, 3); c.fillStyle = '#ff7a64'; c.fillRect(x, y, fw, 1);
-    for (const ex of [x - 8, x + w + 8]) { this.diamond(c, ex, y + 2, 7, INK); this.diamond(c, ex, y + 2, 5, BONE); this.diamond(c, ex, y + 2, 2, '#d8333a'); }
-    for (let k = 1; k < 4; k++) { c.fillStyle = INK; c.fillRect(x + Math.round(w * k / 4), y - 1, 1, 7); }
-    const nm = b.name.toUpperCase(); const tw = textWidth(nm) * 2; text(c, nm, 480, y - 20, { align: 'center', sc: 2, col: '#f4ecdc', outline: INK });
-    c.fillStyle = BONE; c.fillRect(480 - tw / 2 - 60, y - 13, 48, 1); c.fillRect(480 + tw / 2 + 12, y - 13, 48, 1); this.diamond(c, 480 - tw / 2 - 8, y - 13, 2, BONE); this.diamond(c, 480 + tw / 2 + 8, y - 13, 2, BONE);
+    // frame: ink slab, bone outer line, dark inner line, studs
+    c.fillStyle = INK; c.fillRect(x - 7, y - 6, w + 14, hgt + 12);
+    c.fillStyle = BONE; c.fillRect(x - 5, y - 4, w + 10, 1); c.fillStyle = BONED; c.fillRect(x - 5, y + hgt + 3, w + 10, 1); c.fillRect(x - 5, y - 4, 1, hgt + 8); c.fillRect(x + w + 4, y - 4, 1, hgt + 8);
+    c.fillStyle = BONEDD; c.fillRect(x - 2, y - 2, w + 4, 1); c.fillRect(x - 2, y + hgt + 1, w + 4, 1);
+    for (let k = 1; k < 10; k++) { const sx = x + Math.round(w * k / 10); c.fillStyle = BONE; c.fillRect(sx - 1, y - 5, 3, 2); c.fillStyle = BONED; c.fillRect(sx - 1, y + hgt + 3, 3, 2); }
+    // fill
+    c.fillStyle = '#1e0a0e'; c.fillRect(x, y, w, hgt);
+    const tw0 = Math.round(w * this.trail); c.fillStyle = '#f3d6b4'; c.fillRect(x, y, tw0, hgt); c.fillStyle = '#c9a888'; c.fillRect(x, y + hgt - 2, tw0, 2);
+    const fw = Math.round(w * f);
+    const rows = ['#ff9a78', '#f05a4a', '#e2433f', '#d0343a', '#b8242c', '#a51e27', '#8e1822', '#76131c', '#5c0f17'];
+    for (let r = 0; r < hgt; r++) { c.fillStyle = rows[r]; c.fillRect(x, y + r, fw, 1); }
+    const sh = (this.g.time * 140) % (w + 60) - 30; c.fillStyle = 'rgba(255,214,190,0.5)'; for (let r = 1; r < hgt - 2; r++) { const xx = Math.round(sh - r * 2); if (xx > 0 && xx < fw - 6) c.fillRect(x + xx, y + r, 6, 1); }   // a glint that runs along the blood
+    for (let k = 1; k < 4; k++) { c.fillStyle = INK; c.fillRect(x + Math.round(w * k / 4), y, 1, hgt); }
+    // horned bone end caps
+    for (const side of [-1, 1]) {
+      const ex = side < 0 ? x - 12 : x + w + 12, ey = y + Math.floor(hgt / 2);
+      this.diamond(c, ex, ey, 11, INK); this.diamond(c, ex, ey, 9, BONED); this.diamond(c, ex - side, ey - 1, 7, BONE); this.diamond(c, ex, ey, 4, INK); this.diamond(c, ex, ey, 2, '#e2433f');
+      c.fillStyle = '#ffd0b8'; c.fillRect(ex - 1, ey - 1, 1, 1);
+      for (let k = 0; k < 9; k++) { const hx = ex + side * (4 + k), hy = ey - 9 - Math.round(k * k * 0.12) + Math.round(k * 0.6); c.fillStyle = INK; c.fillRect(hx - 1, hy - 1, 3, 4); }   // a horn curling outward over each cap
+      for (let k = 0; k < 8; k++) { const hx = ex + side * (4 + k), hy = ey - 9 - Math.round(k * k * 0.12) + Math.round(k * 0.6); c.fillStyle = k < 2 ? BONED : BONE; c.fillRect(hx, hy, 1, 2); }
+    }
+    // name plate: an ink slab with bone rules and pointed ends
+    const nm = b.name.toUpperCase(); const tw = textWidth(nm) * 2; const px = 480 - tw / 2 - 18, pw = tw + 36, py = y - 30;
+    c.fillStyle = INK; c.fillRect(px, py, pw, 20); for (let k = 0; k < 10; k++) { c.fillRect(px - k, py + k, 1, 20 - k * 2); c.fillRect(px + pw - 1 + k, py + k, 1, 20 - k * 2); }
+    c.fillStyle = BONE; c.fillRect(px, py + 2, pw, 1); c.fillStyle = BONED; c.fillRect(px, py + 17, pw, 1);
+    this.diamond(c, px - 4, py + 10, 3, BONE); this.diamond(c, px + pw + 3, py + 10, 3, BONE);
+    text(c, nm, 480, py + 5, { align: 'center', sc: 2, col: '#f4ecdc', outline: INK });
+    c.fillStyle = BONED; c.fillRect(px - 70, py + 10, 56, 1); c.fillRect(px + pw + 14, py + 10, 56, 1);
   }
   bead(c, x, y) { c.fillStyle = '#07060a'; this.disc(c, x, y, 5); c.fillStyle = '#9a6a22'; this.disc(c, x, y, 4); c.fillStyle = '#e8b04a'; this.disc(c, x - 1, y - 1, 3); c.fillStyle = '#fff0b8'; c.fillRect(x - 2, y - 3, 2, 2); c.fillStyle = '#07060a'; c.fillRect(x - 1, y - 9, 1, 4); c.fillStyle = '#c8b890'; c.fillRect(x, y - 9, 1, 3); }
   promptBox(c, x, y, label) {
