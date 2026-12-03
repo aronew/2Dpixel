@@ -135,7 +135,7 @@ export class Room {
     this.layers = [];
     const mk = (tex, f, order, hazeAmt, scale = 1) => {
       const cool = (this.style.cool ? hex(this.style.cool) : [120, 140, 170]).map((v) => v / 255);
-      const L = R.layer(tex, { order, haze: sky[1], hazeAmt: order === 1 ? 0.62 : order === 2 ? 0.25 : hazeAmt, scale, occlude: order >= 3, litK: [0, 0.08, 0.16, 0.3][order], rimAmt: [0, 0.16, 0.22, 0.28][order], cool, coolAmt: [0, 0.8, 0.42, 0][order], warm: [0, 0, 0, 1][order], dim: [1, 1.0, 0.86, 0.5][order], texAmt: [0, 0.04, 0.1, 0.16][order], shade: [0, 0, 0.75, 1][order] });
+      const L = R.layer(tex, { order, haze: sky[1], hazeAmt: order === 1 ? 0.62 : order === 2 ? 0.25 : hazeAmt, scale, occlude: order >= 3, litK: [0, 0.08, 0.16, 0.3][order], rimAmt: [0, 0.16, 0.22, 0.28][order], cool, coolAmt: [0, 0.8, 0.42, 0][order], warm: [0, 0, 0, 1][order], dim: [1, 1.0, 0.74, 0.46][order], texAmt: [0, 0.04, 0.1, 0.16][order], shade: [0, 0, 0.75, 1][order] });
       L.f = f; L.ox = Math.floor(R0() * 941); this.layers.push(L); this.disposers.push(L.dispose);
     };
     mk(kit.base, 0.02, 0, 0, 0.25 * 4 / 4 * 4);    // base gradient (stored at 1/4 size, drawn x4)
@@ -173,12 +173,14 @@ export class Room {
         const ord = this.style.feature === 'crystal' ? 3.55 : 3.05; for (const q of [a, g]) { q.m.renderOrder = ord; if (q.occ) q.occ.renderOrder = ord; } g.m.material.transparent = false;
         this.sprites.push(a, g); this.landmarks.push({ a, g, x0, y0: y0 + 30, kind: 'statue' });
         this.lights.push({ x: x0 + 6, y: y0 - 110, r: 190, c: stat.tear, i: 0.4, air: 0.18, flick: 0 });
+        this.lights.push({ x: x0 + 6, y: best[1] * T + 10, r: 150, c: stat.tear, i: 0.45, flick: 0 });   // the tears pool light on the floor at its feet
         continue;
       }
       const a = R.sprite(win.sheet, { bg: true, z: 1, lit: 0.22 }); const g = R.sprite(win.glow, { bg: true, glow: true, z: 1, glowMul: 0.7 });
       const ord = this.style.feature === 'crystal' ? 3.55 : 3.05; for (const q of [a, g]) { q.m.renderOrder = ord; if (q.occ) q.occ.renderOrder = ord; } g.m.material.transparent = false;   // a midground set piece: in front of the backdrop silhouettes, behind the terrain
       this.sprites.push(a, g); this.landmarks.push({ a, g, x0, y0, kind: 'window' });
       this.lights.push({ x: x0 + 40, y: y0 - win.glassBot - 120, r: 300, c: win.glass, i: 0.7, air: 0.32, flick: 0 });
+      this.lights.push({ x: x0 + 70, y: best[1] * T + 10, r: 130, c: [0.5, 0.6, 1.0], i: 0.35, flick: 0 }, { x: x0 + 10, y: best[1] * T + 10, r: 120, c: [1.0, 0.45, 0.4], i: 0.3, flick: 0 });   // cobalt and crimson pools on the floor below the glass
     }
   }
   updateLayers(cx, cy) {   // cx, cy: camera bottom-left in world px

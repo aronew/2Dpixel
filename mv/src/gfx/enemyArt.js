@@ -29,7 +29,7 @@ function texture(r) {   // faint speckle on shells and cloth so large bodies rea
     if (k !== 1) { r.d[i] *= k; r.d[i + 1] *= k; r.d[i + 2] *= k; }
   }
 }
-function finish(f) { if (f.R.inner) { f.R = f.R.inner; f.E = f.E.inner; } f.R.form(K > 1.6 ? { reachS: 14, reachR: 7 } : {}); if (K > 1) texture(f.R); f.R.outline(OL); return f; }
+function finish(f) { if (f.R.inner) { f.R = f.R.inner; f.E = f.E.inner; } f.R.form(K > 1.6 ? { reachS: 14, reachR: 7 } : {}); if (K > 1) texture(f.R); f.R.selout(OL); return f; }
 function rot90(r, k) {   // rotate a square raster by k * 90 degrees clockwise
   let src = r;
   for (let n = 0; n < (k & 3); n++) { const o = new Raster(src.h, src.w); for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) { const i = (y * src.w + x) * 4; if (!src.d[i + 3]) continue; const nx = src.h - 1 - y, ny = x; const j = (ny * o.w + nx) * 4; o.d.set(src.d.subarray(i, i + 4), j); o.tag[ny * o.w + nx] = src.tag[y * src.w + x]; } src = o; }
@@ -121,8 +121,11 @@ function ironHead(R, ex, ey, ux, uy, hh, hw, C, moss, tag = 6) {   // beveled ma
   const L = [-0.6, -0.8];
   for (let Y = Math.floor((ey - ext) * k); Y <= Math.ceil((ey + ext) * k); Y++) for (let X = Math.floor((ex - ext) * k); X <= Math.ceil((ex + ext) * k); X++) {
     const x = (X + 0.5) / k - ex, y = (Y + 0.5) / k - ey; const u = x * ux + y * uy, v = x * px + y * py;
-    if (Math.abs(u) > hh || Math.abs(v) > hw) continue; if (Math.abs(u) + Math.abs(v) > hh + hw - 3) continue;   // chamfered corners
-    const du = hh - Math.abs(u), dv = hw - Math.abs(v); const cap = dv < 6;
+    // a hewn, broken outline: chunks bitten out of the long faces and the striking caps, so the block never reads as a box
+    const bv = hsh(Math.floor((u + 60) / 5), v > 0 ? 3 : 4), bu = hsh(Math.floor((v + 60) / 6), u > 0 ? 5 : 6);
+    const hwE = hw - (bv > 0.72 ? 2.6 : bv > 0.5 ? 1.2 : 0), hhE = hh - (bu > 0.7 ? 2.2 : bu > 0.45 ? 1 : 0);
+    if (Math.abs(u) > hhE || Math.abs(v) > hwE) continue; if (Math.abs(u) + Math.abs(v) > hh + hw - 5 - bv * 3) continue;   // chamfered, uneven corners
+    const du = hhE - Math.abs(u), dv = hwE - Math.abs(v); const cap = dv < 6;
     if (du < 0.7 || dv < 0.7 || Math.abs(u) + Math.abs(v) > hh + hw - 3.7) { I.px(X, Y, '#0b0a10', tag); continue; }
     let n = null; if (du < 2.6 && du < dv) n = [ux * Math.sign(u), uy * Math.sign(u)]; else if (dv < 2.6) n = [px * Math.sign(v), py * Math.sign(v)];
     const edge = Math.min(du, dv); if (edge < 3.2 && hsh(Math.floor(X / (3 * k)), Math.floor(Y / (3 * k))) > 0.84) { I.px(X, Y, edge < 1.8 ? '#0b0a10' : C[4], tag); continue; }   // chips knocked out of the rim
@@ -132,6 +135,7 @@ function ironHead(R, ex, ey, ux, uy, hh, hw, C, moss, tag = 6) {   // beveled ma
     else if (cap && dv < 6 && dv > 5) c = 4;   // seam between cap and core
     else if (!cap && (Math.abs(Math.abs(v) - 7) < 1.3)) c = Math.abs(Math.abs(v) - 7) < 0.5 ? 4 : 3;   // iron bands
     else if (hsh(X, Y) > 0.93) c = Math.min(4, c + 1);
+    const st = hsh(Math.floor(X / (2 * k)), Math.floor(Y / (5 * k))); if (!n && st > 0.86) c = Math.min(4, c + 1); else if (!n && st < 0.08) c = Math.max(1, c - 1);   // weathered strata in the stone
     I.px(X, Y, C[c] || '#f4f2fa', tag);
   }
   for (const v of [-7, 7]) for (const u of [-hh + 4, 0, hh - 4]) { const x = ex + ux * u + px * v, y = ey + uy * u + py * v; const X = Math.round(x * k), Y = Math.round(y * k); I.rect(X, Y, 2, 2, C[4], tag); I.px(X, Y, C[0], tag); }   // rivets: a lit head over its shadow
@@ -371,7 +375,13 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   const sx = tx + 6, sy = ty - 12; const L = 60; const ux = Cc(rad(a)), uy = S(rad(a)); const ex = sx + ux * L, ey = sy + uy * L;
   R.stroke([[sx, sy], [sx + ux * 16, sy + uy * 16]], 11, 9, carapL, 4);
   R.line(sx + ux * 12, sy + uy * 12, ex, ey, wood, 4, 4);
-  ironHead(R, ex, ey, ux, uy, 13, 21, ['#e6e4ee', '#9896a3', '#6a6875', '#43414c', '#1b1a21', '#ffffff'], [moss, mossL]);
+  ironHead(R, ex, ey, ux, uy, 13, 21, ['#d2c7a6', '#9f957c', '#6f6857', '#47413a', '#191613', '#f6eed6'], [moss, mossL]);
+  { // an ember fault splits the stone, the same fire that burns in the Warden's chest
+    const pxu = -uy, pyu = ux; const at = (u, v) => [ex + ux * u + pxu * v, ey + uy * u + pyu * v];
+    const fault = [at(-9, -16), at(-4, -9), at(-6, -3), at(1, 2), at(-1, 8), at(4, 14)];
+    R.stroke(fault, 2.6, 1.8, '#2a0b05', 6); R.stroke(fault, 1.2, 0.8, '#ff7a1e', 6); E.stroke(fault, 2.2, 1.4, '#ff6a10');
+    const [gx, gy] = at(-1, 2); R.px(gx, gy, '#ffd27a', 6); E.px(gx, gy, '#ffe0a0');
+  }
   R.ellipse(sx + 2, sy - 2, 12, 10, '#1c262d', 2); R.ellipse(sx + 1, sy - 4, 10, 7, '#2e4350', 2); R.ellipse(sx - 2, sy - 7, 5, 2.5, '#5a7f8c', 2); R.stroke([[sx - 9, sy + 3], [sx + 2, sy + 6], [sx + 12, sy + 2]], 1.2, 1.2, '#121815', 2); for (let i = 0; i < 4; i++) R.ellipse(sx - 7 + i * 5, sy + 5 + (i % 2), 2.2, 1.6, moss, 7);   // pauldron: one domed plate with moss along its lip
   R.stroke([[sx + ux * 14, sy + uy * 14], [sx + ux * 20, sy + uy * 20]], 8, 8, carap, 4);   // gauntlet
   if (pose === 'stagger') { for (let i = 0; i < 4; i++) E.px(hx - 6 + i * 5, hy - 26 - (i % 2) * 3, P.acc); }

@@ -109,7 +109,8 @@ export function buildWindow(stoneHex, leafHex, leafLHex, glassHex, seed = 1) {
     const edge = 1 - Math.abs(xs - cx) / half;
     const k = Math.pow(1 - t, 1.6) * band * Math.pow(Math.min(1, edge * 1.4), 1.6) * 0.42;   // the shaft fades out over its outer third: no hard sides
     const lane = xs < cx - 25 ? glass[0] : xs > cx + 25 ? glass[Math.min(3, glass.length - 1)] : glass[1];   // each lancet throws its own colour
-    if (k > bayer(x, y) * 0.5 + 0.02) G.px(x, y, sc(lane, 0.32 + k * 0.5), 1);
+    const kb = k > 0.2 ? 0.62 : k > 0.1 ? 0.46 : k > 0.045 ? 0.34 : 0;   // three clean bands, no screen-door dither
+    if (kb > 0) G.px(x, y, sc(lane, kb), 1);
   }
   return { A, G, W, H, ax: cx, ay: top, glassBot: bot, cx };
 }
@@ -130,7 +131,9 @@ export function buildStatue(stoneHex, leafHex, leafLHex, tearHex, seed = 1) {
   const inHood = (x, y) => y >= hoodTop && y <= hemY(x) && Math.abs(x - cx) < hoodHW(y);
   const inRobe = (x, y) => y >= 168 && y <= base && Math.abs(x - cx) < robeHW(y) - (y < 200 ? 30 * (1 - smooth(168, 200, y)) * (Math.abs(x - cx) > 40 ? 1 : 0) : 0);
   const inPlinth = (x, y) => y > base - 6 && y < H && Math.abs(x - cx) < (y < base + 8 ? 124 : 116);
-  const inside = (x, y) => (inHood(x, y) || inRobe(x, y) || inPlinth(x, y)) && !notch(x, y);
+  const inRaw = (x, y) => (inHood(x, y) || inRobe(x, y) || inPlinth(x, y)) && !notch(x, y);
+  const chip = (x, y) => h2(Math.floor(x / 5), Math.floor(y / 4), seed + 11) > 0.8 && (!inRaw(x - 5, y) || !inRaw(x + 5, y) || !inRaw(x, y - 5));   // chipped edges along the silhouette
+  const inside = (x, y) => inRaw(x, y) && !chip(x, y);
   const inFace = (x, y) => ((x - faceX) / 27) ** 2 + ((y - faceY) / 34) ** 2 < 1 && y > faceY - 30;
   const hands = (x, y) => { const t = (y - 236) / 58; if (t < 0 || t > 1) return false; return Math.abs(x - cx - 2) < 6 + 14 * Math.sin(t * Math.PI * 0.85); };
   const sword = (x, y) => (Math.abs(x - cx - 2) < 5 && y > 296 && y < base - 8) || (Math.abs(x - cx - 2) < 26 && y > 292 && y < 300) || Math.hypot(x - cx - 2, y - 228) < 7;
@@ -159,7 +162,10 @@ export function buildStatue(stoneHex, leafHex, leafLHex, tearHex, seed = 1) {
       const hw = robeHW(y); const nx = (x - cx) / hw; const l = -0.95 * nx + 0.15 - Math.max(0, y - 330) / 380 + (h2(x >> 2, y >> 2, seed) - 0.5) * 0.1;
       c = l > 0.6 ? 0 : l > 0.25 ? 1 : l > -0.1 ? 2 : l > -0.5 ? 3 : 4;
       if (y - hemY(x) < 5) c = 5;   // the capelet's cast shadow on the robe
-      else for (let i = 0; i < folds.length; i++) { const f = folds[i]; const y0 = hemY(f) + h2(i, 2, seed) * 40; if (y < y0) continue; const fx = f + Math.sin(y * 0.02 + f) * 3 + (y - 214) * (f - cx) * 0.0016; const w = Math.min(2.6, 0.8 + (y - y0) * 0.012); const d = x - fx; if (d >= 0 && d < w) c = Math.max(c, 4); else if (d >= -1.5 && d < 0) c = Math.min(c, 1); }
+      else for (let i = 0; i < folds.length; i++) {   // sculpted folds: an S-curve sweep, a lit lip, a deep groove, a shadow that eases off across the next panel
+        const f = folds[i]; const y0 = hemY(f) + h2(i, 2, seed) * 40; if (y < y0) continue; const ty = y - y0;
+        const fx = f + Math.sin(ty * 0.016 + i * 1.7) * (5 + h2(i, 6, seed) * 5) + (y - 214) * (f - cx) * 0.0016; const w = Math.min(3, 0.8 + ty * 0.014); const d = x - fx;
+        if (d >= 0 && d < w) c = Math.max(c, 4); else if (d >= -2.2 && d < 0) c = Math.min(c, ty > 30 ? 0 : 1); else if (d >= w && d < w + 5) c = Math.max(c, d < w + 2.5 ? 3 : Math.min(3, c + 1)); }
     }
     if (crackAt.has(x + ',' + y)) c = 5; else if (crackAt.has((x + 1) + ',' + y)) c = Math.min(c, 1);
     if (notch(x + 2, y + 2) || notch(x + 1, y + 1)) c = Math.min(c, 0) === 0 ? 0 : 1;   // the broken face catches light

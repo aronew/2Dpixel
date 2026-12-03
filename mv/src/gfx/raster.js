@@ -47,6 +47,16 @@ export class Raster {
     }
     for (let i = 0; i < add.length; i += 2) this.px(add[i], add[i + 1], k, 0);
   }
+  selout(c) {   // a coloured outline: each edge pixel takes a deep, cool-shifted shade of the colour it borders instead of flat black
+    const k = C(c); const add = [];
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+      if (this.a(x, y)) continue; let best = -1, bl = -1;
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const X = x + dx, Y = y + dy; if (!this.a(X, Y)) continue; const i = (Y * this.w + X) * 4; const l = this.d[i] + this.d[i + 1] + this.d[i + 2]; if (l > bl) { bl = l; best = i; } }
+      if (best >= 0) add.push(x, y, best);
+    }
+    for (let i = 0; i < add.length; i += 3) { const j = add[i + 2]; const r = this.d[j], g = this.d[j + 1], b = this.d[j + 2];
+      this.px(add[i], add[i + 1], [Math.max(k[0], Math.round(r * 0.24)), Math.max(k[1], Math.round(g * 0.2)), Math.max(k[2], Math.round(b * 0.3 + 8)), 255], 0); }
+  }
   // light from the upper left: lighten pixels whose upper/left neighbour is empty, darken lower/right edges
   shade(lightK = 1.25, darkK = 0.72, tagFilter = null) {
     const src = new Uint8ClampedArray(this.d);

@@ -252,6 +252,7 @@ void main(){
     float sv = lh(vec2(floor(sx / 15.0), row)); col *= 1.0 - joint * 0.22 * mk + (sv - 0.5) * 0.12 * mk + (mod(p.y, 7.0) > 5.0 ? 0.05 : 0.0) * mk;
   }
   col *= dim * mix(vec3(1.0), vec3(1.09, 0.97, 0.8), warm);   // near planes warmer and darker, far planes cooler and lighter
+  if (shade > 0.0) col *= mix(0.72, 1.0, smoothstep(0.0, 0.42, sp.y / nres.y));   // walls and masses darken toward the ground they stand on
   vec3 hz = mix(haze, cool, coolAmt);
   gl_FragColor = vec4(mix(col, hz, hazeAmt), litK);
 }`;
@@ -335,7 +336,7 @@ void main(){
   float f2 = fbm(wp * 0.013 - vec2(time * 0.025, -time * 0.008));
   float bank = smoothstep(0.42, 0.85, f * 0.72 + f2 * 0.42) * fogAmt * pow(1.0 - min(litK, 1.0), 1.6);
   col = mix(col, fogCol * (0.5 + ambient * 0.5) + acc * fogCol * 1.4, clamp(bank, 0.0, 0.7));
-  col += floor(airA * 14.0 + bayer4(np + 3.0) * 0.95) / 14.0 * (1.0 - 0.55 * min(litK, 1.0));
+  col += floor(airA * 10.0 + 0.3 + bayer4(np + 3.0) * 0.18) / 10.0 * (1.0 - 0.55 * min(litK, 1.0));   // the glow in the air steps in clean bands, barely dithered
   // emissive + bloom
   vec3 bl = texture2D(tB1, vUv).rgb * 0.9 + texture2D(tB2, vUv).rgb * 0.8;
   bl = bl / (1.0 + bl * 0.6);

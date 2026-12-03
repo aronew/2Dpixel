@@ -3,7 +3,7 @@
 // Every frame is posed from a handful of parameters, then outlined and shaded as pixel art.
 import { Raster, SRaster, sheetOf } from './raster.js';
 const toHexC = (a, b) => { const h = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); const x = h(a), y = h(b); return '#' + x.map((v, i) => Math.round((v + y[i]) / 2).toString(16).padStart(2, '0')).join(''); };
-export const HERO_K = 1.5;
+export const HERO_K = 1.8;   // the art's detail scale, and so its size on screen
 
 const FW = 72, FH = 80, AX = 36, AY = 76;   // frame size, anchor at the feet
 const P = {
@@ -66,7 +66,9 @@ function drawHero(p) {
   R.ellipse(hx + 3, hy + 1, 5, 6, P.inner, 7);                                                       // shadowed opening
   R.ellipse(hx + 3.5, hy + 1.5, 3.8, 5, P.mask, 8);                                                  // face plate
   R.rect(Math.round(hx + 2), Math.round(hy + 4), 4, 2, P.maskS, 8);
+  R.line(hx + 6.8, hy - 1, hx + 6.3, hy + 4.5, P.maskS, 1, 8); R.px(hx + 1.6, hy - 2.2, '#ffffff', 8); R.px(hx + 2.4, hy - 2.8, '#ffffff', 8);   // the mask: a shaded far edge, a lit crown
   R.rect(Math.round(hx + 4), Math.round(hy - 1), 2, 3, P.eye, 9); E.rect(Math.round(hx + 4), Math.round(hy - 1), 2, 3, P.eye, 9);
+  R.px(Math.round(hx + 4), Math.round(hy - 1), '#fff6d8', 9); E.px(Math.round(hx + 4), Math.round(hy - 1), '#ffffff', 9);   // a glint in the eye
   // --- scarf wrap at the neck ---
   R.ellipse(shX, shY + 1, 6, 2.5, P.scarf, 3); R.line(shX - 3, shY, shX + 3, shY, P.scarfL, 1, 3);
   // --- arm + blade ---
@@ -91,7 +93,7 @@ function drawHero(p) {
   if (p.castGlow) { E.ellipse(hx2 + 2, hy2, 3, 3, '#a8f0ff', 13); R.ellipse(hx2 + 2, hy2, 2, 2, '#e6fbff', 13); }
   SR.inner.form({ reachS: 6, reachR: 3, skip: [0, 6, 10, 11, 12, 13], bands: [0.6, 0.78, 1.0, 1.2, 1.42] });
   SR.inner.shade(1.28, 0.86, (t) => t === 2 || t === 3 || t === 4);   // crisp 1px rim where the light catches the silhouette
-  SR.inner.outline(P.ol);
+  SR.inner.selout(P.ol);
   return { R: SR.inner, E: SE.inner };
 }
 

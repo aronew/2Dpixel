@@ -438,3 +438,39 @@ The loop stops when the critic picks our frame as better or tied on all four pai
     colour drifting up, and a second wave of heavy floor slabs.
   - **Artefacts:** the far plane is no longer lifted and is hazed more (0.62), which removes the pale slab. The window's
     light shaft fades over its outer third instead of having hard sides.
+
+## Round 16 (same hard references; ours on sides B, A, B, A)
+- **Verdict:** lost all four pairs. Combat was nearly a tie, and the critic rated the reference combat frame "NOT YET".
+
+  | Pair | Ours | Reference | Margin |
+  |---|---|---|---|
+  | Exploration | 5.9 | 7.4 | clearly |
+  | Combat | 6.5 | 6.6 | slightly |
+  | Boss | 6.25 | 7.0 | clearly |
+  | Catacombs | 5.5 | 7.5 | clearly |
+
+  - Praised: our fog, god-rays and chandelier glow ("lovely"); the slashes.
+  - Losses: flat two-tone characters with black outlines, uniform brick fields, a thin grass line as the floor, flat
+    midground values, screen-door dither in light shafts, a statue with ruler-straight folds, a box-shaped boss hammer,
+    and a bare HUD counter row.
+- **Top fixes:**
+  1. Real material ramps on characters, coloured selective outlines, a bigger hero with a shaded mask and eye glint.
+  2. Break up flat brick fields with value gradients and ground occlusion.
+  3. Thicker ground and dark framing foreground.
+  4. Value hierarchy (lighter far, darker near) and clean light bands instead of dither.
+  5. Hand-crafted landmarks with floor light, heavier impacts, and a backing plate for the HUD counters.
+- **Done:**
+  - **Selective outlines** (`Raster.selout`): every outline pixel on the hero and the enemies takes a dark tint of its
+    brightest neighbour instead of flat black.
+  - **Hero:** drawn 20% larger (`HERO_K` 1.8); a shaded hem band and lit shoulder panel on the cloak; the mask has a
+    shaded far edge, a white crown and a warm eye glint that glows.
+  - **Statue:** sculpted S-curve folds with a lit lip, a groove and a five-pixel shadow ramp; chipped edges on every
+    face; the tear streams now cast a pool of light on the floor below. Windows cast cobalt and crimson pools too.
+  - **Values:** the midground is dimmed to 0.74 and the near plane to 0.46, and shaded layers darken toward the bottom
+    of the screen, so far stays light and near goes dark.
+  - **Light bands:** air glow and the window shafts now step in three clean bands with almost no dither.
+  - **Boss maul:** a hewn, warm stone block with bitten edges, weathered strata and an ember fault that echoes the
+    Warden's chest.
+  - **HUD:** an ink plate with bone hairlines and a pointed tail carries the rosary and shard counters and the ability
+    glyphs.
+  - **Shot set:** the second-biome frame stages a fight on the floor under the statue in `catacombs_14`.

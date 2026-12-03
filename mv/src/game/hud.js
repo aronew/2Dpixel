@@ -56,6 +56,16 @@ export class HUD {
     for (let i = 0; i < sv.maxMasks; i++) { const x = sx + R + 12 + i * 21, y = 14; const fullM = i < sv.masks; this.mask(c, x, y, fullM, this.hurtT > 0 && i === sv.masks); }
     // ---- rosaries + shards ----
     const ry = 46; const rx = sx + R + 14;
+    { // an ink plate with bone hairlines and a pointed tail carries the counters and ability glyphs
+      let pw = 14 + textWidth(String(sv.rosaries)) * 2; if (sv.shards > 0) pw += 20 + textWidth(String(sv.shards)) * 2;
+      const nab = ['dash', 'walljump', 'doublejump', 'grapple', 'bow', 'spell'].filter((a) => sv.abilities[a]).length; pw = Math.max(pw, nab * 13 + 2) + 10;
+      const x0 = rx - 9, y0 = ry - 5, h = 38;
+      c.fillStyle = 'rgba(9,7,13,0.78)'; c.fillRect(x0, y0, pw, h); for (let k = 0; k < h / 2; k++) { c.fillRect(x0 + pw + k * 0, y0 + k, Math.round(k * 0.5), 1); c.fillRect(x0 + pw, y0 + h - 1 - k, Math.round(k * 0.5), 1); }
+      c.fillStyle = BONED; c.fillRect(x0, y0, pw, 1); c.fillRect(x0, y0 + h - 1, pw, 1);
+      for (let k = 0; k < h / 2; k++) { const xx = x0 + pw + Math.round(k * 0.5); c.fillRect(xx, y0 + k, 1, 1); c.fillRect(xx, y0 + h - 1 - k, 1, 1); }
+      c.fillStyle = BONE; c.fillRect(x0 + 2, y0, Math.round(pw * 0.6), 1);
+      c.fillStyle = INK; c.fillRect(x0, y0 + 20, pw - 2, 1); c.fillStyle = 'rgba(232,220,190,0.18)'; c.fillRect(x0 + 3, y0 + 21, pw - 8, 1);
+    }
     this.bead(c, rx, ry + 4); text(c, String(sv.rosaries), rx + 9, ry, { sc: 2, col: this.bump > 0 ? '#ffffff' : '#f2dca4', outline: INK });
     if (sv.shards > 0) { const sx2 = rx + 14 + textWidth(String(sv.rosaries)) * 2 + 12; this.shard(c, sx2, ry + 4); text(c, String(sv.shards), sx2 + 8, ry, { sc: 2, col: '#cfe0f0', outline: INK }); }
     // ability glyphs: small bone diamonds with a coloured core

@@ -49,10 +49,18 @@ await frame(() => {
   }
   p.hurtT = 0; p.face = Math.sign((b ? b.x : A.x) - p.x) || 1; __sim(1, [], ['attack']); __sim(3);
 }, prefix + '_3.png');
-// 4. second biome: violet catacombs, under a weeping statue
+// 4. second biome: violet catacombs, a fight on the floor beneath a weeping statue
 await frame((s) => {
   const g = __game; g.loadRoom(s.room || 'catacombs_14', {}); __sim(5);
-  const e = g.enemies[0]; const p = g.player; p.invul = 99; if (e) { p.x = e.x - 6; p.y = e.y; } __sim(30); g.snapCamera(); __sim(8, ['right']);
+  const R = g.room, p = g.player; p.invul = 99; const st = (R.landmarks || []).find((l) => l.kind === 'statue');
+  let e = g.enemies[0];
+  if (st) {
+    const sx = Math.floor(st.x0 / 32); let fy = null;
+    for (let y = Math.floor(st.y0 / 32) - 6; y > 1 && fy == null; y--) if (R.solid(sx, y - 1) && !R.solid(sx, y) && !R.solid(sx, y + 1) && !R.solid(sx, y + 2)) fy = y;
+    const ros = (R.zone && R.zone.roster) || []; const pick = ros.find((q) => /knight|charger|crawler|hopper/.test(q.ai)) || ros[0];
+    if (fy != null && pick) { for (const q of g.enemies) q.dead = true; g.enemies = []; e = g.spawnArenaEnemy(pick.name, sx + 2.2, fy); __sim(70); if (e) { e.aggro = false; e.x = sx + 2.2; e.y = fy; } }
+  }
+  if (e) { p.x = e.x - 5; p.y = e.y; } __sim(20); g.snapCamera(); __sim(6, ['right']);
   if (e) { p.x = e.x - ((e.w || 1) / 2 + 1.0); p.y = e.y; p.vx = 0; p.face = 1; p.hurtT = 0; p.invul = 0; __sim(2); __sim(1, [], ['attack']); __sim(3); }
 }, prefix + '_4.png', S.biome || {});
 console.log(errs.length ? errs.slice(0, 5) : 'ok');
