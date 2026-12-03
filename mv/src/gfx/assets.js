@@ -2,6 +2,8 @@
 import { buildDecor, BIOME_STYLE } from './decorArt.js';
 import { buildDetail } from './bgArt.js';
 import { buildHero } from './heroArt.js';
+import { buildWindow } from './landmarkArt.js';
+import { hex, mixc, toHex } from '../core/util.js';
 
 const BIOMES = ['mossbound-ruins', 'fungal-grotto', 'drowned-cistern', 'frozen-archive', 'violet-catacombs', 'amber-foundry'];
 const base = (p) => (import.meta.env.BASE_URL || '/') + p;
@@ -33,6 +35,13 @@ export async function loadAssets(R, onProgress) {
       const avg = (img) => { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 36; const cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false; cx.drawImage(img, 0, 0, 64, 36); const d = cx.getImageData(0, 0, 64, 36).data; let r = 0, g = 0, bb = 0, n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128) { r += d[i]; g += d[i + 1]; bb += d[i + 2]; n++; } return n ? [r / n, g / n, bb / n] : [40, 40, 40]; };
       const a1 = avg(mid), a2 = avg(near); const tone = a1.map((v, i) => Math.round((v * 0.7 + a2[i] * 0.3) * 0.78));
       A.kit[b].detail = R.tex(buildDetail(b, BIOME_STYLE[b].feature, tone, 11 + BIOMES.indexOf(b) * 7), b + 'detail');
+      { // the biome's landmark: a ruined stained-glass window throwing a shaft of coloured light
+        const st = BIOME_STYLE[b]; const stone = toHex(mixc(tone, hex(m.rim), 0.4));
+        const glass = ['#ffb347', '#ffd98a', st.accent, '#e8705a'];
+        const w = buildWindow(stone, st.leaf, st.leafL, glass, 3 + BIOMES.indexOf(b));
+        const mk = (r, k) => ({ tex: R.tex(r.canvas(), k), fw: w.W, fh: w.H, cols: 1, n: 1, ax: w.ax, ay: w.ay });
+        A.kit[b].window = { sheet: mk(w.A, b + 'win'), glow: mk(w.G, b + 'wing'), glass: hex('#ffb347').map((v) => v / 255), H: w.H, glassBot: w.glassBot };
+      }
     }
     const d = buildDecor(b, m, 7);
     A.decor[b] = { ...d, tex: R.tex(d.canvas, b + 'decor'), gtex: R.tex(d.glow, b + 'decorg') };

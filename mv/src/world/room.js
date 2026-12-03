@@ -150,6 +150,27 @@ export class Room {
     }
     mk(kit.near, meta.layers.near ?? 0.65, 3, 0.0);
     this.Hp = Hp; this.Wp = Wp;
+    this.buildLandmarks(R);
+  }
+  // one set piece per ~45 tiles of room: a ruined stained-glass window in the tallest open air, behind the near
+  // silhouettes, drifting with a little parallax, its shaft of coloured light the warm accent of the screen
+  buildLandmarks(R) {
+    this.landmarks = []; const win = this.g.assets.kit[this.biome].window; if (!win) return;
+    const { W, H } = this; const R0 = this.R; const tall = Math.ceil(310 / T);
+    const air = (x, y) => !this.solid(x, y);
+    for (let seg = 0; seg * 45 < W; seg++) {
+      let best = null, bs = 0.66;
+      for (let x = seg * 45 + 6; x < Math.min(W - 6, seg * 45 + 45); x += 2) for (let y = 2; y + tall < H; y++) {
+        let a = 0, n = 0; for (let yy = y; yy < y + tall; yy++) for (let xx = x - 2; xx <= x + 2; xx++) { n++; if (air(xx, yy)) a++; }
+        const sc = a / n - Math.abs(y + tall / 2 - H * 0.55) * 0.004; if (sc > bs) { bs = sc; best = [x, y]; }
+      }
+      if (!best || R0() < 0.15) continue;
+      const x0 = best[0] * T + 16, y0 = (best[1] + tall) * T + 8;   // world px of the window's top centre (y up)
+      const a = R.sprite(win.sheet, { bg: true, z: 1, lit: 0.22 }); const g = R.sprite(win.glow, { bg: true, glow: true, z: 1, glowMul: 0.7 });
+      const ord = this.style.feature === 'crystal' ? 3.55 : 3.05; for (const q of [a, g]) { q.m.renderOrder = ord; if (q.occ) q.occ.renderOrder = ord; } g.m.material.transparent = false;   // a midground set piece: in front of the backdrop silhouettes, behind the terrain
+      this.sprites.push(a, g); this.landmarks.push({ a, g, x0, y0 });
+      this.lights.push({ x: x0 + 40, y: y0 - win.glassBot - 120, r: 300, c: win.glass, i: 0.7, air: 0.32, flick: 0 });
+    }
   }
   updateLayers(cx, cy) {   // cx, cy: camera bottom-left in world px
     for (const L of this.layers) {
@@ -157,6 +178,8 @@ export class Room {
       const range = Math.max(1, this.Hp - 540); const fy = Math.min(L.f, Math.max(0, (Lh - 540) / range));
       L.u.off.value.set(cx * L.f + L.ox, Math.max(0, cy) * fy);
     }
+    const ccx = cx + 480, ccy = cy + 270;
+    for (const L of this.landmarks || []) { const x = Math.round(L.x0 + (ccx - L.x0) * 0.3), y = Math.round(L.y0 + (ccy - L.y0) * 0.15); L.a.place(x, y, false); L.g.place(x, y, false); }
   }
   buildDecor(R) {
     const D = this.g.assets.decor[this.biome]; const { W, H } = this; const R0 = this.R;
@@ -176,9 +199,9 @@ export class Room {
         if (R0() < 0.3 * dens) { const it = pick('tuft'); q(back, it, x * T + R0() * (T - it.r.w), y * T - 3, R0() < 0.5); }
         if (R0() < 0.08 * dens) { const it = pick('stone'); q(back, it, x * T + R0() * 20, y * T - 2); }
         let room = 0; for (let k = 0; k < 4; k++) if (isAir(x, y + k)) room++;
-        if (room >= 3 && !gateNear(x, y) && R0() < 0.07 * dens) { const it = pick('feature'); q(back, it, x * T + 16 - it.r.w / 2, y * T - 2, R0() < 0.5); if (it.e) q(glow, it, x * T + 16 - it.r.w / 2, y * T - 2); if (it.e && R0() < 2) this.lights.push({ x: x * T + 16, y: y * T + Math.min(14, it.r.h * 0.5), r: 110 + it.r.h * 2, c: hex(this.style.glow).map((v, i) => v / 255 * 0.2 + [1, 0.62, 0.26][i] * 0.8), i: 1.15, air: 0.22, flick: R0() * 6 }); }   // candles and lit features pool warm light on the floor and wall
+        if (room >= 3 && !gateNear(x, y) && R0() < 0.1 * dens) { const it = pick('feature'); q(back, it, x * T + 16 - it.r.w / 2, y * T - 2, R0() < 0.5); if (it.e) q(glow, it, x * T + 16 - it.r.w / 2, y * T - 2); if (it.e && R0() < 2) this.lights.push({ x: x * T + 16, y: y * T + Math.min(14, it.r.h * 0.5), r: 110 + it.r.h * 2, c: hex(this.style.glow).map((v, i) => v / 255 * 0.2 + [1, 0.62, 0.26][i] * 0.8), i: 1.15, air: 0.22, flick: R0() * 6 }); }   // candles and lit features pool warm light on the floor and wall
         if (R0() < 0.025) { const sm = byKind.fgUp.filter((q2) => q2.r.h < 100); const it = sm[Math.floor(R0() * sm.length)]; fg.push({ it, x: x * T + 16 - it.r.w / 2, y: y * T - it.r.h * 0.35 }); }
-        if ([2, 3, 4, 5].every((k) => this.solid(x, y - k) && this.solid(x - 2, y - k) && this.solid(x + 2, y - k)) && R0() < 0.07 && !fg.some((f) => f.edge && Math.abs(f.cx - x) < 11)) { const tall = byKind.fgUp.filter((q2) => q2.r.h >= 50 && q2.r.h < 100); if (tall.length) { const it = tall[Math.floor(R0() * tall.length)]; fg.push({ it, edge: true, cx: x, x: x * T + 16 - it.r.w / 2, y: y * T - 2.7 * T }); } }   // grass and fern silhouettes rising over the bottom edge of the frame
+        if ([2, 3, 4, 5].every((k) => this.solid(x, y - k) && this.solid(x - 2, y - k) && this.solid(x + 2, y - k)) && R0() < 0.12 && !fg.some((f) => f.edge && Math.abs(f.cx - x) < 8)) { const tall = byKind.fgUp.filter((q2) => q2.r.h >= 50 && q2.r.h < 100); if (tall.length) { const it = tall[Math.floor(R0() * tall.length)]; fg.push({ it, edge: true, cx: x, x: x * T + 16 - it.r.w / 2, y: y * T - 2.7 * T }); } }   // grass and fern silhouettes rising over the bottom edge of the frame
         if (false && byKind.fgMound && [2, 3, 4, 5].every((k) => this.solid(x, y - k) && this.solid(x - 3, y - k) && this.solid(x + 3, y - k)) && R0() < 0.06 && !fg.some((f) => f.mound && Math.abs(f.cx - x) < 15)) { const it = byKind.fgMound[Math.floor(R0() * byKind.fgMound.length)]; fg.push({ it, mound: true, cx: x, x: x * T + 16 - it.r.w / 2, y: y * T - 4.6 * T }); }
       }
       if (ceil) {

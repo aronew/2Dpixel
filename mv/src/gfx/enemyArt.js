@@ -137,8 +137,9 @@ function crawler(P, t, pose) {   // plated grub high on jointed legs, a bone fac
   const open = pose === 'hurt' ? 0 : Math.round(Math.max(0, S(ph * 2)) * 2);
   pin(1 - open, 0); pin(4 + open, -2);
   boneMask(R, fx, fy - 1, 8, 7, P); R.line(fx - 6, fy + 4, fx + 5, fy + 5, toHex(mixc(hex(P.belly), [60, 40, 30], 0.35)), 1, 6);
-  R.ellipse(fx + 1, fy - 2, 2.6, 2.6, '#140f0c', 6); R.ellipse(fx + 6, fy - 1, 2, 2.6, '#140f0c', 6);
-  R.rect(fx, fy - 3, 2, 2, P.eye, 6); R.rect(fx + 5, fy - 2, 2, 2, P.eye, 6); E.rect(fx, fy - 3, 2, 2, P.eye); E.rect(fx + 5, fy - 2, 2, 2, P.eye); E.px(fx + 1, fy - 4, P.acc);
+  R.poly([[fx - 3, fy - 5], [fx + 3, fy - 2], [fx + 3, fy], [fx - 2, fy - 2]], '#140f0c', 6); R.poly([[fx + 5, fy - 2], [fx + 9, fy - 4], [fx + 8, fy - 1], [fx + 5, fy]], '#140f0c', 6);
+  R.rect(fx - 1, fy - 3, 3, 1, P.eye, 6); R.rect(fx + 5, fy - 2, 3, 1, P.eye, 6); E.rect(fx - 1, fy - 3, 3, 1, P.eye); E.rect(fx + 5, fy - 2, 3, 1, P.eye);
+  for (const x of [fx - 4, fx - 1, fx + 2, fx + 5]) R.px(x, fy + 5, '#fbf2dc', 6);   // a row of teeth under the mask
   R.line(fx - 3, fy - 7, fx - 7, fy - 14, P.shD, 1, 4); R.line(fx + 2, fy - 8, fx + 1, fy - 15, P.shD, 1, 4); R.px(fx - 7, fy - 15, P.acc, 6); E.px(fx - 7, fy - 15, P.acc);
   return finish(f);
 }
@@ -179,9 +180,8 @@ function hopper(P, t, pose) {   // squat leaper: a ridged shell over a bone-mask
   // bone mask: brow, deep sockets with burning eyes, a wide toothed jaw; two hooked horns
   const fx = 34, fy = cy - 2;
   boneMask(R, fx, fy, 7.5, 6.5, P); R.line(fx - 5, fy + 3, fx + 7, fy + 3, jawD, 1, 6); for (const x of [fx - 3, fx, fx + 3, fx + 6]) R.px(x, fy + 4, '#fbf2dc', 6);
-  R.ellipse(fx - 1, fy - 1, 2.3, 2.3, '#140f0c', 6); R.ellipse(fx + 4, fy - 1, 2, 2.3, '#140f0c', 6);
-  R.line(fx - 4, fy - 4, fx, fy - 2.5, '#140f0c', 1, 6); R.line(fx + 2, fy - 2.5, fx + 6, fy - 4, '#140f0c', 1, 6);   // a scowling brow over the sockets
-  R.rect(fx - 2, fy - 2, 2, 2, P.eye, 6); R.rect(fx + 3, fy - 2, 2, 2, P.eye, 6); E.rect(fx - 2, fy - 2, 2, 2, P.eye); E.rect(fx + 3, fy - 2, 2, 2, P.eye);
+  R.poly([[fx - 4, fy - 3], [fx + 1, fy - 1], [fx + 1, fy + 1], [fx - 3, fy]], '#140f0c', 6); R.poly([[fx + 3, fy - 1], [fx + 7, fy - 3], [fx + 6, fy], [fx + 3, fy + 1]], '#140f0c', 6);   // slanted sockets
+  R.rect(fx - 2, fy - 1, 3, 1, P.eye, 6); R.rect(fx + 3, fy - 1, 3, 1, P.eye, 6); E.rect(fx - 2, fy - 1, 3, 1, P.eye); E.rect(fx + 3, fy - 1, 3, 1, P.eye);   // narrow burning slits
   R.stroke([[fx - 3, fy - 6], [fx - 6, fy - 11], [fx - 4, fy - 15]], 2.2, 1, P.shD, 4); R.stroke([[fx + 2, fy - 6], [fx + 3, fy - 12], [fx + 6, fy - 15]], 2.2, 1, P.shD, 4);
   R.px(fx - 4, fy - 16, P.acc, 6); R.px(fx + 6, fy - 16, P.acc, 6); E.px(fx - 4, fy - 16, P.acc); E.px(fx + 6, fy - 16, P.acc);
   return finish(f);

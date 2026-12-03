@@ -263,3 +263,33 @@ The loop stops when the critic picks our frame as better or tied on all four pai
   - 44 fine pale dust motes drift in every room, lit by the room lights, on top of each biome's own particles.
   - Hero: a brighter cloak and scarf, and a rim light that never drops below 0.52.
   - The exploration shot is now framed on the layered ruins of mossbound_10.
+
+## Round 11 (same hard references as round 10)
+- **Verdict:** won the boss pair; lost the other three.
+
+  | Pair | Ours | Reference | Change since round 10 |
+  |---|---|---|---|
+  | Boss | 7.1 | 6.9 | up from 6.3 (won on the scorecard) |
+  | Combat | 6.6 | 6.75 | up from 5.9 |
+  | Catacombs | 6.4 | 7.4 | up from 6.1 |
+  | Exploration | 5.4 | 8.0 | down from 5.6 |
+
+  - The exploration loss is from the new framing: the hero floats over featureless silhouette blobs with nothing to see.
+- **Top fixes:**
+  1. Render the silhouette masses.
+  2. One story landmark per screen, with a coloured light shaft.
+  3. Give the enemies menace, not cartoon faces.
+  4. A rendered floor lip and foreground silhouettes.
+  5. 2–3 warm practical lights per screen against cool tones.
+- **Done:**
+  - **Landmarks:** a ruined gothic stained-glass window (`gfx/landmarkArt.js`), drawn as native pixel art.
+    - Pointed equilateral arch, a rose with eight spokes, two mullions and transoms.
+    - Leaded diamond quarries in amber, gold, the biome accent and rose. A few panes are broken out.
+    - Mossy sill and shoulders.
+    - A three-band, dithered shaft of light falls down and to the right.
+    - One per ~45 tiles of room, in the tallest open air, with slight parallax, in front of the backdrop silhouettes and
+      behind the terrain. Each carries a warm light with air glow.
+  - **Warm practicals:** candle and brazier features are 40% more frequent.
+  - **Framing:** bottom-edge foreground grass and ferns are 70% more frequent.
+  - **Enemies:** the cartoon brow and round eyes are gone. Crawler and hopper have slanted dark sockets with narrow burning
+    slits, and the crawler has a row of teeth.
