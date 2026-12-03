@@ -481,7 +481,7 @@ export class Game {
   slamFx(x, y) {   // a boss landing: rock thrown up, flat light rays skimming the floor, a dust wall, a light pulse
     const X = x * T, Y = y * T; const rk = hex(this.room.meta.rim).map((v) => v / 255);
     this.fx.chunks(X, Y + 8, 18, [rk, rk.map((v) => v * 0.6), rk.map((v) => Math.min(1, v * 1.35))], 380, 460, 1.4, [2, 5]);
-    for (const a of [0, Math.PI, 0.3, Math.PI - 0.3, 0.75, Math.PI - 0.75, 1.25, Math.PI - 1.25]) { const flat = Math.abs(Math.sin(a)) < 0.1; this.fx.add({ x: X + Math.cos(a) * 26, y: Y + 6, vx: 0, vy: 0, life: flat ? 0.24 : 0.17, size: 2, c: [1, 0.93, 0.76], glow: true, ray: [a, 8, flat ? 150 : 70 - Math.abs(Math.sin(a)) * 20, flat ? 3 : 2] }); }
+    for (const a of [0, Math.PI, 0.3, Math.PI - 0.3, 0.75, Math.PI - 0.75, 1.25, Math.PI - 1.25]) { const flat = Math.abs(Math.sin(a)) < 0.1; this.fx.add({ x: X + Math.cos(a) * 26, y: Y + 6, vx: 0, vy: 0, life: flat ? 0.24 : 0.17, size: 2, c: [1, 0.93, 0.76], glow: true, ray: [a, 8, flat ? 150 : 70 - Math.abs(Math.sin(a)) * 20, flat ? 5 : 3] }); }
     this.fx.dust(X - 60, Y, 14, undefined, 3, 1.6); this.fx.dust(X + 60, Y, 14, undefined, 3, 1.6); this.fx.ring(X, Y + 2, 10, 110, [1, 0.85, 0.6], 0.24, 2, 0.16);
   }
   shockwave(x, y, dmg, len) { for (const d of [-1, 1]) this.shoot({ x: x + d * 1.4, y: y + 0.5, vx: d * 11, vy: 0, r: 0.5, dmg, kind: 'wave', life: len / 11 }); }
@@ -592,7 +592,7 @@ export class Game {
   camTarget() {
     const p = this.player; const r = this.room; const hw = 15, hh = 540 / 64;
     this.lookAhead = approach(this.lookAhead || 0, p.face * (Math.abs(p.vx) > 1 ? 2.2 : 1.2), 0.06);
-    let tx = p.x + this.lookAhead, ty = p.y + 3.7;   // the walk line sits ~72% down the frame
+    let tx = p.x + this.lookAhead, ty = p.y + 4.5;   // the walk line sits ~77% down the frame
     if (p.ground && this.input.held('down') && Math.abs(p.vx) < 0.5) { this.lookDownT = (this.lookDownT || 0) + 1 / 60; if (this.lookDownT > 0.45 && !(this.cam.box && this.cam.box.nd)) ty -= 5; } else this.lookDownT = 0;
     if (!p.ground && p.vy < -14) ty -= 2.5;
     let box = null, ba = 1e9; for (const c of r.cams) { const b = c.b; if (p.x >= b[0] && p.x <= b[2] + 1 && p.y + 0.5 >= b[1] && p.y + 0.5 <= b[3] + 1) { const a = (b[2] - b[0]) * (b[3] - b[1]); if (a < ba) { ba = a; box = c; } } }

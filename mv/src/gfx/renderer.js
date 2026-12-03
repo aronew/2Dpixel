@@ -135,7 +135,8 @@ void main(){
   }
   // soil under a floor catches bounce light from the room above
   if (dz < 150.0) { float op = 0.0; for (int k = -2; k <= 2; k++) op += F(p + vec2(float(k) * 30.0, dz + 7.0)) < 0.5 ? 0.2 : 0.0;
-    float bw = op * (1.0 - dz / 150.0); col = col * (1.0 + 0.9 * bw) + (rim - rock) * 0.06 * bw; }
+    float bw = op * (1.0 - smoothstep(0.0, 75.0, dz)); col = col * (1.0 + 0.9 * bw) + (rim - rock) * 0.06 * bw;
+    col = mix(col, deep * 0.5, op * smoothstep(55.0, 135.0, dz) * 0.85); }   // lit soil right under the walk line, falling to dark below
   // a buried course of masonry here and there
   vec2 mc = floor(p / 96.0); if (h2(mc + 21.7) > 0.8 && dz > 10.0 && dz < 70.0) {
     // a collapsed fragment of wall: a ragged blob, courses that sag, stones missing, worn toward the edge

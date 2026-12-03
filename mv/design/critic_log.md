@@ -19,6 +19,7 @@ The loop stops when the critic picks our frame as better or tied on all four pai
 | 5 | **won 1/4** (exploration slightly); combat and catacombs lost clearly, boss slightly | 6.3 / 6.1 / 6.4 / 5.6 | 5.9 / 7.8 / 7.3 / 7.5 |
 | 6 | **won 1/4** (exploration slightly); combat lost clearly, boss and catacombs only slightly | 5.8 / 6.0 / 6.6 / 6.1 | 5.9 / 7.6 / 6.9 / 6.6 |
 | 7 | **won 1/4** (exploration clearly); combat lost only slightly ("wow: yes, narrowly"), boss and catacombs clearly | 6.4 / 6.75 / 5.9 / 5.6 | 4.8 / 7.0 / 6.5 / 6.75 |
+| 8 | **won 2/4** (exploration clearly, combat slightly); boss lost by 0.1, catacombs slightly | 6.75 / 7.0 / 6.4 / 6.4 | 5.6 / 6.6 / 6.5 / 6.9 |
 
 ## Round 1
 - **Verdict:** every reference won.
@@ -168,3 +169,35 @@ The loop stops when the critic picks our frame as better or tied on all four pai
     - The hopper has a ridged shell, a toothed bone mask, horns, a heavy thigh and clawed feet.
   - **Warm/cool split:** lantern posts burn hotter and wider, and candle and feature lights are warm.
   - **Catacombs:** the ossuary nave (columns, pointed arches, masonry) now stands in front of the cave's near blobs.
+
+## Round 8 (same references)
+- **Verdict:**
+  - Exploration won clearly.
+  - Combat won for the first time: "cathedral arches and haze make the more cinematic frame".
+  - The boss lost by a tenth of a point. The boss is a dark olive mass on an olive backdrop, its pale skull and horn stack on the
+    hero and the impact flare, and the impact rays are thin.
+  - The catacombs lost slightly. Every element sits in one violet value range, the enemy's fuzzy beige head looks placeholder,
+    and the bottom 300px is empty floor.
+- **Top fixes:**
+  1. One complementary warm accent per scene: lamp and candle pools (#ffb04a) on floor and walls; three value planes.
+  2. Make characters pop: rim light, a signature saturated colour (a glowing core on the Warden), a clean horned-skull head on
+     the catacombs knight, a boss silhouette darker than the backdrop, secondary parts kept off the hero.
+  3. Ground plane: less floor in frame, fade to dark under the walk line, roots, inlays and rubble, foreground silhouettes on the
+     bottom edge.
+  4. Heavier impacts: 3–5px tapered spikes, a white flash on the struck enemy, a different slash per combo hit.
+  5. (References only) hard lamp discs, empty voids.
+- **Done:**
+  - Warm accent: every feature (lantern, candle cluster, brazier) now always throws a warm #ffa043 pool. Lantern pools are
+    wider and stronger (r 290, i 2.0).
+  - Warden: the carapace is darker and cooler than the olive backdrop (#141a1f / #26333a), with a domed chest plate, a
+    glowing ember heart and ember spores as its signature colour. Single-dome pauldron and knee guard replace the stacked
+    rings. A warm eye light sits ahead of the face. In the boss shot it lands facing away, so its skull no longer stacks on
+    the hero.
+  - Catacombs knight: a crisp horned-skull helm with jaw, teeth, sockets and glowing eyes replaces the fuzzy head.
+  - Ground plane: the camera sits 4.5 tiles above the hero (the walk line is about 77% down). Under-floor rock fades to dark
+    from 55 to 135px below the surface, with bounce light along the top edge. Bottom-edge foreground grass grows where solid
+    ground lies just below the view.
+  - Impacts: thicker tapered rays (5px along the hit, 3px across). Hits throw 8–11 rays and a ring. The Warden's slam throws
+    long flat rays, rock chunks, dust walls and a ground ring. The third combo hit is a warm gold slash, 12% larger. Two
+    afterimage frames trail every slash.
+  - The white hit flash was tried for stills and rejected: it turned the characters into flat white silhouettes.

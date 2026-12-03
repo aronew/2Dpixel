@@ -10,10 +10,11 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 // both tips and held in front of the hero. Rows: side (sweeps down), side (sweeps up, combo), up, down. ---
 function slashSheet() {
   const FW = 168, FH = 168, PX = 84, PY = 84; const frames = [];
-  const RAMP = [[255, 255, 255, 255], [200, 238, 255, 255], [112, 176, 238, 255], [50, 84, 172, 255]];
-  const draw = (dirRot, k, rev) => {
+  const COOL = [[255, 255, 255, 255], [200, 238, 255, 255], [112, 176, 238, 255], [50, 84, 172, 255]];
+  const WARM = [[255, 255, 255, 255], [255, 240, 204, 255], [255, 186, 104, 255], [190, 88, 46, 255]];   // the combo's rising swing burns gold, a heavier arc
+  const draw = (dirRot, k, rev, RAMP = COOL, big = 1) => {
     const R = new Raster(FW, FH);
-    const rx = 62, ry = 44, cx = -6, cy = -4, TM = 1.1;          // ellipse in the canonical right-facing frame (y down)
+    const rx = 62 * big, ry = 44 * big, cx = -6, cy = -4, TM = 1.1;          // ellipse in the canonical right-facing frame (y down)
     const head = [0.62, 1.0, 1.0, 1.0][k], tail = [0.0, 0.0, 0.28, 0.58][k];
     const thick = [0.3, 0.36, 0.24, 0.12][k], shift = [0, 0, 1, 2][k];
     for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
@@ -42,7 +43,7 @@ function slashSheet() {
     frames.push(R);
   };
   for (let k = 0; k < 4; k++) draw(0, k, false);
-  for (let k = 0; k < 4; k++) draw(0, k, true);
+  for (let k = 0; k < 4; k++) draw(0, k, true, WARM, 1.12);
   for (let k = 0; k < 4; k++) draw(1, k, false);
   for (let k = 0; k < 4; k++) draw(2, k, false);
   const s = sheetOf(frames, 4); return { ...s, ax: PX, ay: PY };
@@ -81,7 +82,7 @@ export class FX {
     for (let i = 0; i < n; i++) { const a = rnd(0, Math.PI * 2); this.add({ x, y, vx: Math.cos(a) * len / life, vy: Math.sin(a) * len / life, life, size: 2, c: col, glow: true, drag: 14, streak: true, sl: 3 }); }
   }
   burst(x, y, ang, n = 8, col = [1, 1, 1], r0 = 10, len = 34, life = 0.13) {   // impact lines: thick rays thrown out from the contact point, long along the blow
-    for (let i = 0; i < n; i++) { const a = ang + (i / n) * Math.PI * 2 + rnd(-0.18, 0.18); const along = Math.abs(Math.cos(a - ang)); this.add({ x, y, vx: 0, vy: 0, life: life * rnd(0.8, 1.1), size: 2, c: col, glow: true, ray: [a, r0 + rnd(0, 4), len * (0.45 + 0.75 * along) * rnd(0.8, 1.15), along > 0.7 ? 3 : 2] }); }
+    for (let i = 0; i < n; i++) { const a = ang + (i / n) * Math.PI * 2 + rnd(-0.18, 0.18); const along = Math.abs(Math.cos(a - ang)); this.add({ x, y, vx: 0, vy: 0, life: life * rnd(0.8, 1.1), size: 2, c: col, glow: true, ray: [a, r0 + rnd(0, 4), len * (0.45 + 0.75 * along) * rnd(0.8, 1.15), along > 0.7 ? 5 : 3] }); }
   }
   flash(x, y, r, col = [1, 1, 1], life = 0.09, ang) { this.add({ x, y, vx: 0, vy: 0, life, size: 2, c: col, glow: true, disc: r, rot: ang ?? rnd(0, Math.PI) }); }
   ring(x, y, r0, r1, col, life = 0.25, w = 2, flat = 1) { this.add({ x, y, vx: 0, vy: 0, life, size: w, c: col, glow: true, ring: [r0, r1], flat }); }

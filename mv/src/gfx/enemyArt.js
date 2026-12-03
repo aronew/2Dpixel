@@ -190,8 +190,14 @@ function knight(P, t, pose) {   // shielded bug knight with a long blade, 64x64,
   R.ellipse(hipX, hipY - 10, 9, 12, P.sh, 2); R.ellipse(hipX - 1, hipY - 13, 7, 8, P.shL, 2);
   // head with horned helm
   const hx = hipX + 3 + lunge * 0.3, hy = hipY - 26;
-  R.ellipse(hx, hy, 7, 7, P.belly, 2); R.poly([[hx - 6, hy - 3], [hx - 12, hy - 13], [hx - 3, hy - 6]], P.shH, 7); R.poly([[hx + 4, hy - 5], [hx + 9, hy - 14], [hx + 7, hy - 3]], P.shH, 7);
-  R.rect(hx + 1, hy - 1, 5, 2, '#141018', 2); R.rect(hx + 3, hy - 1, 2, 2, P.eye, 6); E.rect(hx + 3, hy - 1, 2, 2, P.eye);
+  // horned skull helm: crisp bone (no soft shading), a lit brow, deep sockets with burning eyes, swept horns of dark keratin
+  const horn = toHex(mixc(hex(P.belly), [40, 26, 30], 0.62)), hornL = toHex(mixc(hex(P.belly), [40, 26, 30], 0.25)), boneD = toHex(mixc(hex(P.belly), [70, 50, 40], 0.35));
+  R.stroke([[hx - 4, hy - 4], [hx - 9, hy - 9], [hx - 14, hy - 10], [hx - 17, hy - 7]], 3.2, 1, horn, 6); R.stroke([[hx - 5, hy - 5], [hx - 10, hy - 10], [hx - 14, hy - 11]], 1, 1, hornL, 6);
+  R.stroke([[hx + 3, hy - 5], [hx + 6, hy - 11], [hx + 4, hy - 16], [hx + 1, hy - 18]], 3, 1, horn, 6); R.px(hx + 6, hy - 12, hornL, 6);
+  R.ellipse(hx, hy, 7, 7, boneD, 6); R.ellipse(hx - 0.5, hy - 0.8, 6.2, 6, P.belly, 6); R.rect(hx - 4, hy - 6, 7, 1, '#fbf2dc', 6); R.px(hx - 5, hy - 5, '#fbf2dc', 6);
+  R.rect(hx - 1, hy + 4, 7, 3, boneD, 6); for (const x of [hx, hx + 2, hx + 4]) R.px(x, hy + 5, '#140f0c', 6);   // jaw and teeth
+  R.ellipse(hx + 1, hy, 2.2, 2.4, '#140f0c', 6); R.ellipse(hx + 5, hy, 1.6, 2.2, '#140f0c', 6);
+  R.rect(hx, hy - 1, 2, 2, P.eye, 6); R.px(hx + 5, hy - 1, P.eye, 6); E.rect(hx, hy - 1, 2, 2, P.eye); E.px(hx + 5, hy - 1, P.eye); E.px(hx, hy - 2, '#ffffff');
   // blade arm
   let a = pose === 'windup' ? -150 : pose === 'slash' ? 15 : pose === 'leap' ? -110 : -40; if (walk) a += S(ph) * 6;
   const sx = hipX + 5, sy = hipY - 18; const ex = sx + Cc(rad(a)) * 22, ey = sy + S(rad(a)) * 22;
@@ -260,7 +266,7 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   const f = frame(160, 142); const { R, E } = f; const base = 140; const ph = t * Math.PI * 2;
   const walk = pose === 'walk'; const sw = walk ? S(ph) * 7 : 0; const cr = pose === 'windup' ? 6 : pose === 'slam' ? 9 : pose === 'leap' ? -6 : pose === 'stagger' ? 10 : Math.round(S(ph) * 1.2);
   const lean = pose === 'charge' ? 12 : pose === 'windup' ? -6 : pose === 'slam' ? 8 : 0;
-  const carap = '#1d2622', carapL = '#33433a', moss = '#4d6a33', mossL = '#88aa4a', rust = '#93461f', rustL = '#c4652f', rustD = '#5a2814', bone = '#ebe0c5', boneD = '#a89c80', socket = '#140f0c', wood = '#4a3826', stone = '#8a8576', stoneD = '#5d5a52', iron = '#34333a';
+  const carap = '#141a1f', carapL = '#26333a', moss = '#4d6a33', mossL = '#88aa4a', rust = '#93461f', rustL = '#c4652f', rustD = '#5a2814', bone = '#ebe0c5', boneD = '#a89c80', socket = '#140f0c', wood = '#4a3826', stone = '#8a8576', stoneD = '#5d5a52', iron = '#34333a';
   const hipX = 64 + lean * 0.4, hipY = base - 34 + cr;
   // back leg, then the shell, then the front leg
   legs(R, [[[hipX - 6, hipY], [hipX - 16 - sw, hipY + 18], [hipX - 12 - sw, base - 1]]], carap, 12);
@@ -272,16 +278,20 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   for (let i = 0; i < 9; i++) { const a = rad(200 + i * 17); const mx = shx + Cc(a) * 31, my = shy + S(a) * 28; R.ellipse(mx, my, 9, 7, moss, 7); R.ellipse(mx - 1, my - 2, 6, 4, mossL, 7); }
   for (let i = 0; i < 10; i++) { const x = shx - 30 + i * 6.5; const y = shy + 18 + Math.abs(i - 5) * -1.5; R.stroke([[x, y - 4], [x - 1, y + 5 + (i % 3) * 3]], 3, 1, moss, 7); }
   for (let i = 0; i < 3; i++) { const fx = shx - 18 + i * 16, fy = shy - 33 + Math.abs(i - 1) * 4; R.stroke([[fx, fy + 4], [fx - 3 + i * 2, fy - 8], [fx - 6 + i * 4, fy - 12]], 2, 1, mossL, 7); R.px(fx - 6 + i * 4, fy - 13, mossL, 7); }
-  for (let i = 0; i < 4; i++) { const ex = shx - 24 + i * 14, ey = shy - 30 + (i % 2) * 6; R.px(ex, ey, P.acc, 6); E.px(ex, ey, P.acc); }
+  for (let i = 0; i < 6; i++) { const ex = shx - 26 + i * 10, ey = shy - 30 + (i % 2) * 6; R.rect(ex, ey, 2, 2, '#ff9a3a', 6); E.rect(ex, ey, 2, 2, '#ff8a2a'); }   // ember spores in the moss
   legs(R, [[[hipX + 8, hipY], [hipX + 18 + sw, hipY + 17], [hipX + 14 + sw, base - 1]]], carapL, 12);
   R.poly([[hipX + 6 + sw, base], [hipX + 26 + sw, base], [hipX + 22 + sw, base - 5], [hipX + 10 + sw, base - 6]], carapL, 4);
-  R.ellipse(hipX + 17 + sw, hipY + 16, 6.5, 5.5, '#24332b', 2); R.ellipse(hipX + 16 + sw, hipY + 15, 4.5, 3.5, '#55745f', 2); R.px(hipX + 14 + sw, hipY + 13, '#86ab8f', 2);   // knee guard
+  R.ellipse(hipX + 17 + sw, hipY + 16, 6.5, 5.5, '#1c262d', 2); R.ellipse(hipX + 16 + sw, hipY + 15, 4.5, 3.5, '#3f5a66', 2); R.px(hipX + 14 + sw, hipY + 13, '#6f93a0', 2);   // knee guard
   // rust armour: plated chest and belly segments
   const tx = hipX + 18 + lean * 0.6, ty = hipY - 22;
   // carapace breastplate: one domed plate with a lit crown, two curved seams and a sternum keel, moss caught in the seams
-  R.ellipse(tx, ty, 19, 24, carap, 2); R.ellipse(tx - 2, ty - 3, 16, 20, carapL, 2); R.ellipse(tx - 7, ty - 13, 6, 5, '#55745f', 2); R.px(tx - 9, ty - 16, '#86ab8f', 2); R.px(tx - 8, ty - 16, '#86ab8f', 2);
+  R.ellipse(tx, ty, 19, 24, carap, 2); R.ellipse(tx - 2, ty - 3, 16, 20, carapL, 2); R.ellipse(tx - 7, ty - 13, 6, 5, '#456070', 2); R.px(tx - 9, ty - 16, '#6f93a0', 2); R.px(tx - 8, ty - 16, '#6f93a0', 2);
   for (const k of [-0.25, 0.32]) { const pts = []; for (let a = -0.9; a <= 0.9; a += 0.15) pts.push([tx + Math.sin(a) * 18, ty + k * 46 + (1 - Math.cos(a)) * 6]); R.stroke(pts, 1.2, 1.2, '#121815', 2); for (let i = 1; i < pts.length - 1; i += 3) R.ellipse(pts[i][0], pts[i][1] + 1.5, 2, 1.4, moss, 7); }
   R.line(tx + 5, ty - 21, tx + 7, ty + 20, '#121815', 1, 2); R.line(tx + 4, ty - 21, tx + 6, ty + 20, '#4a6352', 1, 2);
+  // an ember heart glowing through a split in the breastplate: the Warden's signature colour
+  R.ellipse(tx + 2, ty + 6, 5, 7, '#3a0f06', 6); R.ellipse(tx + 2, ty + 6, 3.4, 5.4, '#ff7a1e', 6); R.ellipse(tx + 1.5, ty + 5, 1.8, 3, '#ffd27a', 6);
+  E.ellipse(tx + 2, ty + 6, 4, 6, '#ff6a10'); E.ellipse(tx + 1.5, ty + 5, 2, 3.2, '#ffe0a0');
+  for (const [ox, oy] of [[-11, 2], [-6, 14], [9, -6], [-14, -9]]) { R.px(tx + ox, ty + oy, '#ff9a3a', 6); E.px(tx + ox, ty + oy, '#ff8a2a'); }
   // head: a bone skull mask with deep sockets and burning eyes, a great swept horn, mandibles
   const hx = tx + 20 + lean * 0.5, hy = ty - 24 + cr * 0.4 + (pose === 'stagger' ? 8 : 0);
   R.poly([[hx - 9, hy - 8], [hx - 6, hy - 26], [hx + 4, hy - 40], [hx + 16, hy - 46], [hx + 10, hy - 38], [hx + 4, hy - 26], [hx + 4, hy - 9]], boneD, 6);   // rhino horn, curling forward
@@ -298,7 +308,7 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   R.stroke([[sx, sy], [sx + ux * 16, sy + uy * 16]], 11, 9, carapL, 4);
   R.line(sx + ux * 12, sy + uy * 12, ex, ey, wood, 4, 4);
   ironHead(R, ex, ey, ux, uy, 13, 21, ['#e6e4ee', '#9896a3', '#6a6875', '#43414c', '#1b1a21', '#ffffff'], [moss, mossL]);
-  R.ellipse(sx + 2, sy - 2, 12, 10, '#24332b', 2); R.ellipse(sx + 1, sy - 4, 10, 7, '#3e5547', 2); R.ellipse(sx - 2, sy - 7, 5, 2.5, '#6c9177', 2); R.stroke([[sx - 9, sy + 3], [sx + 2, sy + 6], [sx + 12, sy + 2]], 1.2, 1.2, '#121815', 2); for (let i = 0; i < 4; i++) R.ellipse(sx - 7 + i * 5, sy + 5 + (i % 2), 2.2, 1.6, moss, 7);   // pauldron: one domed plate with moss along its lip
+  R.ellipse(sx + 2, sy - 2, 12, 10, '#1c262d', 2); R.ellipse(sx + 1, sy - 4, 10, 7, '#2e4350', 2); R.ellipse(sx - 2, sy - 7, 5, 2.5, '#5a7f8c', 2); R.stroke([[sx - 9, sy + 3], [sx + 2, sy + 6], [sx + 12, sy + 2]], 1.2, 1.2, '#121815', 2); for (let i = 0; i < 4; i++) R.ellipse(sx - 7 + i * 5, sy + 5 + (i % 2), 2.2, 1.6, moss, 7);   // pauldron: one domed plate with moss along its lip
   R.stroke([[sx + ux * 14, sy + uy * 14], [sx + ux * 20, sy + uy * 20]], 8, 8, carap, 4);   // gauntlet
   if (pose === 'stagger') { for (let i = 0; i < 4; i++) E.px(hx - 6 + i * 5, hy - 30 - (i % 2) * 3, P.acc); }
   return finish(f);
