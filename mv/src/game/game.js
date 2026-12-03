@@ -627,6 +627,8 @@ export class Game {
     const sh = this.trauma * this.trauma; const ox = (Math.random() * 2 - 1) * sh * 10, oy = (Math.random() * 2 - 1) * sh * 8;
     R.camX = Math.round(this.cam.x * T - 480 + ox); R.camY = Math.round(this.cam.y * T - 270 + oy);
     room.updateLayers(R.camX, R.camY); room.updateFg(R.camX, R.camY);
+    { const bd = this.boss && !this.boss.dead ? 1 : 0; this.bossDim = (this.bossDim || 0) + (bd - (this.bossDim || 0)) * Math.min(1, dt * 1.5);   // during a boss fight the backdrop sinks a step, so the boss owns the frame
+      for (const L of room.layers) { if (L.baseDim == null) L.baseDim = L.u.dim.value; L.u.dim.value = L.baseDim * (1 - 0.3 * this.bossDim); } }
     // hero
     const fr = p.frame(A.hero.anims); this.heroSpr.setFrame(fr); this.heroGlow.setFrame(fr);
     const hx = Math.round(p.x * T), hy = Math.round(p.y * T); this.heroSpr.place(hx, hy, p.face < 0); this.heroGlow.place(hx, hy, p.face < 0);

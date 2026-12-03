@@ -348,7 +348,7 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   const f = frame(160, 142); const { R, E } = f; const base = 140; const ph = t * Math.PI * 2;
   const walk = pose === 'walk'; const sw = walk ? S(ph) * 7 : 0; const cr = pose === 'windup' ? 6 : pose === 'slam' ? 9 : pose === 'leap' ? -6 : pose === 'stagger' ? 10 : Math.round(S(ph) * 1.2);
   const lean = pose === 'charge' ? 12 : pose === 'windup' ? -6 : pose === 'slam' ? 8 : 0;
-  const carap = '#17142a', carapL = '#2b3149', moss = '#4d6a33', mossL = '#88aa4a', rust = '#93461f', rustL = '#c4652f', rustD = '#5a2814', bone = '#ebe0c5', boneD = '#a89c80', socket = '#140f0c', wood = '#4a3826', stone = '#8a8576', stoneD = '#5d5a52', iron = '#34333a';
+  const carap = '#17142a', carapL = '#2b3149', moss = '#3b6446', mossL = '#6fa06a', rust = '#93461f', rustL = '#c4652f', rustD = '#5a2814', bone = '#ebe0c5', boneD = '#a89c80', socket = '#140f0c', wood = '#4a3826', stone = '#8a8576', stoneD = '#5d5a52', iron = '#34333a';
   const hipX = 64 + lean * 0.4, hipY = base - 34 + cr;
   // back leg, then the shell, then the front leg
   legs(R, [[[hipX - 6, hipY], [hipX - 16 - sw, hipY + 18], [hipX - 12 - sw, base - 1]]], carap, 12);
@@ -362,12 +362,12 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   for (let k = 0; k < 6; k++) { const a = rad(200 + k * 24 + hsh(k, 41) * 10); const cx0 = shx + Cc(a) * 33, cy0 = shy + S(a) * 30; R.ellipse(cx0, cy0, 2.4, 1.8, carap, 2); R.px(cx0 + 1, cy0 + 1, '#7f9fa8', 2); }
   for (let k = 0; k < 7; k++) { const a0 = rad(190 + k * 22); R.px(shx + Cc(a0) * 27, shy + S(a0) * 24, '#6f93a0', 2); }   // worn glints
   // moss garden: a thick cushion along the crest with hanging fringe, ferns and a few glowing spores
-  const mossD = '#2f4520';
+  const mossD = '#203a2c';
   { const out = [], inn = [];   // one mantle of moss draped over the crest: a ragged top edge, a shadowed underside, lit clumps facing the light
     for (let d = 190; d <= 352; d += 5) { const r = rad(d); const ro = 31.5 + hsh(d, 41) * 4.5 + ((d / 5) % 2) * 1.2; out.push([shx + Cc(r) * ro, shy + S(r) * ro * 0.92]); const ri = 23 + hsh(d, 43) * 4; inn.push([shx + Cc(r) * ri, shy + S(r) * ri * 0.92]); }
     R.poly([...out, ...inn.slice().reverse()], moss, 7); R.stroke(inn, 2.6, 2.2, mossD, 7);
     inn.forEach(([x, y], i) => { if (i % 3 === 1) { const L = 3 + hsh(i, 47) * 7; R.stroke([[x, y], [x + (hsh(i, 49) - 0.5) * 1.5, y + L]], 2, 0.8, i % 2 ? moss : mossD, 7); } });   // drips where it hangs off the plates
-    out.forEach(([x, y], i) => { const d = 190 + i * 5; if (d < 300 && hsh(i, 53) > 0.35) { const w = 2 + hsh(i, 55) * 3.5; R.line(x - w * 0.5 + 1, y + 1.2, x + w * 0.5 + 1, y + 1.6 + hsh(i, 57), mossL, 1.4, 7); if (hsh(i, 59) > 0.6) R.px(x + 0.5, y + 0.6, '#b9d468', 7); } });   // lit clumps on the side the light falls from
+    out.forEach(([x, y], i) => { const d = 190 + i * 5; if (d < 300 && hsh(i, 53) > 0.35) { const w = 2 + hsh(i, 55) * 3.5; R.line(x - w * 0.5 + 1, y + 1.2, x + w * 0.5 + 1, y + 1.6 + hsh(i, 57), mossL, 1.4, 7); if (hsh(i, 59) > 0.6) R.px(x + 0.5, y + 0.6, '#a6d49a', 7); } });   // lit clumps on the side the light falls from
     for (let i = 0; i < 6; i++) { const [x, y] = out[3 + i * 5] || out[0]; for (let k = -1; k <= 1; k++) R.stroke([[x + k * 1.5, y + 1], [x + k * 2.6 + (hsh(i, k + 5) - 0.5), y - 4 - hsh(i * 3 + k, 23) * 5]], 1.2, 0.8, k ? moss : mossL, 7); } }   // a few thin blades standing up
   for (let i = 0; i < 13; i++) { const x = shx - 31 + i * 5 + hsh(i, 9) * 2; const y = shy + 17 - Math.abs(i - 6) * 1.3; const L = 3 + Math.floor(hsh(i, 11) * 11); R.stroke([[x, y - 3], [x - 0.5, y + L * 0.5], [x + (hsh(i, 2) - 0.5) * 2, y + L]], 2.4, 0.8, i % 3 ? moss : mossD, 7); }   // hanging strands of varied length
   for (let i = 0; i < 4; i++) { const fx = shx - 22 + i * 13 + hsh(i, 13) * 4, fy = shy - 31 + Math.abs(i - 1.5) * 3; for (let k = 0; k < 3; k++) R.stroke([[fx, fy + 3], [fx - 4 + k * 4, fy - 6 - (k === 1 ? 4 : 0)], [fx - 7 + k * 7, fy - 9 - (k === 1 ? 5 : 0)]], 1.6, 0.8, k === 1 ? mossL : moss, 7); }   // fern fronds

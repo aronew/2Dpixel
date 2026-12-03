@@ -10,7 +10,7 @@ export const BIOME_STYLE = {
   'fungal-grotto': { gems: 0.09, cool: '#7f86b8', accent: '#f2a7c3', glow: '#ff9fd0', leaf: '#8a4a63', leafL: '#c97a98', feature: 'mushroom', particle: 'spore', light: [1.0, 0.6, 0.85], hang: 'mycel' },
   'drowned-cistern': { gems: 0.05, cool: '#8aa0c8', accent: '#9fe0d0', glow: '#8ff7e8', leaf: '#2f5e57', leafL: '#4f8d80', feature: 'pipe', particle: 'drip', light: [0.6, 1.0, 0.92], hang: 'chain' },
   'frozen-archive': { gems: 0.07, cool: '#b8c4e8', accent: '#d7f1ff', glow: '#bfe8ff', leaf: '#6f8fa3', leafL: '#a9c9da', feature: 'icicle', particle: 'snow', light: [0.75, 0.9, 1.0], hang: 'icicle' },
-  'violet-catacombs': { gems: 0.12, cool: '#6f8fb8', accent: '#c79cf0', glow: '#d59bff', leaf: '#5a3f70', leafL: '#8b64aa', feature: 'crystal', particle: 'mote', light: [0.85, 0.6, 1.0], hang: 'root', flame: { core: [236, 255, 214], mid: [176, 255, 130], glow: [110, 255, 90], glow2: [220, 255, 200], dim: [20, 80, 20], light: [0.55, 1.0, 0.45] } },   // witchfire: the violet's complement
+  'violet-catacombs': { gems: 0.12, cool: '#6f8fb8', accent: '#c79cf0', glow: '#d59bff', leaf: '#5a3f70', leafL: '#8b64aa', feature: 'crystal', particle: 'mote', light: [0.85, 0.6, 1.0], hang: 'root' },   // warm amber flames: violet's complement, one warm accent in a cool hall
   'amber-foundry': { gems: 0.06, cool: '#8a7aa0', accent: '#ffc46b', glow: '#ffb347', leaf: '#6a4a24', leafL: '#a8763a', feature: 'pipeworks', particle: 'ember', light: [1.0, 0.7, 0.35], hang: 'chain' },
 };
 
@@ -160,8 +160,8 @@ export function buildDecor(biome, meta, seed = 1) {
     else r.rect(4, h - 5, 26, 5, base, 2);
     const cs = [[8, 10], [14, 16], [20, 8], [26, 12]].slice(0, 3 + (v % 2));
     for (const [x, ch] of cs) { const top = h - (v === 1 ? 10 : 5) - ch; r.rect(x - 1, top, 3, ch, wax, 2); r.rect(x + 1, top, 1, ch, waxD, 2); r.px(x - 2, top + 3, wax, 2); r.px(x - 2, top + 4, wax, 2);
-      r.px(x, top - 1, [60, 40, 30], 2); r.rect(x, top - 4, 1, 3, [...FL.mid, 255], 3); r.px(x, top - 5, [...FL.core, 255], 3);
-      e.rect(x, top - 4, 1, 3, FL.glow); e.px(x, top - 5, FL.glow2); e.px(x - 1, top - 3, FL.dim); e.px(x + 1, top - 3, FL.dim); }
+      r.px(x, top - 1, [60, 40, 30], 2); r.rect(x - 1, top - 4, 3, 3, [...FL.mid, 255], 3); r.rect(x, top - 6, 1, 4, [...FL.core, 255], 3); r.px(x, top - 7, [...FL.mid, 255], 3);   // a teardrop flame, three px wide at its belly
+      e.rect(x - 1, top - 4, 3, 3, FL.glow); e.rect(x, top - 6, 1, 4, FL.glow2); e.px(x, top - 7, FL.glow); e.px(x - 2, top - 3, FL.dim); e.px(x + 2, top - 3, FL.dim); }
     push('candles', r, e);
   }
   // --- silhouette fringe in the exact rock colour: ceiling drips, floor clumps, wall bumps (kit style:

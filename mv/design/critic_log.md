@@ -765,3 +765,29 @@ The loop stops when the critic picks our frame as better or tied on all four pai
   - **Floor:** low turf mounds rise along every floor, so the walk line is not a ruler.
   - **Foreground:** the grass and fern silhouettes at the bottom of the frame now sit higher and taller.
   - **Hits:** the slash arc's bloom is lower, so the crescent keeps a hard shape.
+
+## Round 25 (key AABA)
+
+- **Scores, ours vs reference:**
+  | Frame | Ours | Ref |
+  |---|---|---|
+  | Explore | 7.5 | 8.0 |
+  | Combat | 6.75 | 7.5 |
+  | Boss | 6.9 | 8.0 |
+  | Catacombs | 6.5 | 8.0 |
+- **Verdict:** NOT YET. The best round so far; the exploration frame (no longer caught half-faded) came within half a
+  point.
+- **Top fixes:**
+  1. The boss's moss is the same hue and value as the lit arches behind it.
+  2. Enemies overlap the hero, so the hit can't be read.
+  3. The second biome is a palette swap, and its green lamp fog clashes.
+  4. Flat floors and window openings.
+  5. Dark vertical streaks on the ground under the actors.
+- **Done:**
+  - **Streaks:** they were the foreground grass blades raised in round 24. They read as artefacts, so they are back
+    below the frame.
+  - **Boss fights:** the backdrop sinks by 30% while a boss is alive, so the boss owns the frame. The Warden's moss
+    is a cooler, bluer green that no longer matches the warm arches.
+  - **Catacombs:** the flames are warm amber again (violet's complement) instead of the green witchfire.
+  - **Candles:** the flames are teardrops three pixels wide, so a lit candle reads as lit.
+  - **Staging:** the shot set places the hero at the slash's reach instead of inside the enemy.
