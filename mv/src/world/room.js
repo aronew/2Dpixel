@@ -300,8 +300,8 @@ export class Room {
       const chain = pick('chain'); const xs = is.x1 - is.x0 >= 3 ? [is.x0 + 0.6, is.x1 + 0.4] : [(is.x0 + is.x1) / 2 + 0.5];
       for (const fx of xs) {
         const cx = Math.floor(fx); let top = -1; for (const [a, b] of is.cells) if (a === cx && b > top) top = b; if (top < 0) continue;
-        let h = 0; while (h < 28 && isAir(cx, top + 1 + h)) h++;
-        if (h >= 28 || h < 2 || !this.solid(cx, top + 1 + h) || floatCell.has(cx + ',' + (top + 1 + h))) continue;   // only up to the room's own ceiling, never chaining rock to rock
+        let h = 0; while (top + 1 + h < this.H && isAir(cx, top + 1 + h)) h++; const toTop = top + 1 + h >= this.H;   // open to the sky: the chain runs up out of the room
+        if (h < 2 || (!toTop && (!this.solid(cx, top + 1 + h) || floatCell.has(cx + ',' + (top + 1 + h))))) continue;   // up to the ceiling or out of the room, never chaining rock to rock
         const px = Math.round(fx * T); const y0p = (top + 1) * T - 6, y1p = (top + 1 + h) * T + 4;
         for (let yy = y0p; yy + 8 <= y1p; yy += 8) { q(back, chain, px - 2, yy); q(back, chain, px, yy + 4); }
       }

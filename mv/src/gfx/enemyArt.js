@@ -355,8 +355,12 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   legs(R, [[[hipX - 6, hipY], [hipX - 16 - sw, hipY + 18], [hipX - 12 - sw, base - 1]]], carap, 12);
   R.poly([[hipX - 22 - sw, base], [hipX - 4 - sw, base], [hipX - 8 - sw, base - 5], [hipX - 18 - sw, base - 6]], carap, 4);
   const shx = hipX - 10 + lean * 0.3, shy = hipY - 30;
-  R.ellipse(shx, shy, 36, 33, carap, 2); ramp(R, shx - 1, shy - 1, 34, 31, ['#86a6ae', '#5d7c86', '#41586a', '#2f3852', '#231f3a', '#17132a'], 2, 7);
-  for (const [rr, a0, a1] of [[0.62, 120, 250], [0.82, 110, 262]]) { const pts = []; for (let a = a0; a <= a1; a += 8) pts.push([shx + Cc(rad(a)) * 34 * rr, shy + S(rad(a)) * 31 * rr]); R.stroke(pts, 1.2, 1.2, '#1d1932', 2); R.stroke(pts.map(([x, y]) => [x + 0.8, y - 1]), 1, 1, '#5d7c86', 2); }   // growth rings following the dome, a lit lip on each
+  R.ellipse(shx, shy, 36, 33, carap, 2); segShell(R, shx - 1, shy - 1, 34, 31, ['#9db8be', '#6a8a96', '#46606f', '#2b3350', '#141026'], 5, 2);   // a carapace of overlapping plates, hard-edged, not a smooth dome
+  for (let k = 0; k < 4; k++) {   // cracks and chips: a jagged dark split with a lit lip, and bites out of the plate edges
+    let x = shx - 22 + k * 13 + hsh(k, 31) * 6, y = shy - 18 + hsh(k, 33) * 10; const pts = [[x, y]]; for (let j = 0; j < 5; j++) { x += (hsh(k * 9 + j, 35) - 0.5) * 6; y += 2.2 + hsh(k * 9 + j, 37) * 2; pts.push([x, y]); }
+    R.stroke(pts, 1.3, 1, '#100c1e', 2); R.stroke(pts.map(([a, b]) => [a - 1, b]), 1, 1, '#7f9fa8', 2);
+  }
+  for (let k = 0; k < 6; k++) { const a = rad(200 + k * 24 + hsh(k, 41) * 10); const cx0 = shx + Cc(a) * 33, cy0 = shy + S(a) * 30; R.ellipse(cx0, cy0, 2.4, 1.8, carap, 2); R.px(cx0 + 1, cy0 + 1, '#7f9fa8', 2); }
   for (let k = 0; k < 7; k++) { const a0 = rad(190 + k * 22); R.px(shx + Cc(a0) * 27, shy + S(a0) * 24, '#6f93a0', 2); }   // worn glints
   // moss garden: a thick cushion along the crest with hanging fringe, ferns and a few glowing spores
   const mossD = '#2f4520';
@@ -406,7 +410,7 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
   const sx = tx + 6, sy = ty - 12; const L = 60; const ux = Cc(rad(a)), uy = S(rad(a)); const ex = sx + ux * L, ey = sy + uy * L;
   const gx = sx + ux * 21, gy = sy + uy * 21; let pnx = -uy, pny = ux; if (pny < 0) { pnx = -pnx; pny = -pny; }   // a bent arm: shoulder, elbow dropped below the line, a fist gripping the haft
   const elx = (sx + gx) / 2 + pnx * 8, ely = (sy + gy) / 2 + pny * 8;
-  R.stroke([[sx, sy], [elx, ely]], 11, 9, carapL, 4); R.stroke([[elx, ely], [gx, gy]], 9, 7.5, carapL, 4); R.stroke([[sx - 2, sy - 2], [elx - 2, ely - 1]], 1.2, 1, '#5d7c86', 4);
+  R.stroke([[sx, sy], [elx, ely]], 14, 12, carapL, 4); R.stroke([[elx, ely], [gx, gy]], 12, 10, carapL, 4); R.stroke([[sx - 2, sy - 2], [elx - 2, ely - 1]], 1.2, 1, '#5d7c86', 4);
   R.ellipse(elx, ely, 5, 4.5, '#1f1d33', 4); R.ellipse(elx - 1, ely - 1, 3.4, 2.8, '#465f70', 4);   // elbow guard
   R.line(gx - ux * 8, gy - uy * 8, ex, ey, wood, 4, 4); R.line(gx - ux * 8 - pnx, gy - uy * 8 - pny, ex - pnx, ey - pny, '#6b5236', 1, 4); R.ellipse(gx - ux * 9, gy - uy * 9, 2.6, 2.6, iron, 4);   // haft with a lit edge and an iron pommel
   ironHead(R, ex, ey, ux, uy, 13, 21, ['#d2c7a6', '#9f957c', '#6f6857', '#47413a', '#191613', '#f6eed6'], [moss, mossL]);
@@ -418,7 +422,10 @@ function warden(P, t, pose) {   // The Mossback Warden: a hulking beetle knight 
     R.stroke(fault, 2.6, 1.8, '#2a0b05', 6); R.stroke(fault, 1.2, 0.8, '#ff7a1e', 6); E.stroke(fault, 2.2, 1.4, '#ff6a10');
     const [gx, gy] = at(-1, 2); R.px(gx, gy, '#ffd27a', 6); E.px(gx, gy, '#ffe0a0');
   }
-  R.ellipse(sx + 2, sy - 2, 12, 10, '#1c262d', 2); R.ellipse(sx + 1, sy - 4, 10, 7, '#2e4350', 2); R.ellipse(sx - 2, sy - 7, 5, 2.5, '#5a7f8c', 2); R.stroke([[sx - 9, sy + 3], [sx + 2, sy + 6], [sx + 12, sy + 2]], 1.2, 1.2, '#120f1f', 2); for (let i = 0; i < 4; i++) R.ellipse(sx - 7 + i * 5, sy + 5 + (i % 2), 2.2, 1.6, moss, 7);   // pauldron: one domed plate with moss along its lip
+  for (let k = 2; k >= 0; k--) { const yy = sy - 9 + k * 5, ins = k * 1.5;   // pauldron: three overlapping lames, the top one lit, each with a dark under-lip
+    R.poly([[sx - 12 + ins, yy + 1], [sx - 4, yy - 2], [sx + 8, yy - 2], [sx + 14 - ins, yy + 2], [sx + 12 - ins, yy + 7], [sx - 10 + ins, yy + 7]], k === 0 ? '#3c5160' : '#2b3149', 2);
+    R.line(sx - 11 + ins, yy + 1, sx - 4, yy - 2, k === 0 ? '#9db8be' : '#5d7c86', 1, 2); R.line(sx - 4, yy - 2, sx + 8, yy - 2, k === 0 ? '#7f9fa8' : '#46606f', 1, 2); R.line(sx - 10 + ins, yy + 7, sx + 12 - ins, yy + 7, '#100c1e', 1, 2); R.px(sx + 9 - ins, yy + 2, '#c9c4d2', 2); }
+  for (let i = 0; i < 4; i++) R.ellipse(sx - 7 + i * 5, sy + 5 + (i % 2), 2.2, 1.6, moss, 7);   // pauldron: one domed plate with moss along its lip
   R.ellipse(gx, gy, 6, 5.5, carap, 4); R.ellipse(gx - 1, gy - 1.5, 4, 3, '#465f70', 4); for (let k = -1; k <= 1; k++) R.px(gx + pnx * k * 2 + ux * 3, gy + pny * k * 2 + uy * 3, '#8fb0bc', 4);   // the gauntleted fist closed round the haft, knuckles lit
   if (pose === 'stagger') { for (let i = 0; i < 4; i++) E.px(hx - 6 + i * 5, hy - 26 - (i % 2) * 3, P.acc); }
   return finish(f);

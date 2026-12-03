@@ -198,6 +198,7 @@ export function buildStatue(stoneHex, leafHex, leafLHex, tearHex, seed = 1) {
   }
   // the tears: two thin glowing streams from the shadowed eyes, down the chest and the robe
   for (const ex of [faceX - 8, faceX + 9]) { let x = ex; for (let y = faceY; y < 420; y++) { x += (h2(ex, y >> 3, seed + 9) - 0.5) * 0.5; const k = Math.max(0.25, 1 - (y - faceY) / 330); if (hands(Math.round(x), y) || sword(Math.round(x), y)) continue;
-    for (const dx of [0, 1]) { A.px(Math.round(x) + dx, y, sc(tear, (0.7 + k * 0.4) * (dx ? 0.8 : 1)), 1); G.px(Math.round(x) + dx, y, sc(tear, (0.4 + k * 0.6) * (dx ? 0.7 : 1)), 1); } if ((y & 15) === 0) G.px(Math.round(x) + 1, y, sc(tear, 0.5 * k), 1); } }
+    for (const dx of [-1, 0, 1]) { const o = dx === 0 ? 1 : 0.7; A.px(Math.round(x) + dx, y, sc(tear, (0.7 + k * 0.4) * o), 1); G.px(Math.round(x) + dx, y, sc(tear, (0.4 + k * 0.6) * o), 1); } if ((y & 15) === 0) G.px(Math.round(x) + 1, y, sc(tear, 0.5 * k), 1); } }
+  for (let y = base - 6; y < base + 4; y++) for (let x = faceX - 34; x <= faceX + 34; x++) { const e = ((x - faceX) / 34) ** 2 + ((y - base + 1) / 5) ** 2; if (e < 1 && inside(x, y)) { A.px(x, y, sc(tear, 0.5 + (1 - e) * 0.5), 1); G.px(x, y, sc(tear, 0.25 + (1 - e) * 0.6), 1); } }   // the tears gather in a glowing pool on the plinth
   return { A, G, W, H, ax: cx, ay: 0 };
 }

@@ -395,10 +395,10 @@ export class Game {
     if (!e.spec.doNotGiveSilk) this.gainSilk(11);
     sfx(res === 'kill' ? 'kill' : 'hit', clamp((e.x - this.player.x) / 15, -1, 1), res === 'kill');
     // a tight white core, gold rays that open away from the body, directional sparks and shell chips (two tones, no white blob)
-    this.fx.flash(x, y, kill ? 20 : 14, [1, 1, 1], 0.09, ang);   // a crisp star at the contact point, small enough that its bloom never hides the target this.fx.spark(x, y, ang, kill ? 18 : 10, [1, 0.9, 0.6], 380);
-    this.fx.burst(x, y, ang, kill ? 9 : 6, [1, 0.86, 0.52], 15, kill ? 42 : 30); this.fx.ring(x, y, 6, kill ? 34 : 22, acc.map((v) => Math.min(1, v * 1.2)), 0.14, 1);
+    this.fx.flash(x, y, kill ? 16 : 11, [1, 1, 1], 0.09, ang);   // a crisp star at the contact point, small enough that its bloom never hides the target this.fx.spark(x, y, ang, kill ? 18 : 10, [1, 0.9, 0.6], 380);
+    this.fx.burst(x, y, ang, kill ? 7 : 4, [1, 0.86, 0.52], 12, kill ? 36 : 24); this.fx.ring(x, y, 6, kill ? 34 : 22, acc.map((v) => Math.min(1, v * 1.2)), 0.14, 1);
     this.fx.blood(x, y, ang, kill ? 26 : 10, ichor.map((v) => v * 1.2)); this.fx.chunks(x + Math.cos(ang) * 6, y, kill ? 10 : 5, [colf(P.shL), colf(P.shH), colf(P.sh)], 220, 170, 0.9, [2, 3]);
-    this.pulse(x, y, 120, [1, 0.86, 0.6], 0.75, 0.1);
+    this.pulse(x, y, 110, [1, 0.86, 0.6], 0.45, 0.1);
     for (let i = 0; i < (kill ? 9 : 5); i++) this.fx.add({ x: x + rnd(-6, 6), y: y + rnd(-4, 6), vx: Math.cos(ang) * rnd(40, 140) + rnd(-30, 30), vy: rnd(60, 180), life: rnd(0.45, 0.8), size: Math.random() < 0.3 ? 2 : 1, c: [1, 0.78, 0.4], glow: true, grav: 520 });   // embers that arc up and fall away
     if (!e.flying && this.room.solid(Math.floor(e.x), Math.floor(e.y - 0.3))) for (let i = 0; i < (kill ? 8 : 4); i++) { const sd = Math.random() < 0.5 ? -1 : 1; this.fx.add({ x: e.x * T + sd * rnd(4, 16), y: Math.floor(e.y) * T + T + 2, vx: sd * rnd(30, 90), vy: rnd(10, 40), life: rnd(0.35, 0.6), size: 3, c: [0.62, 0.58, 0.5], drag: 4, grav: -30, fadeShrink: true }); }   // a puff of dust off the ground under a struck walker
     if (res === 'kill') {

@@ -681,3 +681,28 @@ The loop stops when the critic picks our frame as better or tied on all four pai
     a lit blade tip.
   - **Secondary lights:** hanging cages carry a burning lantern (witchfire in the catacombs) with its own light.
     Their flicker is deterministic, so adding them does not reshuffle the room's random layout.
+
+## Round 22 (key BAAB)
+
+- **Scores, ours vs reference:**
+  | Frame | Ours | Ref |
+  |---|---|---|
+  | Explore | 7.0 | 7.6 (the critic called it "barely" the weaker) |
+  | Combat | 6.9 | 7.1 (barely) |
+  | Boss | 6.8 | 7.6 |
+  | Catacombs | 6.4 | 7.6 |
+- **Verdict:** NOT YET. The exploration and combat frames are close; the boss and the second biome still lose.
+- **Top fixes:**
+  1. Repaint the boss body: hard ramps and plates, moss texture, one clear skull, a thick arm.
+  2. Flat background fills need depth layers and weathering.
+  3. Make the statue the centrepiece: wider, glowing tears with a pool; anchor the floating cube.
+  4. Crisp hit shapes instead of bloom blobs.
+  5. Floor variation and foreground framing.
+- **Done:**
+  - **Warden:** the shell is cut into bowed plates with jagged cracks (dark gap, lit lip) and chipped notches;
+    the growth-ring lines are gone. The arm is thicker. The pauldron is three overlapping lames with a lit top
+    edge, a dark under-lip and a rivet.
+  - **Hits:** the impact star is smaller (11–16px), with a smaller ember burst and a softer light pulse.
+  - **Floaters:** a floating island with no ceiling above it now hangs on chains that run up out of the room,
+    so nothing floats unsupported.
+  - **Statue:** the tears are 3px wide and gather in a glowing pool on the plinth.
