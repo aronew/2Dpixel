@@ -399,3 +399,42 @@ The loop stops when the critic picks our frame as better or tied on all four pai
       chosen per window.
     - A leafed vine climbs each side lancet.
     - The rose has 6, 8 or 12 spokes per window. The robe is cobalt, crimson or the biome accent.
+
+## Round 15 (same hard references; ours on sides B, A, A, A)
+- **Verdict:** lost all four pairs. Combat was the closest.
+
+  | Pair | Ours | Reference | Margin |
+  |---|---|---|---|
+  | Exploration | 5.8 | 7.9 | clearly |
+  | Combat | 6.4 | 6.8 | slightly |
+  | Boss | 6.1 | 7.5 | clearly |
+  | Catacombs | 6.1 | 7.9 | clearly |
+
+  - The critic called the window "gorgeous".
+  - The losses came from flat back walls, placeholder-looking blob masses, the boss melting into a wall of the same hue, a
+    generic white ray burst, a pale hard-edged slab (an over-lifted far layer), and the same window appearing in two
+    frames.
+- **Top fixes:**
+  1. Paint the backgrounds and add one large landmark set piece per scene, like the reference's giant faces.
+  2. Rebuild the blob masses.
+  3. Hero and enemy value and detail; separate the boss from the wall and scale it up 30–40%.
+  4. Break the ruler-straight floors.
+  5. Remove the artefacts and the repetition; give the VFX shape and colour.
+- **Done:**
+  - **A second landmark, the weeping statue** (`buildStatue`), a colossal hooded mourner drawn as native pixel art:
+    - a pointed cowl and a capelet draped low over the shoulders with a scalloped hem and creases, casting a shadow on
+      the robe;
+    - a pale mask deep in the cowl with downcast eye slits, and two thin glowing tears in the biome glow colour running
+      down the robe;
+    - praying hands on the hilt of a downturned sword;
+    - a cylinder-shaded robe with tapering folds;
+    - a notch broken from the cowl, cracks, moss on every upward face, and a moulded plinth.
+
+    Statues and windows alternate along each room, offset per room. The second-biome frame now stands under a statue
+    in `catacombs_14`, so no window repeats across frames.
+  - **Boss:** the Warden is drawn about 19% larger. A warm, wide backlight with air glow sits behind it, so its
+    silhouette separates from the wall.
+  - **Slam VFX:** the fan of eight white rays is now two amber rays skimming the floor, 26 spores in the biome glow
+    colour drifting up, and a second wave of heavy floor slabs.
+  - **Artefacts:** the far plane is no longer lifted and is hazed more (0.62), which removes the pale slab. The window's
+    light shaft fades over its outer third instead of having hard sides.

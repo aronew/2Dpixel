@@ -49,9 +49,9 @@ await frame(() => {
   }
   p.hurtT = 0; p.face = Math.sign((b ? b.x : A.x) - p.x) || 1; __sim(1, [], ['attack']); __sim(3);
 }, prefix + '_3.png');
-// 4. second biome: violet catacombs with enemies
+// 4. second biome: violet catacombs, under a weeping statue
 await frame((s) => {
-  const g = __game; g.loadRoom(s.room || 'catacombs_20', {}); __sim(5);
+  const g = __game; g.loadRoom(s.room || 'catacombs_14', {}); __sim(5);
   const e = g.enemies[0]; const p = g.player; p.invul = 99; if (e) { p.x = e.x - 6; p.y = e.y; } __sim(30); g.snapCamera(); __sim(8, ['right']);
   if (e) { p.x = e.x - ((e.w || 1) / 2 + 1.0); p.y = e.y; p.vx = 0; p.face = 1; p.hurtT = 0; p.invul = 0; __sim(2); __sim(1, [], ['attack']); __sim(3); }
 }, prefix + '_4.png', S.biome || {});

@@ -107,9 +107,73 @@ export function buildWindow(stoneHex, leafHex, leafLHex, glassHex, seed = 1) {
     if (y < bot + 2 && inArch(x, y, ww / 2)) continue;
     const band = 0.55 + 0.45 * Math.cos(((xs - cx) / 25) * Math.PI);   // brighter under each light
     const edge = 1 - Math.abs(xs - cx) / half;
-    const k = Math.pow(1 - t, 1.6) * band * Math.min(1, edge * 3) * 0.42;
+    const k = Math.pow(1 - t, 1.6) * band * Math.pow(Math.min(1, edge * 1.4), 1.6) * 0.42;   // the shaft fades out over its outer third: no hard sides
     const lane = xs < cx - 25 ? glass[0] : xs > cx + 25 ? glass[Math.min(3, glass.length - 1)] : glass[1];   // each lancet throws its own colour
     if (k > bayer(x, y) * 0.5 + 0.02) G.px(x, y, sc(lane, 0.32 + k * 0.5), 1);
   }
   return { A, G, W, H, ax: cx, ay: top, glassBot: bot, cx };
+}
+
+// A colossal weeping statue: a hooded, praying figure gripping a downturned sword, carved in stepped stone lit from the upper left,
+// cracked, a notch broken from its cowl, moss on every upward face. Two thin glowing tears run from the shadowed face down the robe.
+// Drawn tall enough that its base sinks behind the ground: it rises out of the room rather than hanging in it.
+export function buildStatue(stoneHex, leafHex, leafLHex, tearHex, seed = 1) {
+  const W = 280, H = 560; const A = new Raster(W, H), G = new Raster(W, H);
+  const cx = 140, stone = hex(stoneHex), leaf = hex(leafHex), leafL = hex(leafLHex), tear = hex(tearHex);
+  const S = [sc(stone, 1.62), sc(stone, 1.22), sc(stone, 0.92), sc(stone, 0.66), sc(stone, 0.44), sc(stone, 0.26)];
+  const hoodTop = 22, hoodCy = 132, faceX = cx + 6, faceY = 132, base = 500;
+  const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const robeHW = (y) => 60 + 44 * smooth(168, 250, y) + Math.max(0, y - 250) * 0.07;
+  const notch = (x, y) => { const d = Math.hypot(x - (cx + 34), y - 58); return d < 20 + (h2(Math.floor(x / 3), Math.floor(y / 3), seed) - 0.5) * 7; };
+  const hoodHW = (y) => { const t = (y - hoodTop) / 120; return y < hoodTop + 120 ? 60 * Math.pow(Math.sin(Math.min(1, t) * Math.PI / 2), 0.75) : 60 + (y - hoodTop - 120) * 0.42; };
+  const hemY = (x) => 200 + 40 * Math.min(1, ((x - cx) / 80) ** 2) + Math.sin((x - cx) * 0.21) * 2.5;   // the capelet's hem: draped low over the shoulders, scalloped
+  const inHood = (x, y) => y >= hoodTop && y <= hemY(x) && Math.abs(x - cx) < hoodHW(y);
+  const inRobe = (x, y) => y >= 168 && y <= base && Math.abs(x - cx) < robeHW(y) - (y < 200 ? 30 * (1 - smooth(168, 200, y)) * (Math.abs(x - cx) > 40 ? 1 : 0) : 0);
+  const inPlinth = (x, y) => y > base - 6 && y < H && Math.abs(x - cx) < (y < base + 8 ? 124 : 116);
+  const inside = (x, y) => (inHood(x, y) || inRobe(x, y) || inPlinth(x, y)) && !notch(x, y);
+  const inFace = (x, y) => ((x - faceX) / 27) ** 2 + ((y - faceY) / 34) ** 2 < 1 && y > faceY - 30;
+  const hands = (x, y) => { const t = (y - 236) / 58; if (t < 0 || t > 1) return false; return Math.abs(x - cx - 2) < 6 + 14 * Math.sin(t * Math.PI * 0.85); };
+  const sword = (x, y) => (Math.abs(x - cx - 2) < 5 && y > 296 && y < base - 8) || (Math.abs(x - cx - 2) < 26 && y > 292 && y < 300) || Math.hypot(x - cx - 2, y - 228) < 7;
+  const folds = []; for (let i = 0; i < 9; i++) folds.push(cx - 86 + i * 21 + (h2(i, 1, seed) - 0.5) * 8);
+  const cracks = []; for (let i = 0; i < 5; i++) { let x = cx + (h2(i, 3, seed) - 0.5) * 150, y = 60 + h2(i, 4, seed) * 400; const pts = []; for (let k = 0; k < 22; k++) { pts.push([Math.round(x), Math.round(y)]); x += (h2(i, k, seed + 1) - 0.5) * 4; y += 1 + h2(i, k, seed + 2) * 2.2; } cracks.push(pts); }
+  const crackAt = new Set(); for (const c of cracks) for (const [x, y] of c) crackAt.add(x + ',' + y);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (!inside(x, y)) continue;
+    let c;
+    if (inPlinth(x, y)) {   // plinth: a moulded cornice, then dressed blocks
+      const r = y - base; c = r < 2 ? 0 : r < 5 ? 1 : r < 8 ? 3 : r < 10 ? 4 : 2; if (r >= 10 && ((r - 10) % 18 < 1 || (x + Math.floor((r - 10) / 18) * 17) % 34 < 1)) c = 4; if (r >= 10 && x - cx < -100) c = 1;
+    } else if (inFace(x, y) && inHood(x, y)) {   // the cowl's opening: deep shadow, a pale chin catching a little light
+      const mask = ((x - faceX) / 17) ** 2 + ((y - faceY - 6) / 22) ** 2 < 1; c = mask ? ((x - faceX) < -4 ? 2 : (x - faceX) < 6 ? 3 : 4) : 5;   // a pale mask set deep in the cowl
+      if (mask && Math.abs(y - (faceY - 2) + Math.abs(x - faceX) * 0.12) < 1.3 && (Math.abs(x - (faceX - 8)) < 4.5 || Math.abs(x - (faceX + 9)) < 4)) c = 5;   // downcast eye slits
+      const rimD = 1 - (((x - faceX) / 27) ** 2 + ((y - faceY) / 34) ** 2); if (rimD < 0.12 && x < faceX && y < faceY) c = 1;   // the lit inner edge of the cowl
+    } else if (hands(x, y) && !sword(x, y)) {
+      const nx = (x - cx - 2) / 18; c = nx < -0.3 ? 0 : nx < 0.25 ? 1 : 3; if (Math.abs(x - cx - 2) < 0.8) c = 4; if (!hands(x, y - 2)) c = 0;
+    } else if (sword(x, y)) {
+      const dx = x - cx - 2; c = y > 296 && y < 300 ? (y < 298 ? 0 : 3) : Math.abs(dx) < 1 ? 3 : dx < 0 ? 0 : 2; if (Math.hypot(dx, y - 228) < 7) c = Math.hypot(dx + 2, y - 226) < 3 ? 0 : 2;
+    } else if (inHood(x, y)) {   // cowl and capelet: a rounded mass lit from the upper left, a lit lip and a dark underside at the hem
+      const nx = (x - cx) / hoodHW(Math.min(y, 200)), ny = (y - hoodCy) / 100; const l = -0.85 * nx - 0.5 * ny + (h2(x >> 2, y >> 2, seed) - 0.5) * 0.12;
+      c = l > 0.55 ? 0 : l > 0.2 ? 1 : l > -0.15 ? 2 : l > -0.5 ? 3 : 4;
+      const hd = hemY(x) - y; if (hd < 2) c = 4; else if (hd < 4) c = Math.min(c, 1);
+      for (let i = 0; i < 5; i++) { const fx = cx - 54 + i * 27 + Math.sin(y * 0.05 + i) * 2; if (y > 150 && Math.abs(x - fx) < 1 && hd > 4) c = Math.max(c, 3); }   // creases in the capelet
+    } else {   // robe: a cylinder lit from the left, darkening toward the ground, cut by deep tapering folds with a lit lip
+      const hw = robeHW(y); const nx = (x - cx) / hw; const l = -0.95 * nx + 0.15 - Math.max(0, y - 330) / 380 + (h2(x >> 2, y >> 2, seed) - 0.5) * 0.1;
+      c = l > 0.6 ? 0 : l > 0.25 ? 1 : l > -0.1 ? 2 : l > -0.5 ? 3 : 4;
+      if (y - hemY(x) < 5) c = 5;   // the capelet's cast shadow on the robe
+      else for (let i = 0; i < folds.length; i++) { const f = folds[i]; const y0 = hemY(f) + h2(i, 2, seed) * 40; if (y < y0) continue; const fx = f + Math.sin(y * 0.02 + f) * 3 + (y - 214) * (f - cx) * 0.0016; const w = Math.min(2.6, 0.8 + (y - y0) * 0.012); const d = x - fx; if (d >= 0 && d < w) c = Math.max(c, 4); else if (d >= -1.5 && d < 0) c = Math.min(c, 1); }
+    }
+    if (crackAt.has(x + ',' + y)) c = 5; else if (crackAt.has((x + 1) + ',' + y)) c = Math.min(c, 1);
+    if (notch(x + 2, y + 2) || notch(x + 1, y + 1)) c = Math.min(c, 0) === 0 ? 0 : 1;   // the broken face catches light
+    if (!inside(x + 1, y) || !inside(x, y + 1)) c = Math.max(c, 4);   // shadowed lower and right silhouette edges
+    A.px(x, y, S[c], 1);
+  }
+  // moss on every upward face, hanging in strands
+  for (let x = 0; x < W; x++) for (let y = 1; y < H - 1; y++) {
+    if (!inside(x, y) || inside(x, y - 1) || inFace(x, y)) continue;
+    if (h2(x, y, seed + 5) < 0.25) continue; const L = 2 + Math.floor(h2(x, 7, seed) ** 2 * 12);
+    for (let j = -1; j < L; j++) if (inside(x, y + j) || j < 1) A.px(x, y + j, j < 1 ? leafL : sc(leaf, j > L * 0.6 ? 0.75 : 1), 1);
+  }
+  // the tears: two thin glowing streams from the shadowed eyes, down the chest and the robe
+  for (const ex of [faceX - 8, faceX + 9]) { let x = ex; for (let y = faceY; y < 420; y++) { x += (h2(ex, y >> 3, seed + 9) - 0.5) * 0.5; const k = Math.max(0.25, 1 - (y - faceY) / 330); if (hands(Math.round(x), y) || sword(Math.round(x), y)) continue;
+    A.px(Math.round(x), y, sc(tear, 0.7 + k * 0.4), 1); G.px(Math.round(x), y, sc(tear, 0.4 + k * 0.6), 1); if ((y & 15) === 0) G.px(Math.round(x) + 1, y, sc(tear, 0.5 * k), 1); } }
+  return { A, G, W, H, ax: cx, ay: 0 };
 }

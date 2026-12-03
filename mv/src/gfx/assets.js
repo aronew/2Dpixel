@@ -2,7 +2,7 @@
 import { buildDecor, BIOME_STYLE } from './decorArt.js';
 import { buildDetail } from './bgArt.js';
 import { buildHero } from './heroArt.js';
-import { buildWindow } from './landmarkArt.js';
+import { buildWindow, buildStatue } from './landmarkArt.js';
 import { hex, mixc, toHex } from '../core/util.js';
 
 const BIOMES = ['mossbound-ruins', 'fungal-grotto', 'drowned-cistern', 'frozen-archive', 'violet-catacombs', 'amber-foundry'];
@@ -41,6 +41,9 @@ export async function loadAssets(R, onProgress) {
         const w = buildWindow(stone, st.leaf, st.leafL, glass, 3 + BIOMES.indexOf(b));
         const mk = (r, k) => ({ tex: R.tex(r.canvas(), k), fw: w.W, fh: w.H, cols: 1, n: 1, ax: w.ax, ay: w.ay });
         A.kit[b].window = { sheet: mk(w.A, b + 'win'), glow: mk(w.G, b + 'wing'), glass: hex('#ffb347').map((v) => v / 255), H: w.H, glassBot: w.glassBot };
+        const s2 = buildStatue(toHex(mixc(hex(stone), [128, 128, 128], 0.15)), st.leaf, st.leafL, st.glow, 5 + BIOMES.indexOf(b));
+        const mk2 = (r, k) => ({ tex: R.tex(r.canvas(), k), fw: s2.W, fh: s2.H, cols: 1, n: 1, ax: s2.ax, ay: s2.ay });
+        A.kit[b].statue = { sheet: mk2(s2.A, b + 'stat'), glow: mk2(s2.G, b + 'statg'), tear: hex(st.glow).map((v) => v / 255), H: s2.H };
       }
     }
     const d = buildDecor(b, m, 7);

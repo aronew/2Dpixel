@@ -456,7 +456,7 @@ function archivist(P, t, pose) {   // The Frozen Archivist: a towering frost-rob
   return finish(f);
 }
 const BOSS = {
-  boss_warden: { fn: warden, biome: 'mossbound-ruins', k: 2.15, anims: { idle: ['idle', 4, 4], walk: ['walk', 6, 8], windup: ['windup', 1, 1], charge: ['charge', 4, 14], leap: ['leap', 1, 1], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1] } },
+  boss_warden: { fn: warden, biome: 'mossbound-ruins', k: 2.55, anims: { idle: ['idle', 4, 4], walk: ['walk', 6, 8], windup: ['windup', 1, 1], charge: ['charge', 4, 14], leap: ['leap', 1, 1], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1] } },
   boss_matron: { fn: matron, biome: 'fungal-grotto', anims: { idle: ['idle', 4, 4], windup: ['windup', 1, 1], spit: ['spit', 1, 1], summon: ['summon', 2, 4], leap: ['leap', 1, 1], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1], walk: ['idle', 4, 8], charge: ['slam', 1, 1] } },
   boss_abbess: { fn: abbess, biome: 'drowned-cistern', anims: { idle: ['idle', 4, 4], windup: ['windup', 1, 1], slash: ['slash', 1, 1], dash: ['dash', 1, 1], cast: ['cast', 2, 4], stagger: ['stagger', 1, 1], walk: ['idle', 4, 8], leap: ['cast', 1, 1], slam: ['slash', 1, 1], charge: ['dash', 1, 1] } },
   boss_reliquary: { fn: reliquary, biome: 'violet-catacombs', anims: { idle: ['idle', 6, 5], cast: ['cast', 2, 4], slam: ['slam', 1, 1], stagger: ['stagger', 1, 1], windup: ['cast', 1, 1], walk: ['idle', 6, 8], leap: ['idle', 1, 1], charge: ['slam', 1, 1] } },

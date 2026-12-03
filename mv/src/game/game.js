@@ -485,7 +485,10 @@ export class Game {
   slamFx(x, y) {   // a boss landing: rock thrown up, flat light rays skimming the floor, a dust wall, a light pulse
     const X = x * T, Y = y * T; const rk = hex(this.room.meta.rim).map((v) => v / 255);
     this.fx.chunks(X, Y + 8, 18, [rk, rk.map((v) => v * 0.6), rk.map((v) => Math.min(1, v * 1.35))], 380, 460, 1.4, [2, 5]);
-    for (const a of [0, Math.PI, 0.3, Math.PI - 0.3, 0.75, Math.PI - 0.75, 1.25, Math.PI - 1.25]) { const flat = Math.abs(Math.sin(a)) < 0.1; this.fx.add({ x: X + Math.cos(a) * 26, y: Y + 6, vx: 0, vy: 0, life: flat ? 0.24 : 0.17, size: 2, c: [1, 0.93, 0.76], glow: true, ray: [a, 8, flat ? 150 : 70 - Math.abs(Math.sin(a)) * 20, flat ? 5 : 3] }); }
+    for (const a of [0, Math.PI]) this.fx.add({ x: X + Math.cos(a) * 26, y: Y + 4, vx: 0, vy: 0, life: 0.2, size: 2, c: [1, 0.78, 0.45], glow: true, ray: [a, 8, 130, 4] });   // two amber rays skim the floor
+    const ac = colf(PAL[this.room.biome].acc); const sp = BIOME_STYLE[this.room.biome].glow ? colf(BIOME_STYLE[this.room.biome].glow) : ac;
+    for (let i = 0; i < 26; i++) { const a = rnd(0.25, Math.PI - 0.25); const v = rnd(60, 220); this.fx.add({ x: X + rnd(-50, 50), y: Y + rnd(2, 14), vx: Math.cos(a) * v * 0.7, vy: Math.sin(a) * v, life: rnd(0.7, 1.5), size: Math.random() < 0.3 ? 3 : 2, c: sp, glow: true, drag: 2.2, grav: -30 }); }   // spores shaken loose, drifting up
+    this.fx.chunks(X, Y + 10, 10, [rk.map((v) => v * 0.45), rk.map((v) => v * 0.7), rk], 260, 520, 1.6, [3, 6]);   // heavy slabs of floor
     this.fx.dust(X - 60, Y, 14, undefined, 3, 1.6); this.fx.dust(X + 60, Y, 14, undefined, 3, 1.6); this.fx.ring(X, Y + 2, 10, 110, [1, 0.85, 0.6], 0.24, 2, 0.16);
   }
   shockwave(x, y, dmg, len) { for (const d of [-1, 1]) this.shoot({ x: x + d * 1.4, y: y + 0.5, vx: d * 11, vy: 0, r: 0.5, dmg, kind: 'wave', life: len / 11 }); }
@@ -645,7 +648,8 @@ export class Game {
     for (const s of this.shots) if (s.delay <= 0 && (s.kind === 'orb' || s.kind === 'glob' || s.kind === 'bolt' || s.kind === 'shard')) lights.push({ x: s.x * T, y: s.y * T, r: 70, c: this.shotCol(s), i: 0.7, core: 0.5 });
     for (const a of this.arrows) if (a.kind === 'tide') lights.push({ x: a.x * T, y: a.y * T, r: 200, c: [0.5, 0.9, 1], i: 1.6, core: 0.6 });
     if (b && !b.dead) lights.push({ x: b.x * T, y: b.cy * T + 20, r: 160, c: colf(PAL[room.biome].acc), i: 0.4, core: 0.3, self: b });
-    if (b && !b.dead && b.ai === 'boss_warden' && b.state !== 'stagger') lights.push({ x: b.x * T + b.face * 62, y: b.y * T + 172, r: 110, c: [1, 0.74, 0.36], i: 0.42, core: 0.5, self: b });   // the Warden's burning eyes light its horn and the air around its head
+    if (b && !b.dead) lights.push({ x: b.x * T - b.face * 80, y: b.y * T + 230, r: 300, c: [1, 0.8, 0.5], i: 0.5, core: 0.15, air: 0.5 });   // a warm haze behind the boss so its silhouette separates from the wall
+    if (b && !b.dead && b.ai === 'boss_warden' && b.state !== 'stagger') lights.push({ x: b.x * T + b.face * 74, y: b.y * T + 204, r: 110, c: [1, 0.74, 0.36], i: 0.42, core: 0.5, self: b });   // the Warden's burning eyes light its horn and the air around its head
     // sort by distance to the hero so the nearest lights survive the cap
     lights.sort((A1, B1) => Math.hypot(A1.x - p.x * T, A1.y - p.y * T) - A1.r * 0.5 - (Math.hypot(B1.x - p.x * T, B1.y - p.y * T) - B1.r * 0.5)); lights.unshift(lights.splice(lights.findIndex((L) => L.core === 0.4), 1)[0]);
     // rim light: each character's silhouette edge facing its strongest lights takes their colour; a cool

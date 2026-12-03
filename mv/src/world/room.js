@@ -135,7 +135,7 @@ export class Room {
     this.layers = [];
     const mk = (tex, f, order, hazeAmt, scale = 1) => {
       const cool = (this.style.cool ? hex(this.style.cool) : [120, 140, 170]).map((v) => v / 255);
-      const L = R.layer(tex, { order, haze: sky[1], hazeAmt: order === 1 ? 0.5 : order === 2 ? 0.25 : hazeAmt, scale, occlude: order >= 3, litK: [0, 0.08, 0.16, 0.3][order], rimAmt: [0, 0.16, 0.22, 0.28][order], cool, coolAmt: [0, 0.8, 0.42, 0][order], warm: [0, 0, 0, 1][order], dim: [1, 1.12, 0.86, 0.5][order], texAmt: [0, 0.04, 0.1, 0.16][order], shade: [0, 0, 0.75, 1][order] });
+      const L = R.layer(tex, { order, haze: sky[1], hazeAmt: order === 1 ? 0.62 : order === 2 ? 0.25 : hazeAmt, scale, occlude: order >= 3, litK: [0, 0.08, 0.16, 0.3][order], rimAmt: [0, 0.16, 0.22, 0.28][order], cool, coolAmt: [0, 0.8, 0.42, 0][order], warm: [0, 0, 0, 1][order], dim: [1, 1.0, 0.86, 0.5][order], texAmt: [0, 0.04, 0.1, 0.16][order], shade: [0, 0, 0.75, 1][order] });
       L.f = f; L.ox = Math.floor(R0() * 941); this.layers.push(L); this.disposers.push(L.dispose);
     };
     mk(kit.base, 0.02, 0, 0, 0.25 * 4 / 4 * 4);    // base gradient (stored at 1/4 size, drawn x4)
@@ -158,6 +158,7 @@ export class Room {
     this.landmarks = []; const win = this.g.assets.kit[this.biome].window; if (!win) return;
     const { W, H } = this; const R0 = this.R; const tall = Math.ceil(310 / T);
     const air = (x, y) => !this.solid(x, y);
+    let idh = 0; for (const ch of String(this.id)) idh = (idh * 31 + ch.charCodeAt(0)) >>> 0; idh &= 1;
     for (let seg = 0; seg * 45 < W; seg++) {
       let best = null, bs = 0.66;
       for (let x = seg * 45 + 6; x < Math.min(W - 6, seg * 45 + 45); x += 2) for (let y = 2; y + tall < H; y++) {
@@ -165,10 +166,18 @@ export class Room {
         const sc = a / n - Math.abs(y + tall / 2 - H * 0.55) * 0.004; if (sc > bs) { bs = sc; best = [x, y]; }
       }
       if (!best || R0() < 0.15) continue;
-      const x0 = best[0] * T + 16, y0 = (best[1] + tall) * T + 8;   // world px of the window's top centre (y up)
+      const x0 = best[0] * T + 16, y0 = (best[1] + tall) * T + 8;   // world px of the landmark's top centre (y up)
+      const stat = this.g.assets.kit[this.biome].statue; const useStatue = stat && (seg + idh) % 2 === 1;   // windows and weeping statues alternate along a room
+      if (useStatue) {
+        const a = R.sprite(stat.sheet, { bg: true, z: 1, lit: 0.26 }); const g = R.sprite(stat.glow, { bg: true, glow: true, z: 1, glowMul: 0.8 });
+        const ord = this.style.feature === 'crystal' ? 3.55 : 3.05; for (const q of [a, g]) { q.m.renderOrder = ord; if (q.occ) q.occ.renderOrder = ord; } g.m.material.transparent = false;
+        this.sprites.push(a, g); this.landmarks.push({ a, g, x0, y0: y0 + 30, kind: 'statue' });
+        this.lights.push({ x: x0 + 6, y: y0 - 110, r: 190, c: stat.tear, i: 0.4, air: 0.18, flick: 0 });
+        continue;
+      }
       const a = R.sprite(win.sheet, { bg: true, z: 1, lit: 0.22 }); const g = R.sprite(win.glow, { bg: true, glow: true, z: 1, glowMul: 0.7 });
       const ord = this.style.feature === 'crystal' ? 3.55 : 3.05; for (const q of [a, g]) { q.m.renderOrder = ord; if (q.occ) q.occ.renderOrder = ord; } g.m.material.transparent = false;   // a midground set piece: in front of the backdrop silhouettes, behind the terrain
-      this.sprites.push(a, g); this.landmarks.push({ a, g, x0, y0 });
+      this.sprites.push(a, g); this.landmarks.push({ a, g, x0, y0, kind: 'window' });
       this.lights.push({ x: x0 + 40, y: y0 - win.glassBot - 120, r: 300, c: win.glass, i: 0.7, air: 0.32, flick: 0 });
     }
   }
